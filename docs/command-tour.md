@@ -110,6 +110,9 @@ Use `head -c COUNT FILE` or `tail -c COUNT FILE` to print the first or
 last COUNT bytes of a file. Byte counts and DOS file offsets can exceed
 64 KiB. Use `tail -b COUNT` to count in 512-byte blocks. `tail -b +2`
 skips the first block and prints the rest. [FreeBSD 2.1.5 tail(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.1.5-RELEASE&query=tail&sektion=1)
+Use `head -q` or `tail -q` to combine output from several files without
+headings. Use `-v` to label a single file, including a log followed with
+`tail -f`. [FreeBSD head(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+14.3-RELEASE&query=head&sektion=1) [FreeBSD tail(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+14.3-RELEASE&query=tail&sektion=1)
 
 A pipeline ending in `head -c` keeps only the requested prefix
 when it fits in one spool file.

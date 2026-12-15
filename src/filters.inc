@@ -1289,9 +1289,10 @@ sed_addressed:
     cmp byte [U(sed_print_only)], 0
     je overlay_sed.usage
     mov byte [U(line_mode)], 1
-    mov ax, 1
+    mov word [U(line_limit)], 1
     mov si, [U(text_input_path)]
-    jmp display_line_count_ready
+    call line_header_reset
+    jmp display_line_operands
 .numeric:
     call .address
     jc overlay_sed.usage

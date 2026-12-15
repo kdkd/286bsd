@@ -2,9 +2,12 @@
 %define LINE_FIRST_BYTES 3
 %define LINE_FROM_LINES 4
 %define LINE_FROM_BYTES 5
+%define LINE_HEADER_QUIET 1
+%define LINE_HEADER_VERBOSE 2
 
 cmd_head:
 %ifdef CF_COMMAND_OVERLAYS
+    call line_header_init
     mov bx, '-c'
     call line_flag
     jnc .lines
@@ -18,6 +21,7 @@ cmd_head:
 cmd_tail:
     mov dx, 1
 %ifdef CF_COMMAND_OVERLAYS
+    call line_header_init
     mov [U(line_mode)], dl
     xor cx, cx
     mov bx, '-c'
@@ -50,14 +54,21 @@ cmd_tail:
     pop si
     call parse_line_count
     jc display_line_file.usage
+    call line_header_parse
     call tail_follow_option
     jnc display_line_count_ready
     jmp .follow
 .follow_count:
+    call line_header_parse
     call parse_line_count
     jc display_line_file.usage
 .follow:
     mov [U(line_limit)], ax
+    call line_header_parse
+    cmp byte [U(line_header_mode)], LINE_HEADER_VERBOSE
+    jne .start_follow
+    or byte [U(line_mode)], TAIL_HEADER
+.start_follow:
     jmp cmd_tail_follow
 .from_lines:
     add sp, 2
@@ -109,7 +120,8 @@ display_lines:
 display_line_count_ready:
     mov [U(line_limit)], ax
 %ifdef CF_COMMAND_OVERLAYS
-    mov word [U(line_name)], 0
+    call line_header_parse
+display_line_operands:
     cmp byte [si], 0
     je display_line_file
     call shell_path_quoted
@@ -117,12 +129,14 @@ display_line_count_ready:
     push si
     call file_kind
     pop si
-    jnc display_line_file
+    jnc .single
 .words:
     call shell_path_word
     jc display_line_file.usage
     jne .multiple
     mov si, dx
+.single:
+    call line_header_single
     jmp display_line_file
 .multiple:
     mov ax, [U(line_limit)]
@@ -130,7 +144,6 @@ display_line_count_ready:
     mov ax, [U(line_byte_high)]
     mov [U(line_saved_high)], ax
     mov byte [U(line_status)], 0
-    mov byte [U(line_printed)], 0
 .operand:
     push si
     mov [U(line_name)], dx
@@ -339,7 +352,61 @@ display_line_file:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+line_header_reset:
+    mov word [U(line_printed)], 0
+    mov word [U(line_name)], 0
+    ret
+
+line_header_init:
+    call line_header_reset
+; Accept -q and -v in either order, together or as separate options.
+line_header_parse:
+    push ax
+    push bx
+    push di
+.option:
+    cmp byte [si], '-'
+    jne .done
+    lea di, [si+1]
+    xor bl, bl
+.flag:
+    mov al, [di]
+    cmp al, 'q'
+    je .quiet
+    cmp al, 'v'
+    je .verbose
+    cmp al, ' '
+    ja .done
+    test bl, bl
+    jz .done
+    mov [U(line_header_mode)], bl
+    mov si, di
+    call skip_spaces
+    jmp .option
+.quiet:
+    mov bl, LINE_HEADER_QUIET
+    jmp .next
+.verbose:
+    mov bl, LINE_HEADER_VERBOSE
+.next:
+    inc di
+    jmp .flag
+.done:
+    pop di
+    pop bx
+    pop ax
+    ret
+
+line_header_single:
+    cmp byte [U(line_header_mode)], LINE_HEADER_VERBOSE
+    jne .done
+    mov [U(line_name)], si
+.done:
+    ret
+
 line_print_header:
+    cmp byte [U(line_header_mode)], LINE_HEADER_QUIET
+    je .done
     cmp word [U(line_name)], 0
     je .done
     pusha
@@ -355,6 +422,12 @@ line_print_header:
     popa
 .done:
     ret
+
+line_name dw 0
+line_printed db 0
+line_header_mode db 0
+line_header_start db "==> ",0
+line_header_end db " <==",13,10,0
 
 head_memory_bytes:
     call head_clip_chunk
@@ -540,14 +613,10 @@ tail_skip_lines:
     ret
 
 line_byte_high dw 0
-line_name dw 0
 line_saved_count dw 0
 line_saved_high dw 0
 line_status db 0
-line_printed db 0
-line_header_start db "==> ",0
-line_header_end db " <==",13,10,0
-head_usage db "usage: head or tail [-n COUNT | -c COUNT] [FILE ...]",13,10
+head_usage db "usage: head or tail [-qv] [-n COUNT | -c COUNT] [FILE ...]",13,10
            db "       tail also accepts -b COUNT",13,10,0
 %else
 head_usage db "usage: head or tail [-n NUMBER] FILE",13,10,0

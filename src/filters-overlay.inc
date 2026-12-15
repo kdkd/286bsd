@@ -31,13 +31,6 @@ manual_data
 %include "regex.inc"
 %include "sed-program.inc"
 %include "strings.inc"
-overlay_script_usage:
-    say script_usage_text
-    mov ax, 1
-    ret
-
-script_usage_text db "usage: sh [-efux] [-o OPTION] FILE [ARG ...] | sh [-efux] [-o OPTION] -c COMMAND",13,10
-                  db "       sh [-efux] [-o OPTION] -s [ARG ...] < FILE",13,10,0
 %define cmd_sync overlay_sync
 %define cmd_diskctl overlay_diskctl
 disk_sync_code

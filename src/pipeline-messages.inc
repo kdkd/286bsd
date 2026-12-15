@@ -8,3 +8,11 @@ overlay_disk_input_error:
     mov ax, 1
     ret
 disk_input_message db "sh: input needs a stream reader",13,10,0
+
+overlay_script_usage:
+    say script_usage_text
+    mov ax, 1
+    ret
+
+script_usage_text db "usage: sh [-efux] [-o OPTION] FILE [ARG ...] | sh [-efux] [-o OPTION] -c COMMAND",13,10
+                  db "       sh [-efux] [-o OPTION] -s [ARG ...] < FILE",13,10,0

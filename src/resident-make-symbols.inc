@@ -12,4 +12,5 @@ resident_symbol "overlay_sum", overlay_sum
 resident_symbol "overlay_md5", overlay_md5
 resident_symbol "overlay_pipeline_syntax_message", overlay_pipeline_syntax_message
 resident_symbol "overlay_disk_input_error", overlay_disk_input_error
+resident_symbol "overlay_script_usage", overlay_script_usage
 resident_symbol "overlay_make_world_report", overlay_make_world_report

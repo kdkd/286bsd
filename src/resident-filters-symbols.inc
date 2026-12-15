@@ -8,7 +8,6 @@ resident_symbol "overlay_man", overlay_man
 resident_symbol "overlay_group_capture_error", overlay_group_capture_error
 resident_symbol "overlay_set_usage", overlay_set_usage
 resident_symbol "overlay_rev", overlay_rev
-resident_symbol "overlay_script_usage", overlay_script_usage
 resident_symbol "overlay_sed", overlay_sed
 resident_symbol "overlay_sort", overlay_sort
 resident_symbol "overlay_strings", overlay_strings

@@ -5105,7 +5105,7 @@ async function checkStdioRedirect(command) {
 }
 
 async function checkHeadTailFiles(serial) {
-  await withGuest(serial, async (_guest, expect, command) => {
+  await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
     await command('echo first > /spool/line-one', prompt);
     await command('echo last >> /spool/line-one', prompt);
@@ -5120,6 +5120,13 @@ async function checkHeadTailFiles(serial) {
     await command('tail -n +2 ' + paths, first + 'last\r\n' + second + 'end\r\n');
     await command('tail -1 ' + paths, first + 'last\r\n' + second + 'end\r\n');
     await command('tail -c 5 ' + paths, first + 'last\r\n' + second + '\r\nend\r\n');
+    await command('head -1 -q ' + paths, '\r\nfirst\r\nsecond\r\n' + prompt);
+    await command('head -v -1 /spool/line-one', first + 'first\r\n' + prompt);
+    await command('tail -qv -n +2 "/tmp/line two"', second + 'end\r\n' + prompt);
+    await command('tail -n +2 -vq ' + paths, '\r\nlast\r\nend\r\n' + prompt);
+    await command('tail -F -v -n 1 /spool/line-one', first + 'last\r\n', false);
+    guest.stdin.write('q');
+    await expect(prompt);
     await command('head -n 1 /spool/absent /spool/line-one', 'No such file' + first + 'first\r\n');
     await command('echo $?', '\r\n1\r\n');
     await command('echo stdin | head -n 1 - /spool/line-one', '==> - <==\r\nstdin\r\n' + first + 'first\r\n');
