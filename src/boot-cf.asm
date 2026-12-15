@@ -104,6 +104,8 @@ load_kernel:
     repe cmpsb
     pop si
     jne .error
+    test byte [es:CF_BOOT_FLAGS], CF_BOOT_DOS_ONLY
+    jnz .error
     mov cx, [es:16]
     jcxz .error
     cmp cx, byte CF_BOOT_MAX

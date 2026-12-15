@@ -132,6 +132,9 @@ build, `make -f Makefile world` in `/usr/src` builds the sample programs
 and kernel clock module. The optional raw CF image can install its
 rebuild from 286BSD and start it at the next reboot.
 
+Run `make test-subc-self` on the host to verify that SubC can rebuild
+itself from C sources inside an 8 MiB QEMU guest.
+
 [Rebuilding 286BSD](docs/rebuilding.md)
 [Build and install the server](docs/server-rebuild.md)
 [Optional SubC compiler for programs with structures](ports/subc/README.md)

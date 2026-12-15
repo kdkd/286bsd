@@ -276,8 +276,9 @@ pack_boot:
 %ifdef CF_RAW_SLOT_TOOL
     ja pack_kernel_too_large
 %else
-    ja pack_bad_link
+    ja .external_loader
 %endif
+    and byte [boot_header+CF_BOOT_FLAGS], ~CF_BOOT_DOS_ONLY
     mov [boot_header+16], ax
     mov cx, ax
     mov ax, CF_BOOT_LBA+1
@@ -287,6 +288,15 @@ pack_boot:
     call pack_checksum
     mov [boot_header+18], ax
     ret
+%ifndef CF_RAW_SLOT_TOOL
+.external_loader:
+    cmp byte [pack_net_mode], 0
+    je pack_bad_link
+    cmp word [kernel_length], CF_DOS_COM_MAX
+    ja pack_bad_link
+    or byte [boot_header+CF_BOOT_FLAGS], CF_BOOT_DOS_ONLY
+    ret
+%endif
 
 pack_shell:
     mov ax, CF_SHELL_LBA

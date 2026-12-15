@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { bootLba, bootMagic, sectorBytes, volumeMagic, volumeSectors, legacySourceVolumeSectors,
+import { bootDosOnly, bootFlags, bootLba, bootMagic, sectorBytes, volumeMagic, volumeSectors, legacySourceVolumeSectors,
   sourceVolumeSectors, splitVolumeSectors, wideVolumeSectors, priorMaxVolumeSectors, maxVolumeSectors,
   updateVolumeSectors } from './cf-layout.mjs';
 
@@ -23,6 +23,9 @@ if (!supportedSectors.includes(partitionSectors) ||
     !partition.subarray(0, volumeMagic.length).equals(volumeMagic) ||
     !partition.subarray(bootStart, bootStart + bootMagic.length).equals(bootMagic)) {
   throw new Error('Invalid bootable 286BSD partition');
+}
+if (partition[bootStart + bootFlags] & bootDosOnly) {
+  throw new Error('This image requires its companion FreeDOS loader');
 }
 
 if (slots && partitionSectors !== maxVolumeSectors) {

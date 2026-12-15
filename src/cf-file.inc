@@ -152,14 +152,19 @@ cf_image_name db "286NET.IMG",0
     times 13-($-cf_image_name) db 0
 
 dos_report_prefix_bytes equ cf_root_prefix_end-cf_root_mounted
+%ifdef CF_RECLAIM_ROOT_PROBE
+dos_image_report_suffix db " on DOS CF, separate I&D",13,10,0
+%else
 dos_image_report_suffix db " on DOS CF"
+%endif
 dos_report_suffix_bytes equ $-dos_image_report_suffix
-dos_report_bytes equ dos_report_prefix_bytes+dos_report_suffix_bytes+cf_root_read_only_bytes
 %ifdef CF_RECLAIM_ROOT_PROBE
 ; The successful mount has finished using the start of the root probe.
 dos_image_report equ cf_root_boot
+dos_report_bytes equ dos_report_prefix_bytes+dos_report_suffix_bytes
 %else
 dos_image_report equ 0x80
+dos_report_bytes equ dos_report_prefix_bytes+dos_report_suffix_bytes+cf_root_read_only_bytes
 %endif
 dos_image_report_limit equ dos_image_report+12+dos_report_bytes
 %ifdef CF_RECLAIM_ROOT_PROBE
@@ -188,7 +193,9 @@ dos_image_log_build:
     mov si, dos_image_report_suffix
     mov cx, dos_report_suffix_bytes
     rep movsb
+%ifndef CF_RECLAIM_ROOT_PROBE
     mov si, cf_root_read_only
     mov cx, cf_root_read_only_bytes
     rep movsb
+%endif
     ret

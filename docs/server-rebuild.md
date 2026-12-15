@@ -50,7 +50,9 @@ The build then assembles the remaining overlays, links the shell, and
 rebuilds the runtime and loader. Start a full build when changing source files.
 
 The build uses the disk controller and NE2000 address from the boot
-report. To target a different machine, pass `NET_FLAGS`.
+report. It also keeps separate instruction and data support when the
+FreeDOS boot report shows `separate I&D`. To target a different machine,
+pass `NET_FLAGS`.
 For example, select XTIDE and an NE2000 at `0x320` with this command.
 
 ```sh
@@ -89,6 +91,11 @@ SPOOLGET /N C:\286NET.IMG C:\286NET.IMG C:\NEWNET.IMG C:\NEWNET.COM
 To run the repacker built by `-n world`, export it to an unused DOS
 file with `SPOOLGET C:\286NET.IMG spoolget.com C:\NEWGET.COM`. Use
 `NEWGET` as the command name in the repack step.
+
+Use the rebuilt repacker when updating a split FreeDOS server. A loader
+that exceeds the standalone boot area is saved as the new `.COM`, and
+the repacker marks the companion `.IMG` for that loader. Copy and boot
+the generated files as a pair.
 
 For a workstation build, use the workstation image as the first input.
 

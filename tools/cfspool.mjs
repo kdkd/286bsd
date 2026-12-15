@@ -4,7 +4,7 @@ import {
 import { readBytes, writeBytes } from './cf-image-io.mjs';
 import { packRebuild } from './cf-repack.mjs';
 import {
-  bootLba, bootMagic, bootMax, checksumOffset, checksumWords, directoryFlag, generationOffset, groupCount, groupFiles,
+  bootDosOnly, bootFlags, bootLba, bootMagic, bootMax, checksumOffset, checksumWords, directoryFlag, generationOffset, groupCount, groupFiles,
   extentSectors, groupSectors, idOffset, minSpoolSectors, lengthOffset, maxFileBytes, mtimeOffset, recordBytes,
   moveChecksumOffset, moveLba, moveMagic, parentIdOffset, parentSlotMask, parentSlotOffset,
   sectorBytes, spoolDirectoryMagic,
@@ -216,6 +216,7 @@ function checkImage(fd, volume, entries, groups) {
     paths.add(path);
   }
   console.log(`Verified ${kernelSectors} kernel sectors, ${groups} spool groups, and ${paths.size} spool entries.`);
+  if (header[bootFlags] & bootDosOnly) console.log('This image boots with its companion FreeDOS loader.');
 }
 
 function main(args) {

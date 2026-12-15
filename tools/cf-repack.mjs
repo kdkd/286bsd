@@ -1,7 +1,7 @@
 import { closeSync, fsyncSync, openSync, unlinkSync } from 'node:fs';
 import { readBytes, writeBytes } from './cf-image-io.mjs';
 import {
-  atEditorLba, bootLba, bootMagic, bootMax, checksumWords, filesOverlayLba, legacyShellBuildLba,
+  atEditorLba, bootDosOnly, bootFlags, bootLba, bootMagic, bootMax, checksumWords, dosComMax, filesOverlayLba, legacyShellBuildLba,
   netRuntimeLba, rootLba, sectorBytes,
   shellBuildEnd, shellBuildLba, shellEnd, shellExtraLba, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
   pipelineLba, terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
@@ -128,13 +128,21 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
   const count = Math.ceil(kernel.length / sectorBytes);
   const boot = read(bootLba * sectorBytes, sectorBytes);
   if (!startsWith(boot, bootMagic)) throw new Error('CF boot area has no kernel header');
-  if (count > bootMax) {
+  const externalLoader = count > bootMax;
+  if (externalLoader && (!server || volume.start !== 0 || kernel.length > dosComMax)) {
     throw new Error('Linked kernel uses ' + kernel.length + ' bytes and CF boot area holds ' + bootMax * sectorBytes);
   }
-  const bootData = Buffer.alloc(count * sectorBytes);
-  kernel.copy(bootData);
-  boot.writeUInt16LE(count, 16);
-  boot.writeUInt16LE(checksumWords(bootData), 18);
+  const writes = [{ name: 'Boot header', start: bootLba * sectorBytes, bytes: boot }];
+  if (externalLoader) {
+    boot[bootFlags] |= bootDosOnly;
+  } else {
+    boot[bootFlags] &= ~bootDosOnly;
+    const bootData = Buffer.alloc(count * sectorBytes);
+    kernel.copy(bootData);
+    boot.writeUInt16LE(count, 16);
+    boot.writeUInt16LE(checksumWords(bootData), 18);
+    writes.push({ name: 'Linked kernel', start: (bootLba + 1) * sectorBytes, bytes: bootData });
+  }
 
   const shell = read(shellLba * sectorBytes, sectorBytes);
   if (!startsWith(shell, shellMagic) || !startsWith(shell, shellLayoutMagic, shellLayoutOffset)) {
@@ -154,12 +162,10 @@ export function packRebuild(fd, size, volume, output, readArtifact, server = fal
   shell.writeUInt16LE(built.shellBytes, 16);
   shell.writeUInt16LE(built.shellChecksum, 18);
 
-  const writes = [
-    { name: 'Boot header', start: bootLba * sectorBytes, bytes: boot },
-    { name: 'Linked kernel', start: (bootLba + 1) * sectorBytes, bytes: bootData },
+  writes.push(
     { name: 'Shell header', start: shellLba * sectorBytes, bytes: shell },
     { name: 'Resident shell', start: (shellLba + 1) * sectorBytes, bytes: shellData },
-  ];
+  );
   let lowLimit = bootLimit;
   if (built.vt) {
     lowLimit = vtSwapLba + (terminalCount - 1) * diskSwap.readUInt16LE(vtSwapGeometryOffset + 4);

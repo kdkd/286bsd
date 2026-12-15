@@ -1036,7 +1036,9 @@ native_open_file:
 .disk:
     pop si
     call resolve_path
-    jc .done
+    jnc .resolved
+    ret
+.resolved:
 %ifdef CF_COMMAND_OVERLAYS
     call fat_stat
     jc .spool

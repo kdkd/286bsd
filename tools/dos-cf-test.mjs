@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  bootLba, bootMax, checksumOffset, checksumWords, directoryFlag, generationOffset, groupFiles, groupSectors, idOffset,
+  bootDosOnly, bootFlags, bootLba, bootMax, checksumOffset, checksumWords, directoryFlag, generationOffset, groupFiles, groupSectors, idOffset,
   minSpoolSectors, moveChecksumOffset, moveLba, moveMagic, netCatalogLba, netRuntimeLba,
   parentSlotOffset, parentIdOffset, recordBytes, sectorBytes, spoolDirectoryMagic, spoolWideMagic,
   priorMaxVolumeSectors, rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount, wideVolumeSectors,
@@ -28,6 +28,7 @@ const nativeServer = process.env.BSD286_TEST_NATIVE_SERVER === '1';
 const nativeXtide = process.env.BSD286_TEST_NATIVE_XTIDE === '1';
 const nativeNetAdmin = process.env.BSD286_TEST_NATIVE_NET_ADMIN === '1';
 const nativeServerShell = process.env.BSD286_TEST_NATIVE_SERVER_SHELL === '1';
+const nativeDosSplit = process.env.BSD286_TEST_NATIVE_DOS_SPLIT === '1';
 const sourceCache = process.env.BSD286_TEST_SOURCE_CACHE === '1';
 const splitCompiler = process.env.BSD286_TEST_DOS_SPLIT;
 const sourceCatalog = process.env.BSD286_TEST_SOURCE_CATALOG === '1';
@@ -346,16 +347,20 @@ async function checkDosSplit() {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await expect('CF snapshots mounted on /tmp and homes');
     await commandLine('w', 'root');
-    await commandLine('cd /usr', prompt);
-    await commandLine('file subc', 'separate instruction and data segments');
-    await commandLine('./subc sample.c > sample.s', prompt);
-    await commandLine('echo $?', '\r\n0\r\n');
-    await commandLine('as -O -b -o sample sample.s', 'as: wrote sample');
-    await commandLine('./sample', 'SubC compiled this structure on 286BSD');
-    await commandLine('echo $?', '\r\n42\r\n');
+    await checkSplitCompiler(commandLine);
     await commandLine('vmstat -s', '0 ATA transfer errors');
   }, '8M', disk, false, true);
   console.log('FreeDOS CF boot and separated SubC passed.');
+}
+
+async function checkSplitCompiler(command) {
+  await command('cd /usr', prompt);
+  await command('file subc', 'separate instruction and data segments');
+  await command('./subc sample.c > sample.s', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('as -O -b -o sample sample.s', 'as: wrote sample');
+  await command('./sample', 'SubC compiled this structure on 286BSD');
+  await command('echo $?', '\r\n42\r\n');
 }
 
 async function checkNativeKernel() {
@@ -1012,6 +1017,13 @@ async function checkSpoolRepack(saved, input) {
 }
 
 async function checkNativeServerShell() {
+  if (nativeDosSplit) {
+    assert.ok(net && releaseDir && splitCompiler, 'Pass the split DOS server and SubC build directories');
+    for (const name of ['subc', 'subc-286.inc']) {
+      run(process.execPath, ['tools/cfspool.mjs', 'put', image, name, join(splitCompiler, name)]);
+    }
+    run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'sample.c', 'ports/subc/example.c']);
+  }
   const stock = readFileSync('build/shell-cf-split.bin');
   const editedMessage = 'empty command in a list';
   const { bytes, sectors, overlays, values } = shellBinary(stock);
@@ -1041,14 +1053,15 @@ async function checkNativeServerShell() {
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /usr/src/sys/kern/Makefile.net-shell native-linked-kernel', prompt);
     assert.doesNotMatch(await command('echo $?', prompt), /\r\n0\r\n/);
-    const buildCommand = net ? 'make NET_FLAGS=-DNE2K_BASE=' + ne2kBase + ' buildworld' :
-      'sh /usr/src/sys/kern/rebuild-shell.sh -n';
+    const buildCommand = nativeDosSplit ? 'make buildworld' :
+      net ? 'make NET_FLAGS=-DNE2K_BASE=' + ne2kBase + ' buildworld' : 'sh /usr/src/sys/kern/rebuild-shell.sh -n';
     const build = await command(buildCommand,
       prompt, true, 1500000);
     assert.match(build, /as: wrote \/usr\/build\/resident-map\.sym/);
     assert.match(await command('echo $?', prompt), /\r\n0\r\n/, build);
     if (net) {
-      assert.ok(build.includes('-DNE2K_BASE=' + ne2kBase + ' -I'), build);
+      assert.ok(build.includes('-DNE2K_BASE=' + ne2kBase + ' '), build);
+      if (nativeDosSplit) assert.match(build, /-DCF_SPLIT_EXEC=1/);
       assert.match(build, /as: wrote \/usr\/build\/linked-kernel\.com/);
       assert.match(build, /as: wrote \/spool\/spoolget\.com/);
     }
@@ -1084,7 +1097,8 @@ async function checkNativeServerShell() {
     }
     const rebuildFlags = net ? '' : ' -f -DNE2K_BASE=' + ne2kBase;
     const link = await command('sh /usr/src/sys/kern/rebuild-shell.sh -n' + rebuildFlags + ' kernel', prompt, true, 900000);
-    assert.ok(link.includes('-DNE2K_BASE=' + ne2kBase + ' -I'), link);
+    assert.ok(link.includes('-DNE2K_BASE=' + ne2kBase + ' '), link);
+    if (nativeDosSplit) assert.match(link, /-DCF_SPLIT_EXEC=1/);
     assert.match(link, /as: wrote \/usr\/build\/linked-kernel\.com/);
     assert.match(link, /as: wrote \/spool\/spoolget\.com/);
     assert.doesNotMatch(link, /as: wrote \/usr\/build\/resident-map\.sym/);
@@ -1139,6 +1153,10 @@ async function checkNativeServerShell() {
   assert.ok(readFileSync(extract('build/pipeline.ovl')).includes(editedMessage));
   run(process.execPath, [spool, 'pack-net', work, base, expected]);
   const kernel = extract('build/linked-kernel.com', 'expected.com');
+  if (nativeDosSplit) {
+    assert.ok(readFileSync(kernel).length > bootMax * sectorBytes);
+    assert.ok(readFileSync(expected)[bootLba * sectorBytes + bootFlags] & bootDosOnly);
+  }
   const tool = extract('spoolget.com', 'SPOOLGET.COM');
   const dosScript = net ? [textFile('286BOOT.BAT', readFileSync('ports/286BOOT.BAT', 'ascii').trimEnd().split(/\r?\n/))] : [];
   textFile('AUTOEXEC.BAT', [
@@ -1186,8 +1204,9 @@ async function checkNativeServerShell() {
     await command('mkdir /spool/www', prompt);
     await command('write /spool/www/index.html 286BSD HTTP on DOS CompactFlash', prompt);
     await checkHttp();
+    if (nativeDosSplit) await checkSplitCompiler(command);
     await command('halt', 'System halted', false);
-  }, '1M', disk, false, true);
+  }, nativeDosSplit ? '8M' : '1M', disk, false, true);
   console.log('Passed: 286BSD rebuilt the server shell and overlays, and FreeDOS repacked the edited shell and kernel.');
   console.log('Passed: the input was preserved, the host and DOS output images match, and the server compiled C and served HTTP.');
   if (process.env.BSD286_BOOT_DOSBOX) {
@@ -1196,6 +1215,13 @@ async function checkNativeServerShell() {
   }
 
   const rawDisk = join(scratch, 'server-raw.img');
+  if (nativeDosSplit) {
+    const refused = spawnSync(process.execPath, ['tools/mkcfboot.mjs', rawDisk, 'build/cf-mbr.bin', expected], { encoding: 'utf8' });
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /requires its companion FreeDOS loader/);
+    console.log('Passed: the rebuilt split server runs its compiler from FreeDOS.');
+    return;
+  }
   run(process.execPath, ['tools/mkcfboot.mjs', rawDisk, 'build/cf-mbr.bin', expected]);
   await boot(false, async (expect, command) => {
     await expect('rootfs: CF partition, read-only files loaded on demand');
@@ -1568,9 +1594,9 @@ try {
   if (trace) console.log('FreeDOS test files in ' + scratch);
   if ((net && !sourceCache) || nativeServer || nativeServerShell) httpPort = await availablePort();
   await setupDos();
-  if (splitCompiler) await checkDosSplit();
-  else if (sourceCache) await checkSourceCache();
+  if (sourceCache) await checkSourceCache();
   else if (nativeServerShell) await checkNativeServerShell();
+  else if (splitCompiler) await checkDosSplit();
   else if (spoolPack || process.env.BSD286_TEST_SPOOLGET === '1') await checkSpoolExport();
   else if (process.env.BSD286_TEST_NATIVE_KERNEL === '1') await checkNativeKernel();
   else await checkDosCf();
