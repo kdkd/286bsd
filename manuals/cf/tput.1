@@ -21,12 +21,16 @@ DESCRIPTION
      so or smso enables reverse video and se or rmso clears it.
      On VT100 and VT102, clearing reverse also resets other attributes.
      AF or setaf sets the foreground color and AB or setab sets the
-     background color, numbered 0 to 7 on color terminals.
+     background color. Use Co or colors to print the palette size.
+     Color terminals normally accept indices 0 to 7. The xterm, rxvt,
+     screen and tmux types ending in -256color accept indices 0 to 255.
+     Use op or orig_pair to restore the default foreground and
+     background. On a monochrome terminal, colors prints -1.
      Control sequences have no trailing newline.
 
      The control sequences are available for cons25, ansi, vt100,
-     vt102, vt220, linux and xterm terminals. The command reads TERM
-     by default. Use -T to specify a terminal type explicitly.
+     vt102, vt220, linux, xterm, rxvt, screen and tmux. The command
+     reads TERM by default. Use -T to specify a terminal type explicitly.
 
 EXIT STATUS
      0 indicates success, 1 an unavailable capability or I/O error,

@@ -607,6 +607,13 @@ async function installWorkstation(image) {
     await command('tput cols', '\r\n80\r\n');
     await command('tput li | cat', '\r\n25\r\n');
     await command('tput -T ansi setaf 3', '\x1b[33m');
+    await command('tput -T ansi Co', '\r\n8\r\n');
+    await command('tput -T vt100 colors', '\r\n-1\r\n');
+    await command('echo $?', '\r\n1\r\n');
+    await command('tput -T xterm-256color colors', '\r\n256\r\n');
+    await command('tput -T screen-256color setaf 199', '\x1b[38;5;199m');
+    await command('tput -T tmux-256color setab 255', '\x1b[48;5;255m');
+    await command('tput -T xterm op', '\x1b[39;49m');
     await command('tput -T ansi rmso', '\x1b[27m');
     await command('tput -T vt100 rmso', '\x1b[0m');
     await command('tput -T vt220 sc', '\x1b7');

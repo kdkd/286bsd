@@ -23,11 +23,23 @@ static int coordinate(char *text)
     return value;
 }
 
-static int ansi_terminal(char *term)
+static int family(char *term, char *base)
 {
-    return named(term, "ansi", "cons25") || named(term, "vt100", "vt102") ||
-        named(term, "vt220", "linux") || !strcmp(term, "xterm") ||
-        !strncmp(term, "xterm-", 6);
+    int length = strlen(base);
+    return !strncmp(term, base, length) && (!term[length] || term[length] == '-');
+}
+
+static int color_count(char *term)
+{
+    int suffix;
+
+    if (!term) return -1;
+    if (named(term, "ansi", "cons25") || !strcmp(term, "linux")) return 8;
+    if (!family(term, "xterm") && !family(term, "rxvt") &&
+        !family(term, "screen") && !family(term, "tmux")) return -1;
+    suffix = strlen(term) - 9;
+    if (suffix >= 0 && !strcmp(&term[suffix], "-256color")) return 256;
+    return 8;
 }
 
 static int usage(void)
@@ -40,7 +52,7 @@ static int usage(void)
 int main(int argc, char **argv)
 {
     int size[4];
-    int i = 1, rows, cols, fd, result, vt100, dec;
+    int i = 1, rows, cols, fd, result, vt100, dec, colors;
     char *term = getenv("TERM");
     char *cap, *sequence;
 
@@ -51,24 +63,33 @@ int main(int argc, char **argv)
     if (i >= argc) return usage();
     vt100 = term && named(term, "vt100", "vt102");
     dec = vt100 || (term && !strcmp(term, "vt220"));
+    colors = dec ? 0 : color_count(term);
     cap = argv[i++];
     if (named(cap, "cm", "cup")) {
         if (argc - i != 2) return usage();
         rows = coordinate(argv[i]);
         cols = coordinate(argv[i + 1]);
         if (rows < 0 || cols < 0) return usage();
-        if (!term || !ansi_terminal(term)) return 1;
+        if (colors < 0) return 1;
         printf("\033[%d;%dH", rows + 1, cols + 1);
         return 0;
     }
-    if (named(cap, "AF", "setaf") || named(cap, "AB", "setab")) {
+    rows = named(cap, "AF", "setaf");
+    if (rows || named(cap, "AB", "setab")) {
         if (argc - i != 1) return usage();
         result = coordinate(argv[i]);
-        if (result < 0 || result > 7) return usage();
-        if (dec || !term || !ansi_terminal(term)) return 1;
-        return printf("\033[%dm", result + (named(cap, "AF", "setaf") ? 30 : 40)) < 0;
+        if (result < 0 || result > 255) return usage();
+        if (colors <= 0) return 1;
+        if (result >= colors) return usage();
+        cols = rows ? 30 : 40;
+        if (result < 8) return printf("\033[%dm", cols + result) < 0;
+        return printf("\033[%d;5;%dm", cols + 8, result) < 0;
     }
     if (i != argc) return usage();
+    if (named(cap, "Co", "colors")) {
+        result = printf("%d\n", colors > 0 ? colors : -1);
+        return colors <= 0 || result < 0;
+    }
     rows = named(cap, "li", "lines");
     cols = named(cap, "co", "cols");
     if (rows || cols) {
@@ -82,7 +103,7 @@ int main(int argc, char **argv)
         printf("%u\n", size[cols]);
         return 0;
     }
-    if (!term || !ansi_terminal(term)) return 1;
+    if (colors < 0) return 1;
     if (named(cap, "cl", "clear")) sequence = "\033[H\033[2J";
     else if (named(cap, "ho", "home")) sequence = "\033[H";
     else if (named(cap, "up", "cuu1")) sequence = "\033[A";
@@ -97,6 +118,7 @@ int main(int argc, char **argv)
     else if (named(cap, "mr", "rev") || named(cap, "so", "smso")) sequence = "\033[7m";
     else if (named(cap, "se", "rmso")) sequence = vt100 ? "\033[0m" : "\033[27m";
     else if (named(cap, "me", "sgr0")) sequence = "\033[0m";
+    else if (colors > 0 && named(cap, "op", "orig_pair")) sequence = "\033[39;49m";
     else if (named(cap, "bl", "bel")) sequence = "\007";
     else return 1;
     return write(1, sequence, strlen(sequence)) != strlen(sequence);
