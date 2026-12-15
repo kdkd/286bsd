@@ -1134,3 +1134,25 @@ at286% cksum sample sample.gz both.gz
 3798896833 12288 sample
 1556406043 10723 sample.gz
 1885456165 21446 both.gz
+
+Login records after the next CompactFlash update
+
+C:\ZECNET.COM /B:9600 /I:ZECNEW.IMG
+286BSD 5.40 (AT) #0
+rootfs: ZECNEW.IMG on DOS CF, read-only files loaded on demand
+
+Guest session over Telnet
+
+at286% w -h guest
+guest	ttyp0	04:18	0	w -h guest
+at286% w -h root
+root	ttyv0	04:14	73	idle
+
+Serial console
+
+at286% life -n 16 | cksum
+1218917688 559
+at286% head -c 64 /dev/zero > /usr/tmp/zec.bin
+at286% gzip -k /usr/tmp/zec.bin
+at286% cksum /usr/tmp/zec.bin.gz
+1282442765 23 /usr/tmp/zec.bin.gz

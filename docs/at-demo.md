@@ -821,4 +821,13 @@ It took 6.38 seconds for the 12 KiB file and 12.39 seconds for two members.
 The archives had the same byte counts and checksums as the first run, and
 the native executable shrank from 3,542 to 3,410 bytes.
 
+The AT now boots `ZECNET.COM /B:9600 /I:ZECNEW.IMG`. The update
+preserved the writable CF files and kept the preceding `ZEB` loader
+and image available. A Telnet guest saw its UTC login time in `w`
+and the idle seconds for the serial console. The installed `gzip -k`
+created a 23-byte archive from 64 zero bytes. The AT rebuilt and ran
+a C program that uses `<stddef.h>` and wraps an unsigned `char`.
+HTTP returned the same home page after the restart. The NE2000 overrun
+and ATA transfer error counters were zero.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
