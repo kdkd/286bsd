@@ -149,7 +149,7 @@
  		{
  			if ((errno == ENOTDIR) || (errno == EACCES) || (errno == EROFS) || (errno == ETXTBSY) || (errno == EFAULT))
  			{
-@@ -2390,78 +2367,66 @@
+@@ -2390,78 +2367,71 @@
  	position = 1;
  }
  
@@ -220,7 +220,12 @@
 +        bytes += line->line_length;
 +        lines++;
 +    }
-+    if (fclose(file) == EOF || failed || chmod(staging, mode) || rename(staging, file_name))
++    if (fclose(file) == EOF || failed || stat(staging, &info))
++        goto discard;
++    /* Home snapshots already have the default mode and lack chmod. */
++    if (((info.st_mode ^ mode) & 0111) && chmod(staging, mode))
++        goto discard;
++    if (rename(staging, file_name))
 +        goto discard;
 +    wmove(com_win, 0, 0);
 +    wclrtoeol(com_win);
@@ -285,7 +290,7 @@
  }
  
  int 
-@@ -2920,199 +2885,15 @@
+@@ -2920,199 +2890,15 @@
  	}
  }
  
@@ -493,7 +498,7 @@
  }
  
  void 
-@@ -3990,7 +3771,7 @@
+@@ -3990,7 +3776,7 @@
  
  	for (counter = 0; counter < 3; counter++)
  	{
@@ -502,7 +507,7 @@
  		{
  			init_file = fopen(init_name[counter], "r");
  			while ((str2 = fgets(string, 512, init_file)) != NULL)
-@@ -4075,100 +3856,7 @@
+@@ -4075,100 +3861,7 @@
  void 
  dump_ee_conf()	
  {
@@ -604,7 +609,7 @@
  }
  
  void 
-@@ -4220,52 +3908,18 @@
+@@ -4220,52 +3913,18 @@
  			}
  		}
  
@@ -659,7 +664,7 @@
  }
  
  int
-@@ -4567,21 +4221,21 @@
+@@ -4567,21 +4226,21 @@
  
  	do
  	{
@@ -690,7 +695,7 @@
  					right_margin);
  
  		ret_value = menu_op(modes_menu);
-@@ -4862,6 +4516,9 @@
+@@ -4862,6 +4521,9 @@
  {
  	int counter;
  
@@ -700,7 +705,7 @@
  #ifndef NO_CATGETS
  	setlocale(LC_ALL, "");
  	catalog = catopen("ee", NL_CAT_LOCALE);
-@@ -4882,17 +4539,11 @@
+@@ -4882,17 +4544,11 @@
  	file_menu[1].item_string  = catgetlocal( 13, "read a file");
  	file_menu[2].item_string  = catgetlocal( 14, "write a file");
  	file_menu[3].item_string  = catgetlocal( 15, "save file");
@@ -718,7 +723,7 @@
  	main_menu[0].item_string  = catgetlocal( 27, "main menu");
  	main_menu[1].item_string  = catgetlocal( 28, "leave editor");
  	main_menu[2].item_string  = catgetlocal( 29, "help");
-@@ -5047,10 +4698,6 @@
+@@ -5047,10 +4703,6 @@
  	usage4 = catgetlocal( 161, "       +#   put cursor at line #\n");
  	conf_dump_err_msg = catgetlocal( 162, "unable to open .init.ee for writing, no configuration saved!");
  	conf_dump_success_msg = catgetlocal( 163, "ee configuration saved in file %s");

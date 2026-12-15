@@ -36,9 +36,9 @@ async function prompt(command) {
   await expect(/at286% /, send(command + '\r'));
 }
 
-async function openEditor() {
+async function openEditor(path = '/usr/ee-note') {
   await expect(/beginning *of *line|search *prompt|file *read|new *file/i,
-    send(`${editor} /usr/ee-note\r`));
+    send(`${editor} ${path}\r`));
 }
 
 async function leaveMenu() {
@@ -78,6 +78,12 @@ try {
   await expect(/at286% /, listing);
   assert.doesNotMatch(visible(listing), /\r\n\.ee[a-z0-9]+\r\n/i);
 
+  await openEditor('/root/ee-home-note');
+  send('saved in a home snapshot');
+  await pause(250);
+  await save();
+  await expect(/\r\nsaved in a home snapshot\r\nat286% /, send('cat /root/ee-home-note\r'));
+
   const before = send('md5 -q /etc/passwd\r');
   await expect(/\r\n[0-9a-f]{32}\r\nat286% /, before);
   const checksum = visible(before).match(/\r\n([0-9a-f]{32})\r\n/)[1];
@@ -90,7 +96,7 @@ try {
   await leaveMenu();
   await expect(/at286% /, send('b'));
   await expect(new RegExp(`\r\n${checksum}\r\nat286% `), send('md5 -q /etc/passwd\r'));
-  console.log('Passed: ee cursor movement, atomic saves, execute permission, and read-only file protection.');
+  console.log('Passed: ee cursor movement, home and CF saves, execute permission, and read-only file protection.');
 } finally {
   guest.kill();
   await closed;
