@@ -23,3 +23,4 @@ resident_symbol "overlay_trap", overlay_trap
 resident_symbol "overlay_trap_take", overlay_trap_take
 resident_symbol "overlay_unset", overlay_unset
 resident_symbol "overlay_function_store", overlay_function_store
+resident_symbol "overlay_set", overlay_set

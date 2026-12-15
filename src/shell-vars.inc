@@ -1038,6 +1038,88 @@ shell_flags_value:
 
 %include "script-option-table.inc"
 script_option_table script_named_options
+script_option_lookup script_option_bit, script_named_mask, script_named_options
+
+overlay_set:
+    cmp byte [si], 0
+    je set_list_variables
+    cmp byte [U(substitution_active)], 0
+    jne substitute_syntax
+    cmp word [si], '--'
+    jne .operand
+    cmp byte [si+2], ' '
+    ja .usage
+    add si, 2
+.arguments:
+    cmp byte [U(script_active)], 0
+    je .usage
+    push si
+    xor ax, ax
+    call script_positional_value
+    pop cx
+    jmp script_store_args
+.operand:
+    mov al, [si]
+    cmp al, '-'
+    je .options
+    cmp al, '+'
+    jne .arguments
+.options:
+    jmp short script_change_options
+.usage:
+    jmp set_usage_error
+
+; Validate every option before updating the active script's flags.
+script_change_options:
+    mov dl, [U(script_options)]
+.next_group:
+    lodsb
+    mov dh, al
+    cmp al, '-'
+    je .flag
+    cmp al, '+'
+    jne .invalid
+.flag:
+    lodsb
+    cmp al, 'o'
+    je .named
+    call script_option_bit
+    jc .invalid
+    call .apply
+    cmp byte [si], ' '
+    ja .flag
+    jmp .rest
+.named:
+    cmp byte [si], ' '
+    ja .invalid
+    call skip_spaces
+    cmp byte [si], 0
+    je .show
+    call script_named_mask
+    jc .invalid
+    call .apply
+.rest:
+    call skip_spaces
+    cmp byte [si], 0
+    jne .next_group
+    mov [U(script_options)], dl
+    jmp ok
+.show:
+    mov [U(script_options)], dl
+    mov si, dx
+    jmp script_report_options
+.apply:
+    cmp dh, '-'
+    je .enable
+    not ah
+    and dl, ah
+    ret
+.enable:
+    or dl, ah
+    ret
+.invalid:
+    jmp overlay_set.usage
+
 
 script_shell_name db "sh",0
 

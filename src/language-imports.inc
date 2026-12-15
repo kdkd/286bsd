@@ -192,3 +192,5 @@ shell_import "language_script_stdin_chunk", script_stdin_chunk
 shell_import "language_src_handle", src_handle
 shell_import "language_var_input", var_input
 shell_import "language_script_arg_reserved", script_arg_reserved
+shell_import "language_script_report_options", script_report_options
+shell_import "language_script_store_args", script_store_args

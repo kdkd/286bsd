@@ -14324,6 +14324,7 @@ try {
         await command('echo refused 2>/tmp/admin-recovery', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         await command('set -C', prompt);
+        await command('echo $?', '\r\n0\r\n');
         await command('echo refused >| /tmp/admin-recovery', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         await command('cat /tmp/admin-recovery', '\r\nkept\r\n');

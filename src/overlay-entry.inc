@@ -176,7 +176,8 @@ overlay_command cmd_bracket, CF_PAGER_OVERLAY, overlay_bracket
 overlay_command cmd_export, 5, overlay_export
 overlay_command cmd_unset, 5, overlay_unset
 overlay_command cmd_shift, 1, overlay_shift
-overlay_command cmd_set, 3, overlay_set
+overlay_command cmd_set, 5, overlay_set
+overlay_command script_report_options, 3, overlay_script_opts
 overlay_command set_list_variables, 3, overlay_set_variables
 overlay_command set_usage_error, 2, overlay_set_usage
 overlay_command shell_var_init, CF_FILES_OVERLAY, overlay_shell_var_init

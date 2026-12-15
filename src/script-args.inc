@@ -24,7 +24,7 @@ overlay_script_operand:
     je .stdin
     cmp al, 'o'
     je .named
-    call script_option_bit
+    call admin_option_bit
     jc .usage
 .enable:
     or [U(script_options)], ah
@@ -34,7 +34,7 @@ overlay_script_operand:
     ja .usage
     call skip_spaces
     push bx
-    call script_named_mask
+    call admin_named_mask
     pop bx
     jc .usage
     jmp .enable
@@ -136,132 +136,6 @@ script_command_operand:
     mov si, U(script_body)
     jmp ok
 
-script_option_bit:
-    push bx
-    test al, al
-    jz .missing
-    mov bx, U(script_report_table)
-.next:
-    cmp word [bx], 0
-    jz .missing
-    cmp al, [bx+3]
-    je .found
-    add bx, 4
-    jmp .next
-.missing:
-    stc
-    jmp .done
-.found:
-    mov ah, [bx+2]
-.done:
-    pop bx
-    ret
-
-overlay_set:
-    cmp byte [si], 0
-    je set_list_variables
-    cmp byte [U(substitution_active)], 0
-    jne substitute_syntax
-    cmp word [si], '--'
-    jne .operand
-    cmp byte [si+2], ' '
-    ja .usage
-    add si, 2
-.arguments:
-    cmp byte [U(script_active)], 0
-    je .usage
-    mov cx, si
-    mov si, U(script_default_name)
-    cmp word [U(script_arg_bytes)], 0
-    je .store
-    mov si, U(shell_vars)+SHELL_VAR_BYTES
-    sub si, [U(script_arg_bytes)]
-.store:
-    jmp overlay_script_args
-.operand:
-    mov al, [si]
-    cmp al, '-'
-    je .options
-    cmp al, '+'
-    jne .arguments
-.options:
-    jmp short script_change_options
-.usage:
-    jmp set_usage_error
-
-; Validate every option before updating the active script's flags.
-script_change_options:
-    mov dl, [U(script_options)]
-.next_group:
-    lodsb
-    mov dh, al
-    cmp al, '-'
-    je .flag
-    cmp al, '+'
-    jne .invalid
-.flag:
-    lodsb
-    cmp al, 'o'
-    je .named
-    call script_option_bit
-    jc .invalid
-    call .apply
-    cmp byte [si], ' '
-    ja .flag
-    jmp .rest
-.named:
-    cmp byte [si], ' '
-    ja .invalid
-    call skip_spaces
-    cmp byte [si], 0
-    je .show
-    call script_named_mask
-    jc .invalid
-    call .apply
-.rest:
-    call skip_spaces
-    cmp byte [si], 0
-    jne .next_group
-    mov [U(script_options)], dl
-    jmp ok
-.show:
-    mov [U(script_options)], dl
-    mov si, dx
-    jmp overlay_script_opts
-.apply:
-    cmp dh, '-'
-    je .enable
-    not ah
-    and dl, ah
-    ret
-.enable:
-    or dl, ah
-    ret
-.invalid:
-    jmp overlay_set.usage
-
-script_named_mask:
-    mov di, U(script_report_table)
-.next:
-    mov bx, [di]
-    test bx, bx
-    jz .not_found
-    push si
-    call asm_prefix
-    jc .miss
-    cmp byte [si], ' '
-    jbe .found
-.miss:
-    pop si
-    add di, 4
-    jmp .next
-.found:
-    pop ax
-    mov ah, [di+2]
-    clc
-    ret
-.not_found:
-    stc
-    ret
+script_option_lookup admin_option_bit, admin_named_mask, script_report_table
 
 script_default_name db "sh",0

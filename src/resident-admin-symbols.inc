@@ -57,7 +57,6 @@ resident_symbol "overlay_traceroute", overlay_traceroute
 resident_symbol "overlay_shell_line_too_long", overlay_shell_line_too_long
 resident_symbol "overlay_native_exec_denied", overlay_native_exec_denied
 resident_symbol "overlay_getopts_usage", overlay_getopts_usage
-resident_symbol "overlay_set", overlay_set
 resident_symbol "overlay_script_args", overlay_script_args
 resident_symbol "overlay_script_exec_args", overlay_script_exec_args
 resident_symbol "overlay_script_operand", overlay_script_operand

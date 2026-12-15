@@ -173,9 +173,5 @@ admin_import "script_parse", script_parse
 admin_import "pipe_index", pipe_index
 admin_import "script_body", script_body
 admin_import "shell_decode_word", shell_decode_word
-admin_import "set_list_variables", set_list_variables
-admin_import "substitution_active", substitution_active
-admin_import "substitute_syntax", substitute_syntax
 admin_import "shell_vars", shell_vars
-admin_import "set_usage_error", set_usage_error
 admin_import "script_arg_count", script_arg_count
