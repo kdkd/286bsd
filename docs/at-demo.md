@@ -912,4 +912,12 @@ XTIDE CF. A Telnet guest applied a `diff -U0` patch, used exported
 `MAKEFLAGS=-n` to print a recipe without running it, and confirmed
 that `cp -p` preserved both executable and non-executable file modes.
 
+A Telnet guest downloaded the optional FreeBSD 2.2.8 development tools
+and ran them from writable CF on the 6 MHz AT. The macro processor
+expanded a fixture with file inclusion and output diversions in 1.22
+seconds. The formatter produced a 278-byte C file in 1.23 seconds,
+matching the host output. Its in-place mode preserved execute permission
+and kept an exact backup. The guest removed the test files afterward.
+[BSD m4](../ports/m4/README.md) and [BSD indent](../ports/indent/README.md)
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

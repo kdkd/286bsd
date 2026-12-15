@@ -78,6 +78,7 @@ release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
 .PHONY: ia16-bc ia16-comm ia16-dc ia16-ee ia16-env ia16-gunzip ia16-logger ia16-lua ia16-m4 ia16-pathchk ia16-pr ia16-sort ia16-units ia16-wump test-ia16-ee test-ia16-gunzip test-ia16-lua test-ia16-m4 test-ia16-sort test-ia16-wump
+.PHONY: ia16-indent test-ia16-indent
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
@@ -100,6 +101,14 @@ test-ia16-gunzip: ia16-gunzip
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/gunzip/test.mjs "$$scratch" build/ia16-gunzip/gunzip
+
+ia16-indent: build/shell-cf-split.bin
+	$(MAKE) -f ports/indent/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+test-ia16-indent: ia16-indent
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
+	    QEMU="$(QEMU)" $(NODE) ports/indent/test.mjs "$$scratch" build/ia16-indent/indent
 
 ia16-logger: build/shell-cf-split.bin
 	$(MAKE) -f ports/logger/Makefile NODE="$(NODE)" NASM="$(NASM)"

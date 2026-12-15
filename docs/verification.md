@@ -223,6 +223,12 @@ CF-backed output diversions in QEMU with 4 MiB. It also ran on the
 DOSBox-X 80286 model. The fixture verifies signed 16-bit output and a
 diversion that spans several CF sectors.
 
+The BSD `indent` port produced the same 278-byte output on the host,
+in a 4 MiB QEMU guest, on the DOSBox-X 80286 model, and on the IBM AT.
+The QEMU test also exercises a long C string, verifies backups and
+execute modes, and checks that broken input leaves the existing output
+intact.
+
 The native server runtime test builds a DOS loader and an edited worker
 runtime, checks recovery for a missing or truncated runtime file, then
 boots and checks the archive and NE2000 HTTP. The XTIDE variant checks

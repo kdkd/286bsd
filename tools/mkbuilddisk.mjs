@@ -557,7 +557,8 @@ function writeSourceTree(fd, {
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
   const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/comm', '/usr/src/ports/dc', '/usr/src/ports/ee',
-    '/usr/src/ports/env', '/usr/src/ports/gunzip', '/usr/src/ports/logger', '/usr/src/ports/lua10', '/usr/src/ports/m4', '/usr/src/ports/pathchk',
+    '/usr/src/ports/env', '/usr/src/ports/gunzip', '/usr/src/ports/indent', '/usr/src/ports/logger',
+    '/usr/src/ports/lua10', '/usr/src/ports/m4', '/usr/src/ports/pathchk',
     '/usr/src/ports/pr', '/usr/src/ports/sort', '/usr/src/ports/units',
     '/usr/src/ports/wump', '/usr/src/ports/ia16-number.patch']);
   if (embeddedShell && !cfWide) {

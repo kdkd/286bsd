@@ -1,0 +1,656 @@
+--- a/args.c
++++ b/args.c
+@@ -48,10 +48,12 @@
+ 
+ #include <ctype.h>
+ #include <err.h>
++#include <limits.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include "indent_globs.h"
++#include "number.h"
+ 
+ /* profile types */
+ #define	PRO_SPECIAL	1	/* special case */
+@@ -77,7 +79,7 @@
+  * must be first.  Also, while (most) booleans occur more than once, the last
+  * default value is the one actually assigned.
+  */
+-struct pro {
++static const struct pro {
+     char       *p_name;		/* name, eg -bl, -cli */
+     int         p_type;		/* type (int, bool, special) */
+     int         p_default;	/* the default value (if int) */
+@@ -162,8 +164,10 @@
+     char        fname[BUFSIZ];
+     static char prof[] = ".indent.pro";
+ 
+-    sprintf(fname, "%s/%s", getenv("HOME"), prof);
+-    if ((f = fopen(option_source = fname, "r")) != NULL) {
++    const char *home = getenv("HOME");
++
++    if (home && snprintf(fname, sizeof fname, "%s/%s", home, prof) < sizeof fname &&
++        (f = fopen(option_source = fname, "r")) != NULL) {
+ 	scan_profile(f);
+ 	(void) fclose(f);
+     }
+@@ -182,7 +186,11 @@
+     char        buf[BUFSIZ];
+ 
+     while (1) {
+-	for (p = buf; (i = getc(f)) != EOF && (*p = i) > ' '; ++p);
++	for (p = buf; (i = getc(f)) != EOF && i > ' '; ++p) {
++	    if (p == buf + sizeof buf - 1)
++		errx(1, "%s: option is too long", option_source);
++	    *p = i;
++	}
+ 	if (p != buf) {
+ 	    *p++ = 0;
+ 	    if (verbose)
+@@ -213,7 +221,7 @@
+  */
+ set_defaults()
+ {
+-    register struct pro *p;
++    register const struct pro *p;
+ 
+     /*
+      * Because ps.case_indent is a float, we can't initialize it from the
+@@ -228,8 +236,7 @@
+ set_option(arg)
+     register char *arg;
+ {
+-    register struct pro *p;
+-    extern double atof();
++    register const struct pro *p;
+ 
+     arg++;			/* ignore leading "-" */
+     for (p = pro; p->p_name; p++)
+@@ -248,7 +255,7 @@
+ 	case CLI:
+ 	    if (*param_start == 0)
+ 		goto need_param;
+-	    ps.case_indent = atof(param_start);
++	    ps.case_indent = unit_number(param_start);
+ 	    break;
+ 
+ 	case STDIN:
+@@ -262,8 +269,9 @@
+ 	    if (*param_start == 0)
+ 		goto need_param;
+ 	    {
+-		register char *str = (char *) malloc(strlen(param_start) + 1);
+-		strcpy(str, param_start);
++		char *str = strdup(param_start);
++		if (!str)
++		    err(1, "strdup");
+ 		addkey(str, 4);
+ 	    }
+ 	    break;
+@@ -285,7 +293,13 @@
+     need_param:
+ 	    errx(1, "%s: ``%s'' requires a parameter", option_source, arg - 1);
+ 	}
+-	*p->p_obj = atoi(param_start);
++	{
++	    long value = strtol(param_start, NULL, 10);
++	    if (value > INT_MAX || (p->p_obj == &ps.ind_size &&
++		(value == 0 || value > INT_MAX / STACKSIZE)))
++		errx(1, "%s: invalid value for -%s", option_source, p->p_name);
++	    *p->p_obj = (int)value;
++	}
+ 	break;
+ 
+     case PRO_FONT:
+--- a/indent.c
++++ b/indent.c
+@@ -49,7 +49,8 @@
+ 	"$Id$";
+ #endif /* not lint */
+ 
+-#include <sys/param.h>
++#include <sys/cdefs.h>
++#include <sys/stat.h>
+ #include <err.h>
+ #include <fcntl.h>
+ #include <unistd.h>
+@@ -62,11 +63,17 @@
+ 
+ char       *in_name = "Standard Input";	/* will always point to name of input
+ 					 * file */
+-char       *out_name = "Standard Output";	/* will always point to name
++char       *out_name;	/* will always point to name
+ 						 * of output file */
+-char        bakfile[MAXPATHLEN] = "";
++static char staging[BUFSIZ];
++static int staging_open;
++static int output_mode = 0644;
+ 
+ static void usage __P((void));
++static void bakcopy(void);
++static void open_output(void);
++static void discard_output(void);
++static void format_declaration(int, const char *);
+ 
+ main(argc, argv)
+     int         argc;
+@@ -108,6 +115,9 @@
+     labbuf = (char *) malloc(bufsize);
+     codebuf = (char *) malloc(bufsize);
+     tokenbuf = (char *) malloc(bufsize);
++    in_buffer = (char *) malloc(10);
++    if (!combuf || !labbuf || !codebuf || !tokenbuf || !in_buffer)
++	err(1, "malloc");
+     l_com = combuf + bufsize - 5;
+     l_lab = labbuf + bufsize - 5;
+     l_code = codebuf + bufsize - 5;
+@@ -121,7 +131,6 @@
+     s_com = e_com = combuf + 1;
+     s_token = e_token = tokenbuf + 1;
+ 
+-    in_buffer = (char *) malloc(10);
+     in_buffer_limit = in_buffer + 8;
+     buf_ptr = buf_end = in_buffer;
+     line_no = 1;
+@@ -189,7 +198,7 @@
+ 		in_name = argv[i];	/* remember name of input file */
+ 		input = fopen(in_name, "r");
+ 		if (input == 0)		/* check for open error */
+-			err(1, in_name);
++			err(1, "%s", in_name);
+ 		continue;
+ 	    }
+ 	    else if (output == 0) {	/* we have the output file */
+@@ -198,9 +207,6 @@
+ 							 * the file */
+ 		    errx(1, "input and output files must be different");
+ 		}
+-		output = fopen(out_name, "w");
+-		if (output == 0)	/* check for create error */
+-			err(1, out_name);
+ 		continue;
+ 	    }
+ 	    errx(1, "unknown parameter: %s", argv[i]);
+@@ -211,13 +217,17 @@
+     if (input == 0) {
+ 		usage();
+     }
+-    if (output == 0)
++    if (out_name != NULL)
++	open_output();
++    else if (output == NULL) {
+ 	if (troff)
+ 	    output = stdout;
+ 	else {
+ 	    out_name = in_name;
+ 	    bakcopy();
++	    open_output();
+ 	}
++    }
+     if (ps.com_ind <= 1)
+ 	ps.com_ind = 2;		/* dont put normal comments before column 2 */
+     if (troff) {
+@@ -426,7 +436,17 @@
+ 		printf("(Lines with comments)/(Lines with code): %6.3f\n",
+ 		       (1.0 * ps.com_lines) / code_lines);
+ 	    }
+-	    fflush(output);
++	    if (fflush(output) || ferror(output))
++		err(1, "output");
++	    if (staging_open) {
++		if (fclose(output))
++		    err(1, "%s", out_name);
++		if (!found_err) {
++		    if (chmod(staging, output_mode) || rename(staging, out_name))
++			err(1, "%s", out_name);
++		    staging_open = 0;
++		}
++	    }
+ 	    exit(found_err);
+ 	}
+ 	if (
+@@ -489,6 +509,8 @@
+ 	    break;
+ 
+ 	case lparen:		/* got a '(' or '[' */
++	    if (ps.p_l_follow == sizeof ps.paren_indents / sizeof ps.paren_indents[0])
++		errx(1, "too many nested parentheses");
+ 	    ++ps.p_l_follow;	/* count parens to make Healy happy */
+ 	    if (ps.want_blank && *token != '[' &&
+ 		    (ps.last_token != ident || proc_calls_space
+@@ -497,8 +519,8 @@
+ 	    if (ps.in_decl && !ps.block_init)
+ 		if (troff && !ps.dumped_decl_indent && !is_procname && ps.last_token == decl) {
+ 		    ps.dumped_decl_indent = 1;
+-		    sprintf(e_code, "\n.Du %dp+\200p \"%s\"\n", dec_ind * 7, token);
+-		    e_code += strlen(e_code);
++		    format_declaration(dec_ind, token);
++
+ 		}
+ 		else {
+ 		    while ((e_code - s_code) < dec_ind) {
+@@ -525,16 +547,16 @@
+ 					 * initialization */
+ 	    }
+ 	    if (ps.sizeof_keyword)
+-		ps.sizeof_mask |= 1 << ps.p_l_follow;
++		ps.sizeof_mask |= 1UL << ps.p_l_follow;
+ 	    break;
+ 
+ 	case rparen:		/* got a ')' or ']' */
+ 	    rparen_count--;
+-	    if (ps.cast_mask & (1 << ps.p_l_follow) & ~ps.sizeof_mask) {
++	    if (ps.cast_mask & (1UL << ps.p_l_follow) & ~ps.sizeof_mask) {
+ 		ps.last_u_d = true;
+-		ps.cast_mask &= (1 << ps.p_l_follow) - 1;
+-	    }
+-	    ps.sizeof_mask &= (1 << ps.p_l_follow) - 1;
++		ps.cast_mask &= (1UL << ps.p_l_follow) - 1;
++	    }
++	    ps.sizeof_mask &= (1UL << ps.p_l_follow) - 1;
+ 	    if (--ps.p_l_follow < 0) {
+ 		ps.p_l_follow = 0;
+ 		diag(0, "Extra %c", *token);
+@@ -567,9 +589,9 @@
+ 		*e_code++ = ' ';
+ 
+ 	    if (troff && !ps.dumped_decl_indent && ps.in_decl && !is_procname) {
+-		sprintf(e_code, "\n.Du %dp+\200p \"%s\"\n", dec_ind * 7, token);
++		format_declaration(dec_ind, token);
+ 		ps.dumped_decl_indent = 1;
+-		e_code += strlen(e_code);
++
+ 	    }
+ 	    else {
+ 		char       *res = token;
+@@ -769,6 +791,8 @@
+ 					 * with '{' */
+ 	    if (ps.in_decl && ps.in_or_st) {	/* this is either a structure
+ 						 * declaration or an init */
++		if (ps.dec_nest == sizeof di_stack / sizeof di_stack[0])
++		    errx(1, "too many nested declarations");
+ 		di_stack[ps.dec_nest++] = dec_ind;
+ 		/* ?		dec_ind = 0; */
+ 	    }
+@@ -909,9 +933,9 @@
+ 		if (is_procname == 0 || !procnames_start_line) {
+ 		    if (!ps.block_init)
+ 			if (troff && !ps.dumped_decl_indent) {
+-			    sprintf(e_code, "\n.De %dp+\200p\n", dec_ind * 7);
++			    format_declaration(dec_ind, NULL);
+ 			    ps.dumped_decl_indent = 1;
+-			    e_code += strlen(e_code);
++
+ 			}
+ 			else
+ 			    while ((e_code - s_code) < dec_ind) {
+@@ -1051,7 +1075,7 @@
+ 		    bcopy(s_lab + com_start, sc_end, com_end - com_start);
+ 		    sc_end += com_end - com_start;
+ 		    if (sc_end >= &save_com[sc_size])
+-			abort();
++			errx(1, "preprocessor comment is too long");
+ 		    e_lab = s_lab + com_start;
+ 		    while (e_lab > s_lab && (e_lab[-1] == ' ' || e_lab[-1] == '\t'))
+ 			e_lab--;
+@@ -1076,7 +1100,9 @@
+ 		    ungetc(c, input);
+ 		}
+ 		if (ifdef_level < sizeof state_stack / sizeof state_stack[0]) {
++#ifdef undef
+ 		    match_state[ifdef_level].tos = -1;
++#endif
+ 		    state_stack[ifdef_level++] = ps;
+ 		}
+ 		else
+@@ -1086,7 +1112,9 @@
+ 		if (ifdef_level <= 0)
+ 		    diag(1, "Unmatched #else");
+ 		else {
++#ifdef undef
+ 		    match_state[ifdef_level - 1] = ps;
++#endif
+ 		    ps = state_stack[ifdef_level - 1];
+ 		}
+ 	    else if (strncmp(s_lab, "#endif", 6) == 0) {
+@@ -1131,52 +1159,89 @@
+ }
+ 
+ static void
++format_declaration(int indent, const char *name)
++{
++    size_t needed = 32 + (name ? strlen(name) : 0);
++    int count;
++
++    if (needed > l_code - e_code)
++	grow_buffer(&codebuf, &s_code, &e_code, &l_code, needed);
++    if (name)
++	count = snprintf(e_code, needed, "\n.Du %ldp+\200p \"%s\"\n", 7L * indent, name);
++    else
++	count = snprintf(e_code, needed, "\n.De %ldp+\200p\n", 7L * indent);
++    if (count < 0 || (size_t)count >= needed)
++	errx(1, "could not format declaration");
++    e_code += count;
++}
++
++static void
+ usage()
+ {
+ 	fprintf(stderr, "usage: indent file [ outfile ] [ options ]\n");
+ 	exit(1);
+ }
+ 
+-/*
+- * copy input file to backup file if in_name is /blah/blah/blah/file, then
+- * backup file will be ".Bfile" then make the backup file the input and
+- * original input file the output
+- */
+-bakcopy()
++/* Save a copy of the input before formatting it in place. */
++static void
++bakcopy(void)
+ {
+-    int         n,
+-                bakchn;
+-    char        buff[8 * 1024];
+-    register char *p;
+-
+-    /* construct file name .Bfile */
+-    for (p = in_name; *p; p++);	/* skip to end of string */
+-    while (p > in_name && *p != '/')	/* find last '/' */
+-	p--;
+-    if (*p == '/')
+-	p++;
+-    sprintf(bakfile, "%s.BAK", p);
+-
+-    /* copy in_name to backup file */
+-    bakchn = creat(bakfile, 0600);
+-    if (bakchn < 0)
+-	err(1, bakfile);
+-    while (n = read(fileno(input), buff, sizeof buff))
+-	if (write(bakchn, buff, n) != n)
+-	    err(1, bakfile);
+-    if (n < 0)
+-	err(1, in_name);
+-    close(bakchn);
+-    fclose(input);
+-
+-    /* re-open backup file as the input file */
+-    input = fopen(bakfile, "r");
+-    if (input == 0)
+-	err(1, bakfile);
+-    /* now the original input file will be the output */
+-    output = fopen(in_name, "w");
+-    if (output == 0) {
+-	unlink(bakfile);
+-	err(1, in_name);
++    char backup[BUFSIZ], block[512];
++    const char *name = strrchr(in_name, '/');
++    int count, failed, fd;
++
++    name = name ? name + 1 : in_name;
++    if (snprintf(backup, sizeof backup, "%s.BAK", name) >= sizeof backup)
++	errx(1, "backup name is too long");
++    fd = open(backup, O_WRONLY | O_CREAT | O_EXCL, 0600);
++    if (fd < 0)
++	err(1, "%s", backup);
++    while ((count = read(fileno(input), block, sizeof block)) > 0)
++	if (write(fd, block, count) != count)
++	    break;
++    failed = count != 0;
++    if (close(fd) || failed) {
++	unlink(backup);
++	errx(1, "could not copy %s to %s", in_name, backup);
++    }
++    if (fseek(input, 0L, SEEK_SET))
++	err(1, "%s", in_name);
++}
++
++static void
++discard_output(void)
++{
++    if (staging_open)
++	unlink(staging);
++}
++
++static void
++open_output(void)
++{
++    struct stat info;
++    const char *slash = strrchr(out_name, '/');
++    size_t prefix = slash ? slash - out_name + 1 : 0;
++    int fd;
++
++    if (stat(out_name, &info) == 0) {
++	if (!S_ISREG(info.st_mode))
++	    errx(1, "%s: expected a regular file", out_name);
++	if (info.st_mode & 0111)
++	    output_mode = 0755;
++    }
++    if (prefix + sizeof ".indent.XXXXXX" > sizeof staging)
++	errx(1, "output path is too long");
++    memcpy(staging, out_name, prefix);
++    strcpy(staging + prefix, ".indent.XXXXXX");
++    if (atexit(discard_output))
++	err(1, "atexit");
++    fd = mkstemp(staging);
++    if (fd < 0)
++	err(1, "%s", staging);
++    staging_open = 1;
++    output = fdopen(fd, "w");
++    if (!output) {
++	close(fd);
++	err(1, "%s", staging);
+     }
+ }
+--- a/indent_globs.h
++++ b/indent_globs.h
+@@ -53,38 +53,16 @@
+ FILE       *input;		/* the fid for the input file */
+ FILE       *output;		/* the output file */
+ 
++void grow_buffer(char **, char **, char **, char **, size_t);
++
+ #define CHECK_SIZE_CODE \
+-	if (e_code >= l_code) { \
+-	    register nsize = l_code-s_code+400; \
+-	    codebuf = (char *) realloc(codebuf, nsize); \
+-	    e_code = codebuf + (e_code-s_code) + 1; \
+-	    l_code = codebuf + nsize - 5; \
+-	    s_code = codebuf + 1; \
+-	}
++	do { if (e_code >= l_code) grow_buffer(&codebuf, &s_code, &e_code, &l_code, 1); } while (0)
+ #define CHECK_SIZE_COM \
+-	if (e_com >= l_com) { \
+-	    register nsize = l_com-s_com+400; \
+-	    combuf = (char *) realloc(combuf, nsize); \
+-	    e_com = combuf + (e_com-s_com) + 1; \
+-	    l_com = combuf + nsize - 5; \
+-	    s_com = combuf + 1; \
+-	}
++	do { if (e_com >= l_com) grow_buffer(&combuf, &s_com, &e_com, &l_com, 1); } while (0)
+ #define CHECK_SIZE_LAB \
+-	if (e_lab >= l_lab) { \
+-	    register nsize = l_lab-s_lab+400; \
+-	    labbuf = (char *) realloc(labbuf, nsize); \
+-	    e_lab = labbuf + (e_lab-s_lab) + 1; \
+-	    l_lab = labbuf + nsize - 5; \
+-	    s_lab = labbuf + 1; \
+-	}
++	do { if (e_lab >= l_lab) grow_buffer(&labbuf, &s_lab, &e_lab, &l_lab, 1); } while (0)
+ #define CHECK_SIZE_TOKEN \
+-	if (e_token >= l_token) { \
+-	    register nsize = l_token-s_token+400; \
+-	    tokenbuf = (char *) realloc(tokenbuf, nsize); \
+-	    e_token = tokenbuf + (e_token-s_token) + 1; \
+-	    l_token = tokenbuf + nsize - 5; \
+-	    s_token = tokenbuf + 1; \
+-	}
++	do { if (e_token >= l_token) grow_buffer(&tokenbuf, &s_token, &e_token, &l_token, 1); } while (0)
+ 
+ char       *labbuf;		/* buffer for label */
+ char       *s_lab;		/* start ... */
+@@ -220,9 +198,9 @@
+ 				 * char should be lined up with the / in /* */
+     int         comment_delta,
+                 n_comment_delta;
+-    int         cast_mask;	/* indicates which close parens close off
++    unsigned long cast_mask;	/* indicates which close parens close off
+ 				 * casts */
+-    int         sizeof_mask;	/* indicates which close parens close off
++    unsigned long sizeof_mask;	/* indicates which close parens close off
+ 				 * sizeof''s */
+     int         block_init;	/* true iff inside a block initialization */
+     int         block_init_level;	/* The level of brace nesting in an
+@@ -307,4 +285,6 @@
+ int         ifdef_level;
+ int	    rparen_count;
+ struct parser_state state_stack[5];
++#ifdef undef
+ struct parser_state match_state[5];
++#endif
+--- a/io.c
++++ b/io.c
+@@ -43,6 +43,7 @@
+ 
+ #include <ctype.h>
+ #include <err.h>
++#include <limits.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -317,6 +318,26 @@
+ }
+ 
+ 
++void
++grow_buffer(char **buffer, char **start, char **end, char **limit, size_t needed)
++{
++    size_t used = *end - *buffer;
++    unsigned long size = (unsigned long)(*limit - *buffer) + 400;
++    unsigned long minimum = (unsigned long)used + needed + 5;
++
++    if (minimum > size)
++	size = minimum;
++    if (size > INT_MAX)
++	errx(1, "formatted line is too long");
++    *buffer = realloc(*buffer, (size_t)size);
++    if (!*buffer)
++	err(1, "realloc");
++    *start = *buffer + 1;
++    *end = *buffer + used;
++    *limit = *buffer + size - 5;
++}
++
++
+ /*
+  * Copyright (C) 1976 by the Board of Trustees of the University of Illinois
+  *
+@@ -349,8 +370,10 @@
+     }
+     for (p = in_buffer;;) {
+ 	if (p >= in_buffer_limit) {
+-	    register size = (in_buffer_limit - in_buffer) * 2 + 10;
+-	    register offset = p - in_buffer;
++	    size_t offset = p - in_buffer;
++	    unsigned long size = 2UL * offset + 10;
++	    if (size > INT_MAX)
++		errx(1, "input line is too long");
+ 	    in_buffer = (char *) realloc(in_buffer, size);
+ 	    if (in_buffer == 0)
+ 		err(1, "input line too long");
+@@ -358,6 +381,8 @@
+ 	    in_buffer_limit = in_buffer + size - 2;
+ 	}
+ 	if ((i = getc(f)) == EOF) {
++		if (ferror(f))
++		    err(1, "read");
+ 		*p++ = ' ';
+ 		*p++ = '\n';
+ 		had_eof = true;
+@@ -369,7 +394,7 @@
+     }
+     buf_ptr = in_buffer;
+     buf_end = p;
+-    if (p[-2] == '/' && p[-3] == '*') {
++    if (p - in_buffer >= 3 && p[-2] == '/' && p[-3] == '*') {
+ 	if (in_buffer[3] == 'I' && strncmp(in_buffer, "/**INDENT**", 11) == 0)
+ 	    fill_buffer();	/* flush indent error message */
+ 	else {
+--- a/lexi.c
++++ b/lexi.c
+@@ -58,7 +58,7 @@
+     int         rwcode;
+ };
+ 
+-struct templ specials[100] =
++struct templ specials[64] =
+ {
+     "switch", 1,
+     "case", 2,
+@@ -91,7 +91,7 @@
+     0, 0
+ };
+ 
+-char        chartype[128] =
++static const char chartype[256] =
+ {				/* this is used to facilitate the decision of
+ 				 * what type (alphanumeric, operator) each
+ 				 * character is */
+@@ -141,7 +141,7 @@
+     }
+ 
+     /* Scan an alphanumeric token */
+-    if (chartype[*buf_ptr] == alphanum || buf_ptr[0] == '.' && isdigit(buf_ptr[1])) {
++    if (chartype[(unsigned char)*buf_ptr] == alphanum || buf_ptr[0] == '.' && isdigit(buf_ptr[1])) {
+ 	/*
+ 	 * we have a character or number
+ 	 */
+@@ -205,7 +205,7 @@
+ 	    }
+ 	}
+ 	else
+-	    while (chartype[*buf_ptr] == alphanum) {	/* copy it over */
++	    while (chartype[(unsigned char)*buf_ptr] == alphanum) {	/* copy it over */
+ 		CHECK_SIZE_TOKEN;
+ 		*e_token++ = *buf_ptr++;
+ 		if (buf_ptr >= buf_end)
+@@ -267,7 +267,7 @@
+ 		 */
+ 	    case 4:		/* one of the declaration keywords */
+ 		if (ps.p_l_follow) {
+-		    ps.cast_mask |= 1 << ps.p_l_follow;
++		    ps.cast_mask |= 1UL << ps.p_l_follow;
+ 		    break;	/* inside parens: cast */
+ 		}
+ 		last_code = decl;
+@@ -485,7 +485,7 @@
+ 	if (ps.in_or_st)
+ 	    ps.block_init = 1;
+ #ifdef undef
+-	if (chartype[*buf_ptr] == opchar) {	/* we have two char assignment */
++	if (chartype[(unsigned char)*buf_ptr] == opchar) {	/* we have two char assignment */
+ 	    e_token[-1] = *buf_ptr++;
+ 	    if ((e_token[-1] == '<' || e_token[-1] == '>') && e_token[-1] == *buf_ptr)
+ 		*e_token++ = *buf_ptr++;
+--- a/parse.c
++++ b/parse.c
+@@ -37,6 +37,7 @@
+ static char sccsid[] = "@(#)parse.c	8.1 (Berkeley) 6/6/93";
+ #endif /* not lint */
+ 
++#include <err.h>
+ #include <stdio.h>
+ #include "indent_globs.h"
+ #include "indent_codes.h"
+@@ -57,6 +58,9 @@
+ 	reduce();		/* see if this allows any reduction */
+     }
+ 
++
++    if (ps.tos > STACKSIZE - 3)
++	errx(1, "too many nested statements");
+ 
+     switch (tk) {		/* go on and figure out what to do with the
+ 				 * input */
