@@ -35,7 +35,8 @@ from the same shell build as the compiler and contains the worker entry
 addresses. Generated programs can call `puts` and use `argc` and `argv`.
 The test suite compiles a 7,618-byte C source file to a native executable
 entirely in the guest. The compiler provides space for 320 symbols and
-4 KiB of symbol names in each source file.
+4 KiB of symbol names in each source file. An identifier can contain up
+to 40 characters.
 
 Copy the headers from `build/ia16-subc/include` to
 `/usr/local/share/subc/include` to use `<stdio.h>`, `<stdlib.h>`,

@@ -56,6 +56,24 @@ const optionSources = {
   'options/second/settings.h': ['#define SETTING 9'],
   'options/invalid.c': ['#if 1 && (1 / 0)', '#endif'],
   'options/afterelse.c': ['#if 1', '#else', '#elif 1', '#endif'],
+  'options/names.c': [
+    '#define CONFIGURED_WORKER_RESOURCE_DESCRIPTOR_0A 40',
+    '#define CONFIGURED_WORKER_RESOURCE_DESCRIPTOR_0B 2',
+    'static int configured_worker_resource_descriptor_0a(void) {',
+    '    return CONFIGURED_WORKER_RESOURCE_DESCRIPTOR_0A;',
+    '}',
+    'static int configured_worker_resource_descriptor_0b(void) {',
+    '    return CONFIGURED_WORKER_RESOURCE_DESCRIPTOR_0B;',
+    '}',
+    'int main(void) {',
+    '    return configured_worker_resource_descriptor_0a() +',
+    '           configured_worker_resource_descriptor_0b();',
+    '}',
+  ],
+  'options/names-link.s': [
+    '%include "subc-286.inc"', '%include "names.s"', 'subc_program_end:',
+  ],
+  'options/name-too-long.c': ['int configured_worker_resource_descriptor_0ab;'],
 };
 const input = join(scratch, 'options-input');
 for (const [path, lines] of Object.entries(optionSources)) {
@@ -80,6 +98,9 @@ const commands = [
   './subc.new -I; test "$?" -eq 2',
   './subc.new options/invalid.c > rejected.s; test "$?" -eq 1',
   './subc.new options/afterelse.c > rejected.s; test "$?" -eq 1',
+  './subc.new -c 999 options/names.c > names.s',
+  'as -O -b -o names.bin options/names-link.s', './names.bin; test "$?" -eq 42',
+  './subc.new options/name-too-long.c > rejected.s; test "$?" -eq 1',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -91,5 +112,7 @@ const size = log.match(/\r\n(\d+) (\d+) (\d+) +subc\.new\r\n/);
 assert.ok(size && Number(size[1]) > 48 * 1024 && Number(size[3]) > 16 * 1024, log);
 assert.match(log, /invalid division in conditional/);
 assert.match(log, /'#elif' after '#else'/);
+assert.match(log, /identifier too long: configured_worker_resource_descriptor_0a/);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
 console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');
+console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');
