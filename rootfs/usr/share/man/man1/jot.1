@@ -17,6 +17,11 @@ DESCRIPTION
      whichever comes first. Values range from -16000 to 16000. An
      endpoint may be given as a single ASCII character, such as a or z.
 
+     Use - in place of an omitted operand. With both endpoints and an
+     omitted count, jot uses a step of 1 or -1 unless a step is supplied.
+     With an end and an omitted start, jot works back from the end using
+     the count and step. A zero step repeats the starting value.
+
      -b word       Print word in place of each value.
      -c            Print each value as its ASCII character.
      -n            Omit the final newline.
@@ -34,6 +39,8 @@ DESCRIPTION
 
 EXAMPLES
      jot -s , 5 20 0 -5     Print 20,15,10,5,0.
+     jot -s , - 5 9        Print 5,6,7,8,9.
+     jot -s , 3 - 9 2      Print 5,7,9.
      jot -n -b x -s : 3    Print x:x:x without a final newline.
      jot -w 'part-%03d' 3  Print part-001 through part-003.
      jot -c -s '' 3 x z    Print xyz.

@@ -226,9 +226,10 @@
   `ac_cache_dump`, `ac_dump_debugging_info`, and `ac_exit_trap` and store
   the C23 globals. The table shares its existing extended-memory bank
   with packed subshell snapshots and `getopts` rollback storage.
-  Quoted assignments can span 1,919 bytes. The expanded C23 program
-  and C99 declarations exceed that limit. The exit trap also hits shell
-  syntax limits, and this run produces no Makefile.
+  Quoted assignments can span 1,919 bytes. The generated C23 program
+  is 2,119 bytes, the C99 declarations are 2,424 bytes, and the complete
+  C99 probe is 5,584 bytes. The exit trap also hits shell syntax limits,
+  and this run produces no Makefile.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

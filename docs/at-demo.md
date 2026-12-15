@@ -1204,4 +1204,9 @@ group, host, protocol, service, and shell databases. A lookup for a
 missing transport returned status 2, and the ATA error count stayed at
 zero.
 
+The AT compiled `jot` in 5.32 seconds over Telnet. It inferred ascending
+and descending ranges from omitted operands, handled combined flags,
+and kept the seeded sequence and fixed-width formatting. The XTIDE
+driver reported zero transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

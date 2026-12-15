@@ -7,6 +7,7 @@
 
 static int random_state; /* Zero selects sequential output. */
 static int random_floor, random_width, random_limit;
+enum { COUNT = 1, START = 2, END = 4 };
 
 int number(char *text, int maximum, int *result)
 {
@@ -141,9 +142,19 @@ static int draw(void)
 
 int usage(void)
 {
-    fputs("usage: jot [-cnr] [-b word] [-s sep] [-w format]\n", stderr);
-    fputs("           [count [start [end [step or seed]]]]\n", stderr);
+    fputs("usage: jot [-cnr] [-b word] [-s sep] [-w format]\n"
+          "           [count [start [end [step or seed]]]]\n", stderr);
     return 1;
+}
+
+/* Check the last value without multiplying until the range is known. */
+static int fits(int first, int step, int count)
+{
+    if (step < 0) {
+        first = -first;
+        step = -step;
+    }
+    return !step || count - 1 <= (16000 - first) / step;
 }
 
 int main(int argc, char **argv)
@@ -151,70 +162,74 @@ int main(int argc, char **argv)
     int count = 100;
     int value = 1;
     int end = 100, step = 1;
-    int index = 1, no_final = 0;
-    int remaining, delta, limit, flag;
-    char *option;
+    int index, no_final = 0;
+    int delta, limit, flag, given = 0;
     char *separator = "\n";
     char *word = 0;
     char *format = 0;
+    char *operand, *step_arg = 0;
     int field[5];
 
-    while (index < argc && argv[index][0] == '-') {
-        option = argv[index++];
-        if (!strcmp(option, "--")) break;
-        flag = option[1];
-        if (flag == 'n' && !option[2]) no_final = 1;
-        else if (flag == 'r' && !option[2]) random_state = 1;
-        else if (flag == 'c' && !option[2]) {
+    while ((flag = getopt(argc, argv, "cnrb:s:w:")) != -1) {
+        if (flag == 'n') no_final = 1;
+        else if (flag == 'r') random_state = 1;
+        else if (flag == 's') separator = optarg;
+        else if (flag == 'b') {
+            word = optarg;
+            format = 0;
+        } else if (flag == 'w' || flag == 'c') {
             word = 0;
-            format = "%c";
-        } else {
-            if (flag != 's' && flag != 'b' && flag != 'w') return usage();
-            option = option + 2;
-            if (!*option) {
-                if (index == argc) return usage();
-                option = argv[index++];
-            }
-            if (flag == 's') separator = option;
-            else if (flag == 'b') {
-                word = option;
-                format = 0;
-            } else {
-                word = 0;
-                format = option;
-            }
-        }
+            format = flag == 'c' ? "%c" : optarg;
+        } else return usage();
     }
     if (format && parse_format(format, field)) return usage();
 
-    remaining = argc - index;
-    if (remaining > 4) return usage();
-    if (remaining > 0 && number(argv[index], 32767, &count)) return usage();
-    if (count < 1) return usage();
-    if (remaining > 1 && endpoint(argv[index + 1], &value)) return usage();
-    if (remaining > 2 && endpoint(argv[index + 2], &end)) return usage();
+    if (argc - optind > 4) return usage();
+    for (index = optind; index < argc; index++) {
+        operand = argv[index];
+        if (!strcmp(operand, "-")) continue;
+        flag = index - optind;
+        if (!flag) {
+            if (number(operand, 32767, &count) || count < 1) return usage();
+            given |= COUNT;
+        } else if (flag == 1) {
+            if (endpoint(operand, &value)) return usage();
+            given |= START;
+        } else if (flag == 2) {
+            if (endpoint(operand, &end)) return usage();
+            given |= END;
+        } else step_arg = operand;
+    }
     if (random_state) {
-        if (seed_random(value, end, remaining == 4 ? argv[index + 3] : 0)) return usage();
+        if (seed_random(value, end, step_arg)) return usage();
         step = 0;
-    } else if (remaining > 2) {
-        delta = end - value;
-        if (remaining == 4) {
-            if (number(argv[index + 3], 32000, &step)) return usage();
-        } else if (count == 1) step = 0;
-        else {
-            if (delta % (count - 1)) return usage();
-            step = delta / (count - 1);
-        }
-        if (step) {
-            if ((step < 0 && delta > 0) || (step > 0 && delta < 0)) return usage();
-            limit = delta / step + 1;
-            if (count > limit) count = limit;
+    } else {
+        if (step_arg && number(step_arg, 32000, &step)) return usage();
+        if (given & END) {
+            if (!(given & START)) {
+                if (!fits(end, -step, count)) return usage();
+                value = end - (count - 1) * step;
+            } else {
+                delta = end - value;
+                if (!step_arg) {
+                    if (!(given & COUNT)) step = delta < 0 ? -1 : 1;
+                    else if (count == 1) step = 0;
+                    else {
+                        if (delta % (count - 1)) return usage();
+                        step = delta / (count - 1);
+                    }
+                }
+                if (step) {
+                    if (step < 0 ? delta > 0 : delta < 0) return usage();
+                    limit = delta / step + 1;
+                    if (!(given & COUNT) || count > limit) count = limit;
+                }
+            }
         }
     }
-    if (step > 0 && count > (16000 - value) / step + 1) return usage();
-    if (step < 0 && count > (value + 16000) / -step + 1) return usage();
+    if (!fits(value, step, count)) return usage();
 
-    while (count > 0) {
+    while (count) {
         if (random_state) value = draw();
         if (word) fputs(word, stdout);
         else if (format) print_format(format, value, field);

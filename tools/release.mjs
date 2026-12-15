@@ -446,6 +446,11 @@ async function installWorkstation(image) {
     await command('man jot | head -n 1', '\r\nJOT(1)');
     await command('whatis jot', 'jot(1) - print sequential or random data');
     await command('jot -s , 5 20 0 -5', '\r\n20,15,10,5,0\r\n');
+    await command('jot -s , - 3 7', '\r\n3,4,5,6,7\r\n');
+    await command('jot -s , - 7 3', '\r\n7,6,5,4,3\r\n');
+    await command('jot -s , 3 - 9 2', '\r\n5,7,9\r\n');
+    await command('jot -s , - 3 8 2', '\r\n3,5,7\r\n');
+    await command('jot -cn -s : 3 A C', '\r\nA:B:Cat286% ');
     await command('jot -n -b x -s : 3', '\r\nx:x:xat286% ');
     await command("jot -w 'run:%03d%%' -s , 3 -1 1", '\r\nrun:-01%,run:000%,run:001%\r\n');
     await command("jot -w '%05x' 2 -1 0", '\r\n0ffff\r\n00000\r\n');
@@ -453,6 +458,7 @@ async function installWorkstation(image) {
     await command('jot -r -s , 10 1 6 123', '\r\n5,2,5,5,3,4,1,5,2,4\r\n');
     await command('jot -r -s , 10 6 1 123', '\r\n5,2,5,5,3,4,1,5,2,4\r\n');
     await command('jot -r -s , 3 5 5', '\r\n5,5,5\r\n');
+    await command('jot -r -s , 3 - 6 123', '\r\n5,2,5\r\n');
     await command('jot -r 1 1 6 -2', 'usage: jot');
     await command('echo $?', '\r\n1\r\n');
     await command("jot -w '%d%s' 3", 'usage: jot');
