@@ -421,6 +421,7 @@ async function checkDosSplit() {
     await commandLine('subcc -c -DBASE=1 -I "driver headers" "driver main.c"', prompt);
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('head -n 1 "driver main.o"', '\r\n; 286BSD SubC object 1\r\n');
+    await commandLine('file "driver main.o"', '\r\ndriver main.o: 286BSD SubC link object\r\n');
     await commandLine('subcc -c -o helper.o /usr/driver-helper.c', prompt);
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('subcc -o "linked objects" "driver main.o" helper.o', 'as: wrote linked objects');
