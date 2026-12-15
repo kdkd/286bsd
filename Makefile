@@ -82,20 +82,24 @@ release-xtide:
 .PHONY: ia16-indent test-ia16-indent
 .PHONY: ia16-regex test-ia16-regex
 .PHONY: ia16-sed test-ia16-sed
-.PHONY: ia16-ash cf-ash test-ia16-ash
+.PHONY: ia16-ash cf-ash cf-ash-bin test-ia16-ash
 .PHONY: ia16-cat ia16-uname
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
-cf-ash: ia16-ash ia16-uname
-	BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_PORT_BIN_DIR=build/ia16-uname \
+cf-ash-bin: ia16-cat ia16-env ia16-uname
+	mkdir -p build/ia16-ash-bin
+	cp build/ia16-cat/cat build/ia16-env/env build/ia16-uname/uname build/ia16-ash-bin/
+
+cf-ash: ia16-ash cf-ash-bin
+	BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_PORT_BIN_DIR=build/ia16-ash-bin \
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 \
 	    DISK="$(or $(DISK),build/cf-ash.img)"
 
-test-ia16-ash: ia16-ash ia16-uname
+test-ia16-ash: ia16-ash cf-ash-bin
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
-	    BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_PORT_BIN_DIR=build/ia16-uname \
+	    BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_PORT_BIN_DIR=build/ia16-ash-bin \
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/ash/test.mjs "$$scratch" build/ia16-ash/ash
 .PHONY: ia16-yacc test-ia16-yacc

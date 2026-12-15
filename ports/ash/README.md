@@ -24,14 +24,14 @@ license to the CF card. For example, after placing the executable at
 ```
 
 The interactive prompt supports echo and backspace. The port uses the
-kernel's ten file descriptors and supports `command -v` and the exit trap. The kernel
-has no user signal handlers or terminal process groups. Use the
-resident login shell for the commands built into 286BSD.
+kernel's ten file descriptors and supports `command -v` and the exit
+trap. Use the resident login shell for the commands built into 286BSD.
+The kernel has no user signal handlers or terminal process groups.
 
-Use `make cf-ash` to build `build/cf-ash.img` with a native executable at
-`/bin/sh` and the FreeBSD 2.2.8 `uname` at `/usr/bin/uname`. Programs
-can launch the shell with `execve` or `execl`. The image starts the
-resident shell for console and Telnet logins.
+Use `make cf-ash` to build `build/cf-ash.img` with an executable at
+`/bin/sh` and the FreeBSD 2.2.8 `cat`, `env`, and `uname` in `/usr/bin`.
+Programs can launch the shell with `execve` or `execl`. The image starts
+the resident shell for console and Telnet logins.
 
 ```sh
 make run-cf CF_NET=1 CF_RAM=4M DISK=build/cf-ash.img
