@@ -9,6 +9,7 @@ function define(name) {
 }
 
 export const sectorBytes = 512;
+export const workerDescriptors = define('VFS_FDS') + 3;
 export const volumeMagic = Buffer.from('286BSD-SWAP-v1\0');
 export const bootMagic = Buffer.from('286BSD-BOOT-v1\0');
 export const bootLba = define('CF_BOOT_LBA');

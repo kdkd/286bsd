@@ -76,6 +76,19 @@ int main(int argc, char **argv)
     return 42;
 }
 `],
+  ['ash-api.c', `int main(void)
+{
+    char line[32];
+    FILE *child;
+
+    if (system(NULL) != 1 || system("exit 37") != (37 << 8)) return 1;
+    child = popen("echo native pipe; exit 42", "r");
+    if (!child || !fgets(line, sizeof(line), child)) return 2;
+    if (strcmp(line, "native pipe\\n") || pclose(child) != (42 << 8)) return 3;
+    puts("native process library passed");
+    return 0;
+}
+`],
 ]) {
   const path = join(scratch, name);
   writeFileSync(path, content);
@@ -86,6 +99,10 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', 'cc -o /usr/ash-child /usr/ash-child.c',
   '--command', '/usr/ash-child direct',
   '--command', '/usr/ash-child pair',
+  '--command', 'srcmount',
+  '--command', 'cat /usr/src/lib/libc/process.c /usr/ash-api.c > /usr/ash-api-build.c',
+  '--command', 'cc -o /usr/ash-api /usr/ash-api-build.c',
+  '--command', '/usr/ash-api',
   '--command', '/usr/ash -c "echo native Almquist shell"',
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', 'cat /usr/ash-output',
@@ -95,6 +112,7 @@ assert.match(output, /\r\nnative Almquist shell\r\n/);
 assert.match(output, /\r\nexecutable shell\r\n/);
 assert.match(output, /\r\nfirst shell\r\n/);
 assert.match(output, /\r\nsecond shell\r\n/);
+assert.match(output, /\r\nnative process library passed\r\n/);
 assert.match(output, /\r\nloop first\r\nloop second\r\npipe 286\r\ncommand substitution passed\r\n/);
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);

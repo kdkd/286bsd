@@ -71,6 +71,18 @@ without waiting.
 write descriptor in `fd[1]`. The two workers can transfer data concurrently
 through a 512-byte queue. Readers see EOF after the last writer closes
 and the queue drains.
+On a `make cf-ash` image, add the process library to your C source to
+call `system(command)`, `popen(command, mode)`, and `pclose(stream)`.
+`system(NULL)` checks whether the executable shell runs. Use `r` to
+read the child's output or `w` to feed its input. `system` and `pclose`
+return the encoded wait status, with the exit code in the high byte.
+
+```sh
+srcmount
+cat /usr/src/lib/libc/process.c demo.c > demo-build.c
+cc -o demo demo-build.c
+```
+
 Local variables use stack frames, so helpers can recurse. A function can
 use fixed arrays with checked indices, up to 768 bytes in total on the
 disk-loaded builds and 512 bytes on the other builds. On disk-loaded

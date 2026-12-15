@@ -8,7 +8,7 @@ import {
   shellStoreLayout, sourceBackedRootFiles, sourceDiskSectors, sourceLba,
   spoolMagic, spoolWideMagic, volumeSectors, sourceVolumeSectors, splitVolumeSectors,
   wideGroupCount, wideVolumeSectors, maxVolumeSectors, terminalCount, volumeMagic,
-  vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
+  vtSwapGeometryOffset, vtSwapLba, vtSwapMagic, workerDescriptors,
 } from './cf-layout.mjs';
 import { shellSource } from './mkshell.mjs';
 import { locateDatabase } from './locate-db.mjs';
@@ -609,6 +609,17 @@ function writeSourceTree(fd, {
       return !portBin || !archiveDocs.has(basename(path));
     });
     tree('src', '/usr/src/sys/kern', path => path !== '/usr/src/sys/kern/BSDmakefile.server');
+    if (shellIncludes.length && !embeddedShell) {
+      // Native cc reads numeric macros before the program's declarations.
+      const errno = readFileSync('rootfs/usr/include/errno.h', 'ascii');
+      const unistd = readFileSync('rootfs/usr/include/unistd.h', 'ascii');
+      const defines = (errno + '\n' + unistd).match(/^#define (?:ECHILD|EAGAIN|EINVAL|EMFILE|EIO|STDIN_FILENO|STDOUT_FILENO) \d+$/gm);
+      if (defines?.length !== 7) throw new Error('Missing native process constants');
+      const source = readFileSync('tools/ia16-process.c', 'ascii');
+      const content = Buffer.from(`#define NATIVE_FD_COUNT ${workerDescriptors}\n${defines.join('\n')}\n${source}`);
+      records.push({ path: '/usr/src/lib', kind: 1 }, { path: '/usr/src/lib/libc', kind: 1 },
+        { path: '/usr/src/lib/libc/process.c', kind: 10, content });
+    }
     if (shellIncludes.length) tree('examples', '/usr/src/examples');
     if (shellIncludes.some(([name]) => name.startsWith('net/'))) {
       records.push({ path: '/usr/src/sys/kern/net', kind: 1 });

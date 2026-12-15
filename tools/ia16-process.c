@@ -1,15 +1,32 @@
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/wait.h>
 #include <unistd.h>
+#ifdef __ia16__
+#include <errno.h>
+#include <sys/wait.h>
+#else
+int errno;
+#endif
 
 static pid_t pipe_children[NATIVE_FD_COUNT];
 
+static void shell_failed(void)
+{
+#ifdef __ia16__
+    _exit(127);
+#else
+    exit(127);
+#endif
+}
+
 static void run_shell(const char *command)
 {
+#ifdef __ia16__
     execl("/bin/sh", "sh", "-c", command, (char *)NULL);
-    _exit(127);
+#else
+    execl("/bin/sh", "sh", "-c", command, 0);
+#endif
+    shell_failed();
 }
 
 static int wait_for_shell(pid_t child)
@@ -52,7 +69,9 @@ FILE *popen(const char *command, const char *mode)
     writing = mode[0] == 'w';
     parent = ends[writing];
     child = ends[!writing];
-    if (pipe_children[parent] || pipe_children[child] || !(stream = fdopen(parent, mode))) {
+    stream = NULL;
+    if (!pipe_children[parent] && !pipe_children[child]) stream = fdopen(parent, mode);
+    if (!stream) {
         close(parent);
         close(child);
         errno = EIO;
@@ -71,7 +90,7 @@ FILE *popen(const char *command, const char *mode)
             if (pipe_children[fd]) close(fd);
         close(parent);
         target = writing ? STDIN_FILENO : STDOUT_FILENO;
-        if (dup2(child, target) < 0) _exit(127);
+        if (dup2(child, target) < 0) shell_failed();
         close(child);
         run_shell(command);
     }
