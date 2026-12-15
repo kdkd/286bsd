@@ -844,7 +844,7 @@ new Telnet session, `w` showed the client's address and a dash for the
 local console. HTTP returned the preserved home page byte for byte.
 The NE2000 overrun and ATA transfer error counters were zero.
 
-The AT now boots `ZEENET.COM /B:9600 /I:ZEENEW.IMG` from the `db6e8e8`
+The ZEE update booted `ZEENET.COM /B:9600 /I:ZEENEW.IMG` from the `db6e8e8`
 release build. The updater verified the archive, copied the writable
 files, and kept the `ZED` boot pair available. The AT obtained its DHCP
 lease and reported a clock within two seconds of the serial bridge.
@@ -863,5 +863,19 @@ variable table with twelve 1,664-byte values. `getopts` updated the
 nearly full table and nested shells restored the original values after
 the next snapshot ran out of space. The script and its temporary
 directory were removed after the check.
+
+The AT now boots `ZEFNET.COM /B:9600 /I:ZEFNEW.IMG` from build `dcf4188`.
+FreeDOS verified the archive and copied the writable state. The ZEE
+boot pair remains available for rollback. The clock was within two
+seconds of the serial bridge after DHCP and the one-time clock sync.
+Telnet reported the new build ID, and HTTP served the same 422-byte home
+page. The kernel reported zero NE2000 overruns and ATA transfer errors.
+
+The serial console listed bundled tools under `/usr/bin` and found the
+`fetch` manual in the read-only source index. The AT ran `md5 -x` and
+used the native `bsd.prog.mk` rules to compile a test program, install it
+under `/usr/local/bin`, and install its manual under `/usr/man/man1`.
+The program ran by name and `man -w` found the page. The test files and
+directories were removed afterward.
 
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

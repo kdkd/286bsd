@@ -1232,3 +1232,28 @@ option:x:data:3
 finish:1664:unset
 at286% echo $?
 0
+
+IBM AT serial console after the ZEF update
+
+C:\>ZEFNET.COM /B:9600 /I:ZEFNEW.IMG
+rootfs: ZEFNEW.IMG on DOS CF, read-only files loaded on demand
+at286% cat /etc/build-id
+286BSD base source SHA-256 4ae94bf304128834834113d47cb4533286857cb7384140c4e222b4de2e48b5e4
+at286% ls -1 /usr/bin | grep -x life
+life
+at286% man -w 1 fetch
+/usr/share/man/man1/fetch.1
+at286% md5 -x
+MD5 test suite
+MD5 ("") = d41d8cd98f00b204e9800998ecf8427e
+MD5 ("abc") = 900150983cd24fb0d6963f7d28e17f72
+MD5 ("12345678901234567890123456789012345678901234567890123456789012345678901234567890") = 57edf4a22be3c955ac49da2e2107b67a
+
+After compiling and installing the site program with make install
+
+at286% which zefsite
+/usr/local/bin/zefsite
+at286% zefsite
+native AT site program
+at286% man -w 1 zefsite
+/usr/man/man1/zefsite.1
