@@ -4562,11 +4562,11 @@ async function checkLargerNativeCode(serial) {
     'int bump(int n) { return n + 1; }',
     'int main(void) {', '    int n = 0;',
     ...Array(count).fill('    n = bump(n);'),
-    '    puts("large text passed");', '    return n - 250;', '}', '',
+    '    puts("large text passed");', '    return n - 300;', '}', '',
   ].join('\n');
-  writeFileSync(source, body(265));
-  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'larger.c', source]);
   writeFileSync(source, body(315));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'larger.c', source]);
+  writeFileSync(source, body(335));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'too-long.c', source]);
   try {
     writeFileSync(boundarySource, [
