@@ -625,6 +625,7 @@ Use `cksum FILE ...` for POSIX CRCs, `cksum -o 3` for reflected CRC-32,
 or `sum FILE ...` for historical BSD checksums and block counts.
 Use `md5 FILE ...` to hash files or `md5 -q FILE ...` for digests alone.
 `md5 -p` copies standard input and appends its digest.
+`md5 -x` verifies three published test vectors. [RFC 1321, Appendix A.5](https://www.rfc-editor.org/rfc/rfc1321.html#appendix-A.5)
 Packaged CF images also include `sha256`. Use `sha256 -r FILE ...` to
 print each digest followed by its file name, or `sha256 -c DIGEST FILE`
 to check a file against a known digest. `time md5 -t` and

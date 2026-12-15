@@ -5146,6 +5146,10 @@ async function checkMd5(serial, fixture) {
     await command(`md5 -r -s '${literal}'`, `\r\n${hash(literal)} "${literal}"\r\n`);
     await command("md5 -q -s ''", `\r\n${hash('')}\r\n`);
     await command("md5 -q -s 'one' -s 'two' -- /spool/host.bin", `\r\n${hash('one')}\r\n${hash('two')}\r\n${binary}\r\n`);
+    const answer = ['','abc','1234567890'.repeat(8)]
+      .map(value => `MD5 ("${value}") = ${hash(value)}`);
+    await command('md5 -x', '\r\nMD5 test suite\r\n' + answer.join('\r\n') + '\r\n');
+    await command('echo $?', '\r\n0\r\n');
     const trial = Buffer.from(Array.from({ length: 65536 }, (_, index) => index % 64));
     const timing = await command('time md5 -t', '\r\nMD5 time trial: 64 KiB\r\n' + hash(trial) + '\r\n');
     assert.match(timing, /\r\nreal \d+\.\d\d\r\n/);

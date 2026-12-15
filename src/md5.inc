@@ -12,6 +12,8 @@ overlay_md5:
     je .quiet
     cmp word [si], '-t'
     je .trial
+    cmp word [si], '-x'
+    je .selftest
     cmp word [si], '-s'
     je .string
     cmp word [si], '-p'
@@ -125,16 +127,9 @@ overlay_md5:
     jc .usage
     push si
     call md5_reset
-    mov [U(md5_label)], dx
     or byte [U(md5_flags)], MD5_STRING
-    mov di, dx
-    mov cx, -1
-    xor al, al
-    repne scasb
-    not cx
-    dec cx
     mov si, dx
-    call md5_update
+    call md5_hash_string
     call .digest
     and byte [U(md5_flags)], ~MD5_STRING
 .action:
@@ -144,6 +139,37 @@ overlay_md5:
     or [U(md5_status)], al
     or byte [U(md5_flags)], MD5_ACTION
     jmp .option
+.selftest:
+    cmp byte [si+2], ' '
+    ja .operand
+    add si, 2
+    call skip_spaces
+    push si
+    push bp
+    say md5_test_label
+    mov bp, U(md5_test_vectors)
+    or byte [U(md5_flags)], MD5_STRING
+.vector:
+    call md5_reset
+    mov si, [ds:bp]
+    call md5_hash_string
+    call md5_finish
+    mov si, U(md5_hex)
+    mov di, [ds:bp+2]
+    call same
+    je .verified
+    mov byte [U(md5_status)], 1
+    mov dx, U(md5_test_failure)
+    mov cx, md5_test_failure_end-md5_test_failure
+    call write_stderr_span
+.verified:
+    call .display_digest
+    add bp, 4
+    cmp word [ds:bp], 0
+    jne .vector
+    and byte [U(md5_flags)], ~MD5_STRING
+    pop bp
+    jmp .action
 .trial:
     cmp byte [si+2], ' '
     ja .operand
@@ -174,6 +200,7 @@ overlay_md5:
     jmp .status
 .digest:
     call md5_finish
+.display_digest:
     test word [U(md5_label)], -1
     jz .plain
     test byte [U(md5_flags)], MD5_QUIET
@@ -224,6 +251,16 @@ md5_reset:
     rep stosw
     pop si
     ret
+
+md5_hash_string:
+    mov [U(md5_label)], si
+    mov di, si
+    mov cx, -1
+    xor al, al
+    repne scasb
+    not cx
+    dec cx
+    jmp md5_update
 
 md5_hash_bytes:
     test byte [U(md5_flags)], MD5_ECHO
@@ -521,7 +558,21 @@ md5_status db 0
 md5_block times 64 db 0
 md5_hex times 32 db 0
 md5_empty db 0
-md5_usage db "usage: md5 [-p] [-q] [-r] [-s STRING] [FILE ...] or md5 -t",13,10,0
+md5_usage db "usage: md5 [-p] [-q] [-r] [-x] [-s STRING] [FILE ...] or md5 -t",13,10,0
 md5_open_label db "MD5 (",0
 md5_close_label db ") = ",0
 md5_trial_label db "MD5 time trial: 64 KiB",13,10,0
+md5_test_label db "MD5 test suite",13,10,0
+md5_test_failure db "md5: test vector mismatch",13,10
+md5_test_failure_end:
+md5_test_vectors:
+    dw U(md5_empty), U(md5_expect_empty)
+    dw U(md5_test_abc), U(md5_expect_abc)
+    dw U(md5_test_long), U(md5_expect_long), 0
+md5_test_abc db "abc",0
+md5_test_long:
+    db "1234567890123456789012345678901234567890"
+    db "1234567890123456789012345678901234567890",0
+md5_expect_empty db "d41d8cd98f00b204e9800998ecf8427e",0
+md5_expect_abc db "900150983cd24fb0d6963f7d28e17f72",0
+md5_expect_long db "57edf4a22be3c955ac49da2e2107b67a",0
