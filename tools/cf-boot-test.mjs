@@ -8858,6 +8858,7 @@ async function checkCalendar(serial) {
 }
 
 async function checkDateFormatting(serial) {
+  const clean = readFileSync(disk);
   await withGuest([...serial, '-rtc', 'base=2024-02-09T05:06:07,clock=vm'], async (_guest, expect, command) => {
     await expect(prompt);
     await command('date -u', '\r\n2024-02-09 05:06:');
@@ -8875,16 +8876,20 @@ async function checkDateFormatting(serial) {
     }
     await command('date -r 4294967296', 'usage: date');
     await command('echo $?', '\r\n1\r\n');
-    const stamp = '/spool/date-stamp';
+    const stamp = '/spool/guest.bin';
+    await command(`test -f ${stamp}`, prompt);
+    await command('echo $?', '\r\n0\r\n');
     for (const [touchTime, date] of [
       ['200002291631.29', '2000-02-29 16:31:28 951841888'],
       ['210003010000.00', '2100-03-01 00:00:00 4107542400'],
       ['210602070628.14', '2106-02-07 06:28:14 4294967294'],
     ]) {
-      await command(`touch -t ${touchTime} ${stamp}`, prompt);
+      await command(`touch -c -t ${touchTime} ${stamp}`, prompt);
+      await command('echo $?', '\r\n0\r\n');
       await command(`date -r ${stamp} '+%F %T %s'`, '\r\n' + date + '\r\n');
     }
-    await command(`touch -t 210602070628.16 ${stamp}`, prompt);
+    await command(`touch -c -t 210602070628.16 ${stamp}`, prompt);
+    await command('echo $?', '\r\n0\r\n');
     await command(`date -r ${stamp}`, 'date: no usable modification time');
     await command('echo $?', '\r\n1\r\n');
     await command("date -j 0002291631.29 '+%F %T %s'", '\r\n2000-02-29 16:31:29 951841889\r\n');
@@ -8896,8 +8901,7 @@ async function checkDateFormatting(serial) {
     }
     await command("date -f '%F' '2024-02-09'", 'usage: date');
     await command('echo $?', '\r\n1\r\n');
-    await command(`rm ${stamp}`, prompt);
-    await command(`date -r ${stamp}`, 'date: no usable modification time');
+    await command('date -r /spool/date-stamp-missing', 'date: no usable modification time');
     await command('echo $?', '\r\n1\r\n');
     await command('date -u', '\r\n2024-02-09 05:06:');
     await command('man date | head -n 5', 'date - display or set the hardware clock');
@@ -8910,7 +8914,7 @@ async function checkDateFormatting(serial) {
     const seconds = Number(fields[3]);
     assert.ok(seconds > 0x7fffffff, stamped);
     assert.equal(seconds, Date.parse(`${fields[1]}T${fields[2]}Z`) / 1000);
-  });
+  }).finally(() => writeFileSync(disk, clean));
   console.log('Passed: date formats RTC, calendar, epoch, and CF modification times and preserves the clock under -j.');
 }
 
