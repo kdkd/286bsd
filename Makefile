@@ -77,7 +77,7 @@ release:
 release-xtide:
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(XTIDE_NE2K_BASE)" $(NODE) tools/release.mjs --xtide
 
-.PHONY: ia16-bc ia16-comm ia16-dc ia16-ee ia16-env ia16-gunzip ia16-logger ia16-lua ia16-pathchk ia16-pr ia16-sort ia16-units ia16-wump test-ia16-ee test-ia16-gunzip test-ia16-lua test-ia16-sort test-ia16-wump
+.PHONY: ia16-bc ia16-comm ia16-dc ia16-ee ia16-env ia16-gunzip ia16-logger ia16-lua ia16-m4 ia16-pathchk ia16-pr ia16-sort ia16-units ia16-wump test-ia16-ee test-ia16-gunzip test-ia16-lua test-ia16-m4 test-ia16-sort test-ia16-wump
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
@@ -120,6 +120,14 @@ test-ia16-lua: ia16-lua
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 NE2K_BASE=0x300 DISK="$$scratch/disk.img" && \
 	    $(NODE) tools/cfspool.mjs put "$$scratch/disk.img" lua-test build/ia16-lua/lua10 && \
 	    BSD286_TEST_LUA=1 $(NODE) tools/httpd-test.mjs "$$scratch/disk.img" "$(QEMU)"
+
+ia16-m4: build/shell-cf-split.bin
+	$(MAKE) -f ports/m4/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+test-ia16-m4: ia16-m4
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
+	    QEMU="$(QEMU)" $(NODE) ports/m4/test.mjs "$$scratch" build/ia16-m4/bsdm4
 
 ia16-pr: build/shell-cf-split.bin
 	$(MAKE) -f ports/pr/Makefile NODE="$(NODE)" NASM="$(NASM)"
