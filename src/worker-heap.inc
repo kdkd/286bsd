@@ -121,12 +121,12 @@ worker_map_limit:
     pop dx
     jmp worker_data_limit
 
-; BX selects a dedicated physical arena. ES is the kernel data segment.
-; Code and data share a base. Only the data descriptor grows with sbrk.
+; BX selects a dedicated physical arena. ES still points to kernel data
+; while DS may address the worker's old bank.
 worker_heap_map:
     mov ax, bx
     sub ax, 2*TTY_COUNT
-    mov dx, [boot_worker_heap_limit]
+    mov dx, [es:boot_worker_heap_limit]
     shr dx, 1
     mul dx
     add dl, WORKER_HEAP_BANK

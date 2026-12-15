@@ -38,7 +38,31 @@ trap 'echo exit trap' 0
   ['ash-child.c', `#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
+
+static int check_pair(void)
+{
+    int status;
+    pid_t first, second;
+
+    first = fork();
+    if (first < 0) return 3;
+    if (!first) {
+        execl("/bin/sh", "sh", "-c", "echo first shell; exit 41", 0);
+        return 127;
+    }
+    second = fork();
+    if (second < 0) return 4;
+    if (!second) {
+        execl("/bin/sh", "sh", "-c", "echo second shell; exit 42", 0);
+        return 127;
+    }
+    if (waitpid(first, &status, 0) != first || status != (41 << 8)) return 5;
+    if (waitpid(second, &status, 0) != second || status != (42 << 8)) return 6;
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 1;
@@ -46,6 +70,7 @@ int main(int argc, char **argv)
         execl("/bin/sh", "sh", "-c", "echo executable shell", 0);
         return 2;
     }
+    if (!strcmp(argv[1], "pair")) return check_pair();
     puts(argv[1]);
     puts(getenv("PROOF"));
     return 42;
@@ -60,6 +85,7 @@ int main(int argc, char **argv)
 const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image', disk, '--ram', '4M',
   '--command', 'cc -o /usr/ash-child /usr/ash-child.c',
   '--command', '/usr/ash-child direct',
+  '--command', '/usr/ash-child pair',
   '--command', '/usr/ash -c "echo native Almquist shell"',
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', 'cat /usr/ash-output',
@@ -67,6 +93,8 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nnative Almquist shell\r\n/);
 assert.match(output, /\r\nexecutable shell\r\n/);
+assert.match(output, /\r\nfirst shell\r\n/);
+assert.match(output, /\r\nsecond shell\r\n/);
 assert.match(output, /\r\nloop first\r\nloop second\r\npipe 286\r\ncommand substitution passed\r\n/);
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);
