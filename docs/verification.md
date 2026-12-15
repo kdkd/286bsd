@@ -210,6 +210,12 @@ seconds. Both versions produced the same 28,047-byte stream. The packed
 worker runtime also matched when the input came through a pipe. The
 workstation suite verifies a packet that refers back exactly 256 bytes.
 
+The extended executable checks load a full 48 KiB image in QEMU and
+reject it when its worker arena is too small. A separate 43,653-byte
+GCC IA-16 program checked its embedded data when run directly and
+through native `exec` on writable CF and FAT16. The same program ran
+from both filesystems on the DOSBox-X 80286 model.
+
 The native server runtime test builds a DOS loader and an edited worker
 runtime, checks recovery for a missing or truncated runtime file, then
 boots and checks the archive and NE2000 HTTP. The XTIDE variant checks

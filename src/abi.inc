@@ -475,7 +475,7 @@
     %assign CC_TEXT_BYTES 3392
     %define EXEC_HEAP_ORIGIN (WORKER_BYTES+16)
     %define EXEC_HEAP_TAG (EXEC_TAG ^ 0x8000)
-    %define EXEC_HEAP_IMAGE_MAX (31*1024)
+    %define EXEC_HEAP_IMAGE_MAX (48*1024)
     %if EXEC_HEAP_ORIGIN+EXEC_HEAP_IMAGE_MAX-EXEC_HEADER > WORKER_HEAP_BYTES
         %error Extended native executable exceeds its worker arena
     %endif
