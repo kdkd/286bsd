@@ -1,15 +1,20 @@
 GZIP(1)  286BSD General Commands
 
-     gzip [-cn] [FILE]
+     gzip [-cn] [FILE ...]
+     gzip -k [-n] FILE ...
 
-     Compress FILE to standard output. With no FILE or with a single
-     dash, read from standard input. The input is kept. This build
-     always uses standard output (-c) and omits the name and time (-n).
+     Compress files to standard output as separate gzip members. With
+     no files or with a dash, read from standard input. Use -k to write
+     each regular file to a new file with the suffix .gz. The input is
+     kept, and existing output files stay intact. Use -c to select
+     standard output even when -k is present. This build omits the name
+     and time (-n).
 
      The encoder uses a 256-byte window and fixed Huffman codes. It
      writes the input CRC and size in the gzip trailer.
 
      gzip -c notes.txt > notes.txt.gz
+     gzip -k report.txt
      tar -cf - project | gzip -c > project.tar.gz
 
      See tar(1), compress(1), and RFC 1952.

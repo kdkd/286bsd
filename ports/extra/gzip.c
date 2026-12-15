@@ -1,6 +1,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static unsigned char crc_table[] =
@@ -12,14 +13,14 @@ static unsigned char reverse_nibble[16] = {
     0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15
 };
 static unsigned char output[128];
-static int queued, pending, pending_bits, failed;
+static int queued, pending, pending_bits, failed, output_fd;
 
 static void flush_output(void)
 {
     int start = 0, sent;
 
     while (start < queued && !failed) {
-        sent = write(1, output + start, queued - start);
+        sent = write(output_fd, output + start, queued - start);
         if (sent <= 0) failed = 1;
         else start += sent;
     }
@@ -127,12 +128,14 @@ static void checksum(unsigned char *crc, unsigned char *input, int size)
     }
 }
 
-static int compress_stream(int fd)
+static int compress_stream(int fd, int destination)
 {
     unsigned char input[256], crc[4], length[4];
     char *header = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff";
     int i, count, received, carry;
 
+    output_fd = destination;
+    queued = pending = pending_bits = failed = 0;
     memset(crc, 255, 4);
     memset(length, 0, 4);
     for (i = 0; i < 10; i++) emit_byte(header[i]);
@@ -164,25 +167,94 @@ static int compress_stream(int fd)
     return failed;
 }
 
+static int compress_named(int fd, char *name)
+{
+#ifdef __286BSD__
+    int info[3];
+#else
+    struct stat info;
+#endif
+    char archive[64];
+    int length = strlen(name), destination, status, mode = 0;
+
+#ifdef __286BSD__
+    if (!fstat(fd, info)) mode = info[0];
+#else
+    if (!fstat(fd, &info)) mode = info.st_mode;
+#endif
+    if ((mode & S_IFMT) != S_IFREG) {
+        fprintf(stderr, "gzip: %s is not a regular file\n", name);
+        return 1;
+    }
+    if (length > (int)sizeof(archive) - 4) {
+        fprintf(stderr, "gzip: filename too long: %s\n", name);
+        return 1;
+    }
+    memcpy(archive, name, length);
+    memcpy(archive + length, ".gz", 4);
+    destination = open(archive, O_WRONLY | O_CREAT | O_EXCL, 0644);
+    if (destination < 0) {
+        fprintf(stderr, "gzip: cannot create %s\n", archive);
+        return 1;
+    }
+    status = compress_stream(fd, destination);
+    if (close(destination)) status = 1;
+    if (status) {
+        unlink(archive);
+        fprintf(stderr, "gzip: read or write failed: %s\n", archive);
+    }
+    return status;
+}
+
+static int stream_stdout(int fd)
+{
+    int status = compress_stream(fd, 1);
+
+    if (status) fputs("gzip: read or write failed\n", stderr);
+    return status;
+}
+
+static int usage(void)
+{
+    fputs("usage: gzip [-cn] [FILE ...]\n       gzip -k [-n] FILE ...\n", stderr);
+    return 2;
+}
+
 int main(int argc, char **argv)
 {
-    int option, fd = 0, status;
+    int option, fd, named = 0, to_stdout = 0, status = 0;
+    char *name;
 
-    while ((option = getopt(argc, argv, "cn")) != -1)
-        if (option != 'c' && option != 'n') break;
-    if (option != -1 || argc - optind > 1) {
-        fputs("usage: gzip [-cn] [FILE]\n", stderr);
-        return 2;
+    while ((option = getopt(argc, argv, "ckn")) != -1) {
+        if (option == 'k') named = 1;
+        else if (option == 'c') to_stdout = 1;
+        else if (option != 'n') return usage();
     }
-    if (optind < argc && strcmp(argv[optind], "-")) {
-        fd = open(argv[optind], O_RDONLY);
+    if (to_stdout) named = 0;
+    if (optind == argc) {
+        if (named) return usage();
+        return stream_stdout(0);
+    }
+    while (optind < argc) {
+        name = argv[optind++];
+        if (!strcmp(name, "-")) {
+            if (named) return usage();
+            if (stream_stdout(0)) return 1;
+            continue;
+        }
+        fd = open(name, O_RDONLY);
         if (fd < 0) {
-            fprintf(stderr, "gzip: cannot open %s\n", argv[optind]);
+            fprintf(stderr, "gzip: cannot open %s\n", name);
+            status = 1;
+            continue;
+        }
+        if (named) {
+            if (compress_named(fd, name)) status = 1;
+        } else if (stream_stdout(fd)) {
+            close(fd);
             return 1;
         }
+        close(fd);
     }
-    status = compress_stream(fd);
-    if (fd) close(fd);
-    if (status) fputs("gzip: read or write failed\n", stderr);
     return status;
 }

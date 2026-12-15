@@ -303,6 +303,13 @@ async function checkCompress(command) {
   const tar = await command('uuencode tar-src/out.tar release.tar', 'begin 644 release.tar');
   const gzip = await command('uuencode tar-src/out.tar.gz release.gz', 'begin 644 release.gz');
   assert.deepEqual(gunzipSync(decodeUu(gzip, 'release.gz')), decodeUu(tar, 'release.tar'));
+  await command('gzip -k tar-src/item && test -f tar-src/item && echo gzip-kept', '\r\ngzip-kept\r\n');
+  await command('gzip -k tar-src/item', 'gzip: cannot create tar-src/item.gz');
+  await command('echo $?', '\r\n1\r\n');
+  await command('gzip -c tar-src/item | cmp -s - tar-src/item.gz && echo gzip-preserved', '\r\ngzip-preserved\r\n');
+  const members = await command('gzip -c tar-src/item tar-src/item | uuencode both.gz', 'begin 644 both.gz');
+  const item = gunzipSync(decodeUu(await command('uuencode tar-src/item.gz item.gz', 'begin 644 item.gz'), 'item.gz'));
+  assert.deepEqual(gunzipSync(decodeUu(members, 'both.gz')), Buffer.concat([item, item]));
   await command('rm -r tar-src');
   await command('yes archive | head -c 63487 > tar-input');
   await command('wc -c tar-input', '63487 tar-input');
