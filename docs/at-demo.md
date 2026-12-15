@@ -830,4 +830,10 @@ a C program that uses `<stddef.h>` and wraps an unsigned `char`.
 HTTP returned the same home page after the restart. The NE2000 overrun
 and ATA transfer error counters were zero.
 
+A Telnet guest compiled `fsck_cf` and `hd` with the AT's native compiler.
+The read-only checker verified the 127-sector kernel and all 16 directory
+groups of the inactive rollback image in 3.81 seconds. `hd` read two
+files as a single stream, including a three-byte window across their
+boundary. Both commands exited with status zero.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

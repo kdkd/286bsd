@@ -1156,3 +1156,22 @@ at286% head -c 64 /dev/zero > /usr/tmp/zec.bin
 at286% gzip -k /usr/tmp/zec.bin
 at286% cksum /usr/tmp/zec.bin.gz
 1282442765 23 /usr/tmp/zec.bin.gz
+
+Read-only CF inspection and a multi-file hex dump over Telnet
+
+at286% cc -o fsck_cf fsck_cf.c
+cc: wrote fsck_cf
+at286% time ./fsck_cf -n /mnt/dos/ZEBNEW.IMG
+Kernel: 127 sectors verified
+Directory: 16 groups verified
+real 3.81
+at286% cc -o hd hd.c
+cc: wrote hd
+at286% echo -n alpha > first
+at286% echo -n BETA > second
+at286% ./hd first second
+00000000  61 6c 70 68 61 42 45 54  41                       |alphaBETA|
+00000009
+at286% ./hd -s 3 -n 3 first second
+00000003  68 61 42                                          |haB|
+00000006
