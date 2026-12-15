@@ -1167,7 +1167,7 @@ try {
     assert.match(configured, /checking for cc\.\.\. cc/);
     assert.match(configured, /checking whether the C compiler \(cc +\) works\.\.\. yes/);
     assert.ok(configured.includes('checking host system type... i286-local-286bsd' + version));
-    assert.match(configured, /checking for a BSD compatible install\.\.\. \/usr\/local\/bin\/install -c/);
+    assert.match(configured, /checking for a BSD compatible install\.\.\. \/usr\/bin\/install -c/);
     assert.match(configured, /checking how to run the C preprocessor\.\.\. \/lib\/cpp/);
     assert.match(configured, /checking for string\.h\.\.\. yes/);
     assert.match(configured, /checking for sys\/stat\.h\.\.\. yes/);
