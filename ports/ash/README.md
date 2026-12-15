@@ -29,8 +29,9 @@ has no user signal handlers or terminal process groups. Use the
 resident login shell for the commands built into 286BSD.
 
 Use `make cf-ash` to build `build/cf-ash.img` with a native executable at
-`/bin/sh`. Programs can launch it with `execve` or `execl`. The image
-starts the resident shell for console and Telnet logins.
+`/bin/sh` and the FreeBSD 2.2.8 `uname` at `/usr/bin/uname`. Programs
+can launch the shell with `execve` or `execl`. The image starts the
+resident shell for console and Telnet logins.
 
 ```sh
 make run-cf CF_NET=1 CF_RAM=4M DISK=build/cf-ash.img

@@ -104,6 +104,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', 'cc -o /usr/ash-api /usr/ash-api-build.c',
   '--command', '/usr/ash-api',
   '--command', '/usr/ash -c "echo native Almquist shell"',
+  '--command', '/usr/ash -c "uname -a"',
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', 'cat /usr/ash-output',
   '--check-status',
@@ -113,6 +114,7 @@ assert.match(output, /\r\nexecutable shell\r\n/);
 assert.match(output, /\r\nfirst shell\r\n/);
 assert.match(output, /\r\nsecond shell\r\n/);
 assert.match(output, /\r\nnative process library passed\r\n/);
+assert.match(output, /\r\n286BSD at286 ([0-9.]+) 286BSD \1 #0: AT GENERIC i286\r\n/);
 assert.match(output, /\r\nloop first\r\nloop second\r\npipe 286\r\ncommand substitution passed\r\n/);
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);
