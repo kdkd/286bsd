@@ -32,14 +32,20 @@ sample_cpu:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-; Count runnable workers. The tick wakes polling shells even if their
-; terminals have no new input.
+; Count runnable workers and shells executing a command. A shell at its
+; prompt polls for input without contributing to the load average.
 sample_load:
     xor cx, cx
-    mov di, 2*TTY_COUNT
+    xor di, di
 .count:
     cmp word [active+di], PROC_RUN
     jne .next
+    cmp di, 2*TTY_COUNT
+    jae .runnable
+    imul si, di, (COMMAND_CHARS+1)/2
+    cmp byte [ss:SESSION_COMMAND_OFFSET+si], 0
+    je .next
+.runnable:
     inc cx
 .next:
     add di, 2

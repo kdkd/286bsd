@@ -59,9 +59,6 @@ console_init:
 
 %ifdef SERIAL_BIOS_PORT
 console_serial_message:
-    push es
-    push ds
-    pop es
     mov di, serial_msg_port+3
     mov ax, [serial_port]
     mov cx, 3
@@ -77,25 +74,7 @@ console_serial_message:
     mov [di], bl
     shr ax, 4
     loop .hex
-%ifdef CF_COMMAND_OVERLAYS
-    cmp byte [boot_serial_rate], 0
-    jz .done
-    mov si, boot_serial_rate+1
-    mov di, serial_msg_default
-.baud_digit:
-    lodsb
-    test al, al
-    jz .suffix
-    stosb
-    jmp .baud_digit
-.suffix:
-    mov si, serial_msg_suffix
-    mov cx, serial_msg_end-serial_msg_suffix
-    rep movsb
-.done:
-%endif
     mov si, serial_msg
-    pop es
     ret
 %endif
 

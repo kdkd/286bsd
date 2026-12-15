@@ -349,15 +349,26 @@ async function checkDosSplit() {
   const input = join(scratch, 'binary-input');
   writeFileSync(input, Buffer.of(0, 255, 13, 10));
   run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'binary-input', input]);
+  const loop = join(scratch, 'load-loop.sh');
+  writeFileSync(loop, 'echo load-loop-started\nwhile true; do\ntrue\ndone\n');
+  run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'load-loop.sh', loop]);
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
   ]);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, image, '::']);
-  await boot(false, async (expect, commandLine) => {
+  await boot(false, async (expect, commandLine, write) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await expect('CF snapshots mounted on /tmp and homes');
     await commandLine('w', 'root');
+    await commandLine('uptime', 'load averages: 0.00 0.00 0.00');
+    write('sh /usr/load-loop.sh\r');
+    await expect('\r\nload-loop-started\r\n', false);
+    await pause(5500);
+    write(Buffer.of(3));
+    await expect(prompt);
+    const load = await commandLine('uptime', 'load averages:');
+    assert.ok(Number(load.match(/load averages: (\d+\.\d+)/)?.[1]) > 0, load);
     await commandLine('/usr/split-test &', prompt);
     const top = await commandLine('top -b', prompt);
     const job = top.match(/^\s*(\d+)\s+root\s+RUN\s+(\d+)K\s+(\d+)K[^\r\n]*\bsplit-test\r?$/m);

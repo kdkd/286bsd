@@ -158,9 +158,9 @@ use the last 100 clock interrupts.
 [FreeBSD 4.6 top(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+4.6-RELEASE&query=top&sektion=1)
 On disk-loaded images, `uptime`, `w`, and `top` show the UTC clock time,
 elapsed days, hours and minutes, login count, and 1-, 5-, and 15-minute
-load averages. The kernel samples runnable workers every
-five seconds. Console and Telnet shells poll for input outside this
-worker count. [FreeBSD 2.2.8 w(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=w&sektion=1)
+load averages. Every five seconds the kernel counts runnable workers
+and shells executing foreground commands. Prompt polling is excluded.
+[FreeBSD 2.2.8 w(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=w&sektion=1)
 [FreeBSD load-average calculation](https://cgit.freebsd.org/src/tree/sys/kern/kern_synch.c?id=057f1760a8171825b260dad27502f74ed5f69faf)
 `date` reads the AT clock. On the disk-loaded shell, use `date '+%F %R'`
 for an ISO date and time through the minute. Formats accept `%Y`, `%y`, `%m`,

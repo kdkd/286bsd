@@ -273,7 +273,7 @@ serial_divisor resb 1
 serial_port resw 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-boot_serial_rate resb 8          ; Divisor, up to six digits, and a NUL.
+boot_serial_rate resb 1
 %ifdef CF_DOS_IMAGE
 dos_image_selected resb 1
 %endif

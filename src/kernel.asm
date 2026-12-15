@@ -1003,12 +1003,19 @@ dos_loader_options:
     pop ax
     call .argument_end
     jc .usage
-    ; Preserve the selected record before the network reuses the loader.
+    ; Keep the UART divisor and format its boot line before reclaiming
+    ; the DOS option table.
     push si
     mov cx, di
     sub cx, bx
     mov si, bx
-    mov di, boot_serial_rate
+    lodsb
+    mov [boot_serial_rate], al
+    sub cx, 2                  ; The record also includes the divisor and NUL.
+    mov di, serial_msg_default
+    rep movsb
+    mov si, serial_msg_suffix
+    mov cx, serial_msg_end-serial_msg_suffix
     rep movsb
     pop si
     jmp .options
