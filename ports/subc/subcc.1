@@ -1,0 +1,34 @@
+SUBCC(1)                   286BSD Commands                   SUBCC(1)
+
+NAME
+     subcc - compile and link native SubC programs
+
+SYNOPSIS
+     subcc [-D name[=value]] [-I dir] [-o program] file ...
+     subcc -c [-D name[=value]] [-I dir] [-o object.o] source.c
+
+DESCRIPTION
+     subcc uses SubC and the native assembler to build a program from
+     C sources and SubC objects. The default program name is a.out.
+     Give exactly one C source a main function.
+
+     -D defines an object-like macro. A bare name has the value 1.
+     -I adds a header directory. Repeat -D and -I as needed.
+
+     -c compiles one source to a text-form SubC object. The default
+     object name is the source's basename with .o in place of .c.
+     Link objects and C sources together by omitting -c.
+
+     Scratch assembly files go under /usr/tmp and are removed when
+     the command finishes. A failed build preserves the previous
+     output file.
+
+EXAMPLES
+     subcc -I include -o example main.c helper.c
+
+     subcc -c -I include main.c
+     subcc -c helper.c
+     subcc -o example main.o helper.o
+
+SEE ALSO
+     as(1), cc(1), make(1)

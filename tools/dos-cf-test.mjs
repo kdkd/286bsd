@@ -406,6 +406,7 @@ async function checkDosSplit() {
       '\r\nstatic char bytes[] = {\r\n0,255,13,10\r\n};\r\n');
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('mkdir "driver headers"', prompt);
+    await commandLine('man -w 1 subcc', '\r\n/usr/share/man/man1/subcc.1\r\n');
     await commandLine('cp /usr/driver.h "driver headers/driver.h"', prompt);
     await commandLine('cp /usr/driver-main.c "driver main.c"', prompt);
     await commandLine('subcc -o "linked example" -D BASE=1 -I "driver headers" "driver main.c" /usr/driver-helper.c',

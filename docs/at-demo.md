@@ -1120,4 +1120,10 @@ The command used an include directory and an output name containing
 spaces. It returned a program that exited with status 42, and the
 XTIDE driver reported zero transfer errors.
 
+The GNU Autoconf 2.13 example ran over Telnet with `CC=subcc` on the
+same 6 MHz AT. Configure measured two-byte integers and pointers and
+wrote the Makefile in 116.91 seconds. The build took 22.27 seconds.
+The original and staged executables both reported the configured value
+286 and the measured sizes. The AT reported zero ATA transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
