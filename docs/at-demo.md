@@ -1148,4 +1148,11 @@ and checked a file position of 40,000 bytes with `lseek32`.
 It compiled in 4.59 seconds and linked in 14.86 seconds. The XTIDE
 driver again reported zero transfer errors.
 
+With the compiler from commit `80458f3e` in the guest's workspace,
+Autoconf 2.13 used `subc -E` and found both `string.h` and `sys/stat.h`
+on the AT. Configure took 121.20 seconds and the build took 23.33 seconds.
+The program reported its two-byte integer and pointer sizes. A separate
+program compiled from preprocessed source and verified `stat`, binary
+I/O and 32-bit file seeking. The XTIDE error count stayed at zero.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
