@@ -172,11 +172,13 @@ overlay_scan_substitution:
     pop dx
     pop bx
     jc .invalid
+    xor ax, ax
+    mov [U(nested_capture_start)], ax
+    cmp byte [si], '|'
+    je .scan
     cmp [si], bh
     jne .invalid
     inc si
-    xor ax, ax
-    mov [U(nested_capture_start)], ax
 .closed:
     lea di, [si-1]
     cmp di, bp
@@ -224,6 +226,8 @@ overlay_begin_group_substitution:
     call scan_substitution_group
     pop bx
     jc .bad
+    cmp byte [si], '|'
+    je .pipeline
     cmp byte [si], 0
     jne .bad
     pop si
@@ -238,6 +242,11 @@ overlay_begin_group_substitution:
 .strip:
     lea si, [bx+1]
     mov byte [di], 0
+    jmp short .begin
+.pipeline:
+    ; The enclosing capture sees only the final pipeline stage.
+    pop si
+    xor dx, dx
 .begin:
     mov bx, CAPTURE_GROUP_BEGIN
     cmp dh, GROUP_MERGE_STDERR

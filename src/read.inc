@@ -541,5 +541,5 @@ read_fields dw 0
 read_flags db 0
 read_delimiter db 0
 read_erase db 8,' ',8
-read_usage db "usage: read [-r] [-d DELIM] [-p PROMPT] [-t SECONDS] [-u FD] NAME [NAME ...]",13,10,0
+read_usage db "usage: read [-r] [-d DELIM] [-p PROMPT] [-t SEC] [-u FD] NAME...",13,10,0
 read_too_long db "read: line too long",13,10,0

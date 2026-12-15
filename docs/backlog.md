@@ -100,7 +100,6 @@
     prototype cut NIC ring reads from 593 to 10. The first physical IRQ
     10 run hit a kernel trap. A second run served three concurrent Telnet
     clients and completed its serial checks, then became unreachable.
-    Polling remains the default while the AT failure is investigated.
     With IRQs masked, checking NIC status first cut idle receive-ring
     reads from 589 to 76 in QEMU. Both builds completed the same 12
     HTTP requests. An immediate receive prototype with polling fallback
@@ -113,7 +112,13 @@
     idle NIC status reads from 664 to 152 across boot and a five-second
     idle interval. Both drivers took about 1.2 seconds to serve the same 24
     HTTP requests. The prototype served all 24 requests with a mismatched
-    IRQ in 5.66 seconds using timer fallback. Polling remains the default.
+    IRQ in 5.66 seconds using timer fallback.
+    In a 6 MHz IBM AT in 86Box, the polling build and the deferred prototype
+    each downloaded four 24 KiB files with matching checksums. With the
+    NE2000 at `0x320`, transfers averaged 4.06 seconds with polling, 4.49
+    with IRQ 10, and 7.42 with the misconfigured IRQ 11. The IRQ 10 run
+    counted 205 receive interrupts during the transfers. The fallback run
+    counted zero. The physical AT continues to use polling.
 16. The packaged `guesthttpd` runs programs and `m4` scripts from
     `/home/guest/public_html/cgi-bin` under the guest account. A small
     native launcher adds optional Lua 1.0 scripts at the same path.
@@ -205,6 +210,9 @@
   earlier shell probes. A normal configure run writes the platform and
   core test headings to `config.log` through a redirected brace group.
   The platform here-document writes embedded backticks as text.
+  The shell can capture output from a parenthesized group that feeds a pipe.
+  Autoconf 2.73 uses that form for its `hostname` probe, with the group's
+  diagnostics redirected to `/dev/null`.
   A 20 KiB variable table and 2,047-byte function bodies let it define
   `ac_cache_dump`, `ac_dump_debugging_info`, and `ac_exit_trap` and store
   the C23 globals. The table shares its existing extended-memory bank

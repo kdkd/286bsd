@@ -85,6 +85,8 @@ overlay_group_end:
 .outer:
     call group_skip_redirect
     jnc .matched
+    cmp dh, GROUP_QUIET
+    je .matched
     cmp dh, GROUP_MERGE_STDERR
     je .merge_pipe
     cmp byte [si], '|'
@@ -144,7 +146,7 @@ overlay_prepare_group:
     ; The capture path uses the saved body when it reaches that stage.
     inc si
     mov [U(group_source)], si
-    mov [U(group_merge_stderr)], dh
+    mov [U(group_pipe_redirect)], dh
     mov byte [di], '.'
     mov si, di
 .skip_suffix:

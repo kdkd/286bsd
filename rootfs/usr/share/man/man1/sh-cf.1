@@ -31,7 +31,10 @@ Quote the command word to preserve spaces in a pathname or "$EDITOR".
 Use $( (COMMAND; COMMAND) ) or backticks with a parenthesized group.
 The group can run pipelines and keeps private shell state. Put 2>&1
 after its closing parenthesis inside the substitution to include
-diagnostics. Captures hold 512 bytes and must fit the destination.
+diagnostics. A group can feed a later stage inside the substitution.
+For example, $( (hostname || uname -n) 2>/dev/null | sed 1q ) captures
+the first output line and discards diagnostics from the group.
+Captures hold 512 bytes and must fit the destination.
 Use exec N>FILE to open file descriptor N in the shell, exec N>>FILE
 to append, and exec N>&- to close it. Use exec N<FILE to read or
 exec N<>FILE to read and write. N can be 3 through 9. A command
@@ -54,7 +57,8 @@ Use 1>&N or 2>&N after a standalone group to send stdout or stderr to
 an open descriptor. The shell restores its previous destinations when
 the group finishes.
 A brace or parenthesized group of simple commands can start a pipeline.
-Use 2>&1 after the group to collect both streams.
+Use 2>&1 after the group to collect both streams or 2>/dev/null to
+discard the group's diagnostics.
 Scripts continue after |, &&, or ||, including after a comment.
 Limits are 159 bytes for commands, 255 for continued lines, 1023 for
 continued case patterns, and 1919 for quoted assignments, including

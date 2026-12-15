@@ -2254,6 +2254,14 @@ async function checkCommandLists(command) {
   await command(`sh -c 'case "$(/spool/substderr 2>&1)" in outerr) echo matched;; esac'`, '\r\nmatched\r\n');
   await command('DEBUG=`(/spool/substderr | tr a-z A-Z) 2>&1`', prompt);
   await command('echo "$DEBUG:$?"', '\r\nerrOUT:0\r\n');
+  await command('DEBUG=`(hostname || uname -n) 2>/dev/null | sed 1q`', prompt);
+  await command('echo "$? [$DEBUG]"', '\r\n0 [at286]\r\n');
+  await command('DEBUG=$( (/spool/substderr) 2>/dev/null | cat)', prompt);
+  await command('echo "$? [$DEBUG]"', '\r\n0 [out]\r\n');
+  await command('DEBUG=$( (/spool/substderr) 2>&1 | cat)', prompt);
+  await command('echo "$? [$DEBUG]"', '\r\n0 [outerr]\r\n');
+  await command('DEBUG=$( (echo discarded) | false)', prompt);
+  await command('echo "$? [$DEBUG]"', '\r\n1 []\r\n');
   await command('exec 3>/spool/sub-output', prompt);
   await command('{ /spool/substderr 2>&1; } >&3', prompt);
   await command('echo $?', '\r\n7\r\n');

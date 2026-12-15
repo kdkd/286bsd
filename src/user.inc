@@ -83,7 +83,7 @@ user_restart:
     mov [U(stderr_to_null)], ax
     mov [U(stdout_descriptor)], al
     mov [U(group_source)], ax
-    mov [U(group_merge_stderr)], ax
+    mov [U(group_pipe_redirect)], ax
     mov [U(script_group_scope)], al
     mov [U(previous_cwd)], al
 %endif

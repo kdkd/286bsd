@@ -320,7 +320,7 @@ shell_terminal_descriptor:
     mov al, [U(stderr_descriptor)]
     test al, al
     jnz .explicit
-    cmp byte [U(group_merge_stderr)], 0
+    cmp byte [U(group_pipe_redirect)], 0
     jne .no
     test byte [U(group_capture_active)], GROUP_SUBSTITUTION_STDERR
     jnz .no

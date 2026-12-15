@@ -74,7 +74,7 @@ run_line_segment:
     call run_line_pipeline
     xor dx, dx
     mov [U(group_source)], dx
-    mov [U(group_merge_stderr)], dl
+    mov [U(group_pipe_redirect)], dl
     ret
 .redirect_failed:
     mov ax, 1
@@ -879,10 +879,15 @@ capture_pipeline:
     push word [U(stderr_to_null)]
     mov bx, CAPTURE_SPILL_FLAG
     or bx, dx
-    cmp byte [U(group_merge_stderr)], 0
-    je .begin
+    xor ax, ax
+    mov al, [U(group_pipe_redirect)]
+    test al, al
+    jz .begin
+    and al, GROUP_QUIET
+    jnz .redirect
     or bx, CAPTURE_STDERR_FLAG
-    mov word [U(stderr_to_null)], 0
+.redirect:
+    mov [U(stderr_to_null)], ax
 .begin:
     sys SYS_CAPTURE
     xor ax, ax
@@ -898,7 +903,7 @@ capture_pipeline:
 .plain:
     call execute_line
 .captured:
-    mov byte [U(group_merge_stderr)], 0
+    mov byte [U(group_pipe_redirect)], 0
     mov dx, ax
     mov bx, CAPTURE_PIPE_NEXT
     sys SYS_CAPTURE
@@ -1309,7 +1314,7 @@ pipe_final_body dw 0
 pipe_final_close dw 0
 PIPE_STATE_BYTES equ $-pipe_length
 group_source dw 0
-group_merge_stderr db 0
+group_pipe_redirect db 0
 group_capture_active db 0
 pipe_group_stdin dw 0
 %endif
