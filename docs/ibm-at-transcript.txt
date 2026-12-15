@@ -1,6 +1,6 @@
 286BSD 5.40 on the physical IBM AT
 
-Selected console output from serial and Telnet sessions on 12 through 14 December 2026.
+Selected output from serial and Telnet sessions on 12 through 15 December 2026 UTC.
 The loader and CF image use local test names. The release uses
 286NET.COM and 286NET.IMG.
 
@@ -1104,3 +1104,33 @@ at286% time ./mandel 78 40 192 > /dev/null
 real 13.72
 at286% time ./mandel 78 40 192 > /dev/null
 real 13.71
+
+FreeDOS and CompactFlash update on the same IBM AT
+
+C:\ZEBNET.COM /B:9600 /I:ZEBNEW.IMG
+286BSD 5.40 (AT) #0
+rootfs: ZEBNEW.IMG on DOS CF, read-only files loaded on demand
+
+at286% getconf NAME_MAX /usr/tmp
+56
+at286% TMP=$(mktemp -t atcheck)
+at286% head -c 1024 /dev/zero > "$TMP"
+at286% wc -c "$TMP"
+1024 /usr/tmp/atcheck.nonv4a
+
+The optimized gzip encoder on the same IBM AT
+
+at286% cc -o gzip gzip.c
+cc: wrote gzip
+at286% time ./gzip -k sample
+real 6.38
+at286% ./gzip -k sample
+gzip: cannot create sample.gz
+at286% echo $?
+1
+at286% time ./gzip -c sample sample > both.gz
+real 12.39
+at286% cksum sample sample.gz both.gz
+3798896833 12288 sample
+1556406043 10723 sample.gz
+1885456165 21446 both.gz
