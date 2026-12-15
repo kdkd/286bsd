@@ -625,3 +625,20 @@
 +	parsefile->pending_cr = 0;
 @@ -446,0 +448 @@
 +		parsefile->pending_cr = 0;
+--- a/expand.c
++++ b/expand.c
+@@ -1074,0 +1075,2 @@
++			if (chr == '\0')
++				return 0;
+--- a/bltin/expr.c
++++ b/bltin/expr.c
+@@ -102 +102 @@
+-	    argv[argc - 1] = NULL;
++	    argv[--argc] = NULL;
+@@ -105,0 +106,6 @@
++      if (!print && argc == 4) {
++	    if (equal(ap[1], "="))
++		  return !equal(ap[0], ap[2]);
++	    if (equal(ap[1], "!="))
++		  return equal(ap[0], ap[2]);
++      }

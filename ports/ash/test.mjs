@@ -119,6 +119,8 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', '/usr/ash-api',
   '--command', 'ash -c "echo native Almquist shell"',
   '--command', 'ash -c "man -w ash"',
+  '--command', "/usr/ash -c 'case ash in *[!a-z]*) exit 1;; esac; case ash- in *[!a-z]*) echo bracket-match;; *) exit 2;; esac'",
+  '--command', "/usr/ash -c 'test -w = -w && [ -w != -r ] && echo option-shaped strings'",
   '--command', '/usr/ash -c "uname -a"',
   '--command', "/usr/ash -c 'env -i PATH=/usr/bin uname -s'",
   '--command', '/usr/ash /usr/ash-test.sh',
@@ -129,6 +131,8 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nnative Almquist shell\r\n/);
 assert.match(output, /\r\n\/usr\/share\/man\/man1\/ash[.]1\r\n/);
+assert.match(output, /\r\nbracket-match\r\n/);
+assert.match(output, /\r\noption-shaped strings\r\n/);
 assert.match(output, /\r\nexecutable shell\r\n/);
 assert.match(output, /\r\nfirst shell\r\n/);
 assert.match(output, /\r\nsecond shell\r\n/);
