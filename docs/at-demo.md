@@ -844,4 +844,24 @@ new Telnet session, `w` showed the client's address and a dash for the
 local console. HTTP returned the preserved home page byte for byte.
 The NE2000 overrun and ATA transfer error counters were zero.
 
+The AT now boots `ZEENET.COM /B:9600 /I:ZEENEW.IMG` from the `db6e8e8`
+release build. The updater verified the archive, copied the writable
+files, and kept the `ZED` boot pair available. The AT obtained its DHCP
+lease and reported a clock within two seconds of the serial bridge.
+HTTP returned the same 422-byte page after the restart. A new Telnet
+session displayed the peer address and login time in `w`.
+
+The AT verified all 127 kernel sectors and 16 directory groups in the
+inactive `ZEDNEW.IMG`. Earlier, the checker with directory graph
+validation also verified `ZECNEW.IMG` in 3.85 seconds. The serial console
+passed `md5 -p`, a multi-input `hexdump`, `gzip -k`, and a native compile
+using `<stddef.h>` and an `unsigned char` global. The final disk and
+network counters showed zero ATA transfer errors and NE2000 overruns.
+
+A Telnet guest ran a script that filled most of the 20 KiB shell
+variable table with twelve 1,664-byte values. `getopts` updated the
+nearly full table and nested shells restored the original values after
+the next snapshot ran out of space. The script and its temporary
+directory were removed after the check.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

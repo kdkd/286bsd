@@ -1197,3 +1197,38 @@ at286% w -h guest
 guest	ttyp0	192.168.1.91	05:08	0	w -h guest
 at286% w -h root
 root	ttyv0	-	05:04	31	idle
+
+ZEE polling server after the update
+
+C:\ZEENET.COM /B:9600 /I:ZEENEW.IMG
+sio0: COM1 at 0x2f8, 9600 baud, 8N1
+npx0: 80287-compatible math coprocessor (BIOS)
+ne0: NE2000 at 0x320, polled ISA Ethernet, ether 00:40:c7:22:15:5a
+rootfs: ZEENEW.IMG on DOS CF, read-only files loaded on demand
+
+at286% echo -n abc | md5 -p
+abc900150983cd24fb0d6963f7d28e17f72
+at286% fsck_cf -n /mnt/dos/ZEDNEW.IMG
+Kernel: 127 sectors verified
+Directory: 16 groups verified
+
+At a Telnet guest prompt
+
+at286% w -h guest
+guest	ttyp0	192.168.1.91	05:54	0	w -h guest
+at286% w -h root
+root	ttyv0	-	05:50	15	idle
+at286% sh ./pressure.sh
+wide: 1664:1664
+full-option:x:wide:3
+child:visible:unset
+sh: no room for shell state
+pressure
+outer=shadow
+restored:1664:1664
+second=b
+first=a
+option:x:data:3
+finish:1664:unset
+at286% echo $?
+0
