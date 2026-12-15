@@ -134,6 +134,7 @@ rebuild from 286BSD and start it at the next reboot.
 
 [Rebuilding 286BSD](docs/rebuilding.md)
 [Build and install the server](docs/server-rebuild.md)
+[Optional SubC compiler for programs with structures](ports/subc/README.md)
 
 ## More documentation
 

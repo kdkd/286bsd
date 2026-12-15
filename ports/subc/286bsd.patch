@@ -1,0 +1,382 @@
+--- a/cg.c
++++ b/cg.c
+@@ -11,5 +11,2 @@
+-void cgdata(void)	{ gen(".data"); }
+-void cgtext(void)	{ gen(".code"); }
+-void cgprelude(void)	{ gen(".model small"); }
+-void cgpostlude(void)	{ gen("end"); }
+-void cgpublic(char *s)	{ ngen("public\t%s", s, 0); }
++/* Both code and data use the worker's extended native image. */
++static int resume_code;
+@@ -16,0 +14,17 @@
++void cgdata(void)
++{
++    resume_code = label();
++    cgjump(resume_code);
++}
++
++void cgtext(void)
++{
++    if (resume_code) {
++        genlab(resume_code);
++        resume_code = 0;
++    }
++}
++void cgprelude(void) { gen("%include \"subc-286.inc\""); }
++void cgpostlude(void) { cgtext(); genraw("subc_program_end:\n"); }
++void cgpublic(char *s) { (void)s; }
++
+@@ -24,2 +38,2 @@
+-	case addr_auto:		ngen("%s\tcx,[bp%+d]", "leal", n);
+-				sgen("%s\tax,%s", op, "cx");
++	case addr_auto:		ngen("%s cx,[bp%+d]", "lea", n);
++				sgen("%s ax,%s", op, "cx");
+@@ -27,7 +41,7 @@
+-	case addr_static:	lgen("%s\tax,offset %c%d", op, n); break;
+-	case addr_globl:	sgen("%s\tax,offset %s", op, s); break;
+-	case addr_label:	lgen("%s\tax,offset %c%d", op, n); break;
+-	case literal: 		ngen("%s\tax,%d", op, n); break;
+-	case auto_word:		ngen("%s\tax,[bp%+d]", op, n); break;
+-	case static_word:	lgen("%s\tax,%c%d", op, n); break;
+-	case globl_word:	sgen("%s\tax,%s", op, s); break;
++	case addr_static:	lgen("%s ax,%c%d", op, n); break;
++	case addr_globl:	sgen("%s ax,%s", op, s); break;
++	case addr_label:	lgen("%s ax,%c%d", op, n); break;
++	case literal: 		ngen("%s ax,%d", op, n); break;
++	case auto_word:		ngen("%s ax,[bp%+d]", op, n); break;
++	case static_word:	lgen("%s ax,[%c%d]", op, n); break;
++	case globl_word:	sgen("%s ax,[%s]", op, s); break;
+@@ -37 +51 @@
+-				ngen("%s\tax,cx", op, 0);
++				ngen("%s ax,cx", op, 0);
+@@ -40 +54 @@
+-				sgen("%s\tax,%s", op, "cx");
++				sgen("%s ax,%s", op, "cx");
+@@ -55 +69 @@
+-	case addr_auto:		ngen("%s\tcx,[bp%+d]", "lea", n);
++	case addr_auto:		ngen("%s cx,[bp%+d]", "lea", n);
+@@ -57,4 +71,4 @@
+-	case addr_static:	lgen("%s\tcx,offset %c%d", op, n); break;
+-	case addr_globl:	sgen("%s\tcx,offset %s", op, s); break;
+-	case addr_label:	lgen("%s\tcx,offset %c%d", op, n); break;
+-	case literal: 		ngen("%s\tcx,%d", op, n); break;
++	case addr_static:	lgen("%s cx,%c%d", op, n); break;
++	case addr_globl:	sgen("%s cx,%s", op, s); break;
++	case addr_label:	lgen("%s cx,%c%d", op, n); break;
++	case literal: 		ngen("%s cx,%d", op, n); break;
+@@ -62 +76 @@
+-				ngen("%s\tcl,[bp%+d]", op, n);
++				ngen("%s cl,[bp%+d]", op, n);
+@@ -64 +78 @@
+-	case auto_word:		ngen("%s\tcx,[bp%+d]", op, n); break;
++	case auto_word:		ngen("%s cx,[bp%+d]", op, n); break;
+@@ -66 +80 @@
+-				lgen("%s\tcl,%c%d", op, n); break;
++				lgen("%s cl,[%c%d]", op, n); break;
+@@ -68 +82 @@
+-	case static_word:	lgen("%s\tcx,%c%d", op, n); break;
++	case static_word:	lgen("%s cx,[%c%d]", op, n); break;
+@@ -70 +84 @@
+-				sgen("%s\tcl,%s", op, s); break;
++				sgen("%s cl,[%s]", op, s); break;
+@@ -72 +86 @@
+-	case globl_word:	sgen("%s\tcx,%s", op, s); break;
++	case globl_word:	sgen("%s cx,[%s]", op, s); break;
+@@ -82,13 +96,13 @@
+-void cglit(int v)	{ ngen("%s\tax,%d", "mov", v); }
+-void cgclear(void)	{ gen("xor\tax,ax"); }
+-void cgclear2(void)	{ gen("xor\tcx,cx"); }
+-void cgldgb(char *s)	{ sgen("%s\tal,%s", "mov", s); }
+-void cgldgw(char *s)	{ sgen("%s\tax,%s", "mov", s); }
+-void cgldlb(int n)	{ ngen("%s\tal,[bp%+d]", "mov", n); }
+-void cgldlw(int n)	{ ngen("%s\tax,[bp%+d]", "mov", n); }
+-void cgldsb(int n)	{ lgen("%s\tal,%c%d", "mov", n); }
+-void cgldsw(int n)	{ lgen("%s\tax,%c%d", "mov", n); }
+-void cgldla(int n)	{ ngen("%s\tax,[bp%+d]", "lea", n); }
+-void cgldsa(int n)	{ lgen("%s\tax,offset %c%d", "mov", n); }
+-void cgldga(char *s)	{ sgen("%s\tax,offset %s", "mov", s); }
+-void cgindb(void)	{ gen("mov\tbx,ax");
++void cglit(int v)	{ ngen("%s ax,%d", "mov", v); }
++void cgclear(void)	{ gen("xor ax,ax"); }
++void cgclear2(void)	{ gen("xor cx,cx"); }
++void cgldgb(char *s)	{ sgen("%s al,[%s]", "mov", s); }
++void cgldgw(char *s)	{ sgen("%s ax,[%s]", "mov", s); }
++void cgldlb(int n)	{ ngen("%s al,[bp%+d]", "mov", n); }
++void cgldlw(int n)	{ ngen("%s ax,[bp%+d]", "mov", n); }
++void cgldsb(int n)	{ lgen("%s al,[%c%d]", "mov", n); }
++void cgldsw(int n)	{ lgen("%s ax,[%c%d]", "mov", n); }
++void cgldla(int n)	{ ngen("%s ax,[bp%+d]", "lea", n); }
++void cgldsa(int n)	{ lgen("%s ax,%c%d", "mov", n); }
++void cgldga(char *s)	{ sgen("%s ax,%s", "mov", s); }
++void cgindb(void)	{ gen("mov bx,ax");
+@@ -96,4 +110,4 @@
+-			  gen("mov\tal,[bx]"); }
+-void cgindw(void)	{ gen("mov\tbx,ax");
+-			  gen("mov\tax,[bx]"); }
+-void cgldlab(int id)	{ lgen("%s\tax,offset %c%d", "mov", id); }
++			  gen("mov al,[bx]"); }
++void cgindw(void)	{ gen("mov bx,ax");
++			  gen("mov ax,[bx]"); }
++void cgldlab(int id)	{ lgen("%s ax,%c%d", "mov", id); }
+@@ -101 +115 @@
+-void cgpush(void)	{ gen("push\tax"); }
++void cgpush(void)	{ gen("push ax"); }
+@@ -104,2 +118,2 @@
+-void cgpop2(void)	{ gen("pop\tcx"); }
+-void cgswap(void)	{ gen("xchg\tax,cx"); }
++void cgpop2(void)	{ gen("pop cx"); }
++void cgswap(void)	{ gen("xchg ax,cx"); }
+@@ -110,3 +124,3 @@
+-void cgadd(void)	{ gen("add\tax,cx"); }
+-void cgmul(void)	{ gen("imul\tcx"); }
+-void cgsub(void)	{ gen("sub\tax,cx"); }
++void cgadd(void)	{ gen("add ax,cx"); }
++void cgmul(void)	{ gen("imul cx"); }
++void cgsub(void)	{ gen("sub ax,cx"); }
+@@ -114 +128 @@
+-			  gen("idiv\tcx"); }
++			  gen("idiv cx"); }
+@@ -116,3 +130,3 @@
+-			  gen("mov\tax,dx"); }
+-void cgshl(void)	{ gen("shl\tax,cl"); }
+-void cgshr(void)	{ gen("sar\tax,cl"); }
++			  gen("mov ax,dx"); }
++void cgshl(void)	{ gen("shl ax,cl"); }
++void cgshr(void)	{ gen("sar ax,cl"); }
+@@ -122 +136 @@
+-			  gen("xor\tdx,dx");
++			  gen("xor dx,dx");
+@@ -125 +139 @@
+-				gen("cmp\tcx,ax");
++				gen("cmp cx,ax");
+@@ -130,2 +144,2 @@
+-			  lgen("%s\t%c%d", inst, lab);
+-			  gen("inc\tdx");
++			  lgen("%s %c%d", inst, lab);
++			  gen("inc dx");
+@@ -133 +147 @@
+-			  gen("mov\tax,dx"); }
++			  gen("mov ax,dx"); }
+@@ -149 +163 @@
+-					gen("cmp\tcx,ax");
++					gen("cmp cx,ax");
+@@ -154,2 +168,2 @@
+-				  lgen("%s\t%c%d", i, lab);
+-				  lgen("%s\t%c%d", "jmp", n);
++				  lgen("%s %c%d", i, lab);
++				  lgen("%s %c%d", "jmp", n);
+@@ -168,21 +182,21 @@
+-void cgneg(void)	{ gen("neg\tax"); }
+-void cgnot(void)	{ gen("not\tax"); }
+-void cglognot(void)	{ gen("neg\tax");
+-			  gen("sbb\tax,ax");
+-			  gen("inc\tax"); }
+-void cgscale(void)	{ gen("shl\tax,1"); }
+-void cgscale2(void)	{ gen("shl\tcx,1"); }
+-void cgunscale(void)	{ gen("shr\tax,1"); }
+-void cgscaleby(int v)	{ ngen("%s\tcx,%d", "mov", v);
+-			  gen("mul\tcx"); }
+-void cgscale2by(int v)	{ gen("push\tax");
+-			  ngen("%s\tax,%d", "mov", v);
+-			  gen("mul\tcx");
+-			  gen("mov\tcx,ax");
+-			  gen("pop\tax"); }
+-void cgunscaleby(int v)	{ ngen("%s\tcx,%d", "mov", v);
+-			  gen("xor\tdx,dx");
+-			  gen("div\tcx"); }
+-void cgbool(void)	{ gen("neg\tax");
+-			  gen("sbb\tax,ax");
+-			  gen("neg\tax"); }
++void cgneg(void)	{ gen("neg ax"); }
++void cgnot(void)	{ gen("not ax"); }
++void cglognot(void)	{ gen("neg ax");
++			  gen("sbb ax,ax");
++			  gen("inc ax"); }
++void cgscale(void)	{ gen("shl ax,1"); }
++void cgscale2(void)	{ gen("shl cx,1"); }
++void cgunscale(void)	{ gen("shr ax,1"); }
++void cgscaleby(int v)	{ ngen("%s cx,%d", "mov", v);
++			  gen("mul cx"); }
++void cgscale2by(int v)	{ gen("push ax");
++			  ngen("%s ax,%d", "mov", v);
++			  gen("mul cx");
++			  gen("mov cx,ax");
++			  gen("pop ax"); }
++void cgunscaleby(int v)	{ ngen("%s cx,%d", "mov", v);
++			  gen("xor dx,dx");
++			  gen("div cx"); }
++void cgbool(void)	{ gen("neg ax");
++			  gen("sbb ax,ax");
++			  gen("neg ax"); }
+@@ -191,3 +205,3 @@
+-	if (strcmp(r, "bx")) sgen("%s\tbx,%s", "mov", r);
+-	ngen("%s\tcx,%d", "mov", v);
+-	sgen("%s\t[bx],cx", i, NULL);
++	if (strcmp(r, "bx")) sgen("%s bx,%s", "mov", r);
++	ngen("%s cx,%d", "mov", v);
++	sgen("%s [bx],cx", i, NULL);
+@@ -197,2 +211,2 @@
+-	ngen("%s\tcx,%d", "mov", v);
+-	ngen("%s\t[bp%+d],cx", i, a);
++	ngen("%s cx,%d", "mov", v);
++	ngen("%s [bp%+d],cx", i, a);
+@@ -202,2 +216,2 @@
+-	ngen("%s\tcx,%d", "mov", v);
+-	lgen("%s\t%c%d,cx", i, a);
++	ngen("%s cx,%d", "mov", v);
++	lgen("%s [%c%d],cx", i, a);
+@@ -207,2 +221,2 @@
+-	ngen("%s\tcx,%d", "mov", v);
+-	sgen("%s\t%s,cx", i, s);
++	ngen("%s cx,%d", "mov", v);
++	sgen("%s [%s],cx", i, s);
+@@ -212,3 +226,3 @@
+-	if (strcmp(r, "bx")) sgen("%s\tbx,%s", "mov", r);
+-	ngen("%s\tcl,%d", "mov", v);
+-	sgen("%s\tbyte ptr [bx],cl", i, NULL);
++	if (strcmp(r, "bx")) sgen("%s bx,%s", "mov", r);
++	ngen("%s cl,%d", "mov", v);
++	sgen("%s byte [bx],cl", i, NULL);
+@@ -218,2 +232,2 @@
+-	ngen("%s\tcl,%d", "mov", v);
+-	ngen("%s\tbyte ptr [bp%+d],cl", i, v);
++	ngen("%s cl,%d", "mov", v);
++	ngen("%s byte [bp%+d],cl", i, a);
+@@ -223,2 +237,2 @@
+-	ngen("%s\tcl,%d", "mov", v);
+-	lgen("%s\t%c%d,cl", i, a);
++	ngen("%s cl,%d", "mov", v);
++	lgen("%s [%c%d],cl", i, a);
+@@ -228,2 +242,2 @@
+-	ngen("%s\tcl,%d", "mov", v);
+-	sgen("%s\t%s,cl", i, s);
++	ngen("%s cl,%d", "mov", v);
++	sgen("%s [%s],cl", i, s);
+@@ -232 +246 @@
+-void cgldinc(void)	{ /*gen("mov\tbx,ax");*/ }
++void cgldinc(void)	{ /*gen("mov bx,ax");*/ }
+@@ -261,2 +275,2 @@
+-void cgincgb(char *s)	{ cgincglob("add", s, 1); }
+-void cgdecgb(char *s)	{ cgincglob("sub", s, 1); }
++void cgincgb(char *s)	{ cgincbglob("add", s, 1); }
++void cgdecgb(char *s)	{ cgincbglob("sub", s, 1); }
+@@ -266,3 +280,3 @@
+-				  gen("or\tax,ax");
+-				  lgen("%s\t%c%d", how, lab);
+-				  lgen("%s\t%c%d", "jmp", n);
++				  gen("or ax,ax");
++				  lgen("%s %c%d", how, lab);
++				  lgen("%s %c%d", "jmp", n);
+@@ -272,4 +286,4 @@
+-void cgjump(int n)	{ lgen("%s\t%c%d", "jmp", n); }
+-void cgldswtch(int n)	{ lgen("%s\tsi,offset %c%d", "mov", n); }
+-void cgcalswtch(void)	{ gen("jmp\tswitch"); }
+-void cgcase(int v, int l)	{ lgen2("dw\t%d,%c%d", v, l); }
++void cgjump(int n)	{ lgen("%s %c%d", "jmp", n); }
++void cgldswtch(int n)	{ lgen("%s si,%c%d", "mov", n); }
++void cgcalswtch(void)	{ gen("jmp switch"); }
++void cgcase(int v, int l)	{ lgen2("dw %d,%c%d", v, l); }
+@@ -277,9 +291,9 @@
+-void cgpopptr(void)	{ gen("pop\tbx"); }
+-void cgstorib(void)	{ ngen("%s\t[bx],al", "mov", 0); }
+-void cgstoriw(void)	{ ngen("%s\t[bx],ax", "mov", 0); }
+-void cgstorlb(int n)	{ ngen("%s\t[bp%+d],al", "mov", n); }
+-void cgstorlw(int n)	{ ngen("%s\t[bp%+d],ax", "mov", n); }
+-void cgstorsb(int n)	{ lgen("%s\t%c%d,al", "mov", n); }
+-void cgstorsw(int n)	{ lgen("%s\t%c%d,ax", "mov", n); }
+-void cgstorgb(char *s)	{ sgen("%s\t%s,al", "mov", s); }
+-void cgstorgw(char *s)	{ sgen("%s\t%s,ax", "mov", s); }
++void cgpopptr(void)	{ gen("pop bx"); }
++void cgstorib(void)	{ ngen("%s [bx],al", "mov", 0); }
++void cgstoriw(void)	{ ngen("%s [bx],ax", "mov", 0); }
++void cgstorlb(int n)	{ ngen("%s [bp%+d],al", "mov", n); }
++void cgstorlw(int n)	{ ngen("%s [bp%+d],ax", "mov", n); }
++void cgstorsb(int n)	{ lgen("%s [%c%d],al", "mov", n); }
++void cgstorsw(int n)	{ lgen("%s [%c%d],ax", "mov", n); }
++void cgstorgb(char *s)	{ sgen("%s [%s],al", "mov", s); }
++void cgstorgw(char *s)	{ sgen("%s [%s],ax", "mov", s); }
+@@ -289,6 +303,6 @@
+-void cgcall(char *s)	{ sgen("%s\t%s", "call", s); }
+-void cgcalr(void)	{ gen("call\tax"); }
+-void cgstack(int n)	{ ngen("%s\tsp,%d", "add", n); }
+-void cgentry(void)	{ gen("push\tbp");
+-			  gen("mov\tbp,sp"); }
+-void cgexit(void)	{ gen("pop\tbp");
++void cgcall(char *s)	{ sgen("%s %s", "call", s); }
++void cgcalr(void)	{ gen("call ax"); }
++void cgstack(int n)	{ ngen("%s sp,%d", "add", n); }
++void cgentry(void)	{ gen("push bp");
++			  gen("mov bp,sp"); }
++void cgexit(void)	{ gen("pop bp");
+@@ -297,5 +311,5 @@
+-void cgdefb(int v)	{ ngen("%s\t%d", "db", v); }
+-void cgdefw(int v)	{ ngen("%s\t%d", "dw", v); }
+-void cgdefp(int v)	{ ngen("%s\t%d", "dw", v); }
+-void cgdefl(int v)	{ lgen("%s\t%c%d", "dw", v); }
+-void cgdefc(int c)	{ ngen("%s\t'%c'", "db", c); }
++void cgdefb(int v)	{ ngen("%s %d", "db", v); }
++void cgdefw(int v)	{ ngen("%s %d", "dw", v); }
++void cgdefp(int v)	{ ngen("%s %d", "dw", v); }
++void cgdefl(int v)	{ lgen("%s %c%d", "dw", v); }
++void cgdefc(int c)	{ ngen("%s %d", "db", c); }
+@@ -304 +318 @@
+-				  ngen("%s\t0 dup %d", "db", z); }
++				  ngen("%s %d db 0", "times", z); }
+--- a/defs.h
++++ b/defs.h
+@@ -45,3 +45,3 @@
+-#define NSYMBOLS	1024
+-#define POOLSIZE	16384
+-#define NODEPOOLSZ	4096	/* ints */
++#define NSYMBOLS	320
++#define POOLSIZE	4096
++#define NODEPOOLSZ	768	/* ints */
+--- a/decl.c
++++ b/decl.c
+@@ -83 +83 @@
+-				sprintf(buf, "%d", v);
++				snprintf(buf, sizeof buf, "%d", v);
+--- a/error.c
++++ b/error.c
+@@ -32 +32 @@
+-		sprintf(buf, "'%c' (\\x%x)", c, c);
++		snprintf(buf, sizeof buf, "'%c' (\\x%x)", c, c);
+@@ -34 +34 @@
+-		sprintf(buf, "\\x%x", c);
++		snprintf(buf, sizeof buf, "\\x%x", c);
+--- a/expr.c
++++ b/expr.c
+@@ -152 +152 @@
+-				sprintf(msg, "wrong type in argument %d"
++				snprintf(msg, sizeof msg, "wrong type in argument %d"
+--- a/gen.c
++++ b/gen.c
+@@ -46 +46 @@
+-	fprintf(Outfile, "\t%s\n", s);
++	fprintf(Outfile, " %s\n", s);
+@@ -51 +51 @@
+-	fputc('\t', Outfile);
++	fputc(' ', Outfile);
+@@ -58 +58 @@
+-	fputc('\t', Outfile);
++	fputc(' ', Outfile);
+@@ -65 +65 @@
+-	fputc('\t', Outfile);
++	fputc(' ', Outfile);
+@@ -72 +72 @@
+-	fputc('\t', Outfile);
++	fputc(' ', Outfile);
+@@ -79 +79 @@
+-	fputc('\t', Outfile);
++	fputc(' ', Outfile);
+@@ -86 +86 @@
+-	fputc('\t', Outfile);
++	fputc(' ', Outfile);
+@@ -99 +99 @@
+-	sprintf(name, "%c%d", LPREFIX, id);
++	snprintf(name, sizeof name, "%c%d", LPREFIX, id);
+--- a/sym.c
++++ b/sym.c
+@@ -101 +101 @@
+- #define PTR_INT_CAST	(int) (long)
++ #define PTR_INT_CAST	(size_t)

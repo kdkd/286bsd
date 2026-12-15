@@ -1,0 +1,45 @@
+NODE ?= node
+NASM ?= nasm
+IA16_CC ?= ia16-elf-gcc
+IA16_LD ?= ia16-elf-ld
+
+BUILD ?= build/ia16-subc
+SHELL_IMAGE ?= build/shell-cf-split.bin
+UPSTREAM = vendor/subc-20220127/src
+PORT = ports/subc
+FLAGS = -std=gnu89 -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
+	-Os -ffreestanding -ffunction-sections -fdata-sections
+SOURCES = cg.c decl.c error.c expr.c gen.c main.c misc.c opt.c prep.c scan.c stmt.c sym.c tree.c
+
+.PHONY: all
+all: $(BUILD)/subc $(BUILD)/subc-286.inc
+
+$(BUILD)/subc: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/main.c $(PORT)/sys.h \
+	$(wildcard $(UPSTREAM)/*.c $(UPSTREAM)/*.h $(UPSTREAM)/targets/cg/*) \
+	tools/ia16.mjs $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
+	@mkdir -p "$(BUILD)"
+	@set -e; work=$$(mktemp -d "$(BUILD)/subc.XXXXXX"); \
+	    trap 'rm -rf "$$work"' EXIT; \
+	    cp "$(UPSTREAM)"/*.c "$(UPSTREAM)"/*.h "$(PORT)/main.c" "$(PORT)/sys.h" "$$work/"; \
+	    cp "$(UPSTREAM)/targets/cg/cg8086.c" "$$work/cg.c"; \
+	    cp "$(UPSTREAM)/targets/cg/cg8086.h" "$$work/cg.h"; \
+	    patch -s -t -p1 -d "$$work" < "$(PORT)/286bsd.patch"; \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" --large-text --heap-bss --stack=4096; \
+	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/crt.o" "$$work/layout/crt.asm"; \
+	    for source in $(SOURCES) layout/ctype.c; do \
+	        object=$$(basename "$$source" .c).o; \
+	        $(IA16_CC) $(FLAGS) -I"$$work/layout/include" -Irootfs/usr/include -I"$$work" \
+	            -c "$$work/$$source" -o "$$work/$$object"; \
+	    done; \
+	    runtime=$$($(IA16_CC) $(FLAGS) -print-libgcc-file-name); \
+	    $(IA16_LD) --gc-sections -T "$$work/layout/286bsd.ld" -o "$$work/subc.elf" "$$work/"*.o "$$runtime"; \
+	    $(NODE) tools/ia16.mjs pack "$(SHELL_IMAGE)" "$$work/subc.elf" "$$work/subc"; \
+	    mv "$$work/subc" "$@"
+
+$(BUILD)/subc-286.inc: $(SHELL_IMAGE) $(PORT)/runtime.mjs $(PORT)/runtime.asm tools/cf-layout.mjs
+	@mkdir -p "$(BUILD)"
+	@set -e; work=$$(mktemp "$(BUILD)/runtime.XXXXXX"); \
+	    trap 'rm -f "$$work"' EXIT; \
+	    $(NODE) $(PORT)/runtime.mjs "$(SHELL_IMAGE)" > "$$work"; \
+	    chmod 644 "$$work"; \
+	    mv "$$work" "$@"

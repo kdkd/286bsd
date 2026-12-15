@@ -143,6 +143,9 @@
 - Build simple current C software and more FreeBSD 2.2.x base tools on
   the target. Put the historical tool sources under `/usr/src` and add
   the compiler, make, and Autoconf features their stock builds need.
+  The optional SubC compiler runs in the guest and passes 8086 assembly
+  to the native `as`. It built programs with structures and larger text
+  sections in QEMU. [SubC port](../ports/subc/README.md)
 - Extend the GCC IA-16 Z-machine interpreter with more version 3
   instructions. It saves and restores compressed and uncompressed
   Quetzal files on CF. The optional interpreter plays the

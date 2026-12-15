@@ -562,7 +562,7 @@ function writeSourceTree(fd, {
     '/usr/src/ports/dc', '/usr/src/ports/ee', '/usr/src/ports/env', '/usr/src/ports/grep', '/usr/src/ports/gunzip', '/usr/src/ports/head',
     '/usr/src/ports/indent',
     '/usr/src/ports/logger', '/usr/src/ports/lua10', '/usr/src/ports/m4', '/usr/src/ports/pathchk', '/usr/src/ports/pathname',
-    '/usr/src/ports/pr', '/usr/src/ports/regex', '/usr/src/ports/sed', '/usr/src/ports/sort',
+    '/usr/src/ports/pr', '/usr/src/ports/regex', '/usr/src/ports/sed', '/usr/src/ports/sort', '/usr/src/ports/subc',
     '/usr/src/ports/uname', '/usr/src/ports/uniq', '/usr/src/ports/units', '/usr/src/ports/wc',
     '/usr/src/ports/wump', '/usr/src/ports/yacc',
     '/usr/src/ports/ia16-number.patch']);

@@ -1,0 +1,43 @@
+# SubC on 286BSD
+
+SubC is Nils M. Holm's small C compiler. This port uses the 8086 backend
+from `subc-20220127.tgz` and emits assembly for 286BSD's native `as`.
+It adds structures and unions to the available C toolchains. The compiler
+and the programs it produces require a split CF build with extended RAM.
+Allow 4 MiB in QEMU. The [SubC project](https://www.t3x.org/subc/index.html)
+documents the language subset.
+
+Build the initial compiler with GCC IA-16 and NASM.
+[macOS toolchain instructions](../../docs/ia16.md#use-the-dos-toolchain-from-macos)
+
+```sh
+make ia16-subc
+make test-ia16-subc
+make cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK=build/subc.img
+node tools/cfspool.mjs put build/subc.img subc build/ia16-subc/subc
+node tools/cfspool.mjs put build/subc.img subc-286.inc build/ia16-subc/subc-286.inc
+node tools/cfspool.mjs put build/subc.img example.c ports/subc/example.c
+make run-cf CF_NET=1 CF_SPLIT_SHELL=1 CF_RAM=4M DISK=build/subc.img
+```
+
+In the guest, compile and assemble the example.
+
+```sh
+cd /usr
+./subc example.c > example.s && as -O -b -o example example.s
+./example
+echo $?
+```
+
+The example prints a message and returns 42. Keep `subc-286.inc` in
+the current directory, or pass its directory to `as -I`. It is generated
+from the same shell build as the compiler and contains the worker entry
+addresses. Generated programs can call `puts` and use `argc` and `argv`.
+Compile one C source file per executable. The test suite also compiles a
+7,618-byte C source file to 4,268 bytes of code entirely in the guest.
+The port provides space for 320 symbols and 4 KiB of symbol names.
+
+The port includes the front end and 8086 backend from the public domain
+source archive, with the CC0 notice. Archive SHA-256
+`3326d9ddd97a4284c3b978a84ce827f5fb5ad89d173d95f650e6ee5a68248adf`.
+[Upstream source and license](https://www.t3x.org/subc/index.html)
