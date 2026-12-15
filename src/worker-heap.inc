@@ -4,6 +4,9 @@
 %if WORKER_HEAP_SLOT_KIB >= 64
     %error Large worker arenas exceed their near-pointer bounds
 %endif
+%if WORKER_HEAP_COMPACT_BYTES % 256
+    %error Compact worker bases must stay byte aligned in the LDT
+%endif
 %if SHELL_VAR_RAM_KIB > (SPOOL_WORK_RAM_BANK-0x10)*64
     %error Shell variable banks overlap the CF work memory
 %endif
@@ -187,20 +190,42 @@ worker_code_shared:
     mov word [ss:WORKER_SPLIT_FLOOR+bx-2*TTY_COUNT], 0
     ret
 
-; Map the worker's private text bank and a temporary kernel write alias.
+; Find an unreferenced text bank for exec. The caller has released its
+; old mapping, leaving at most one bank in use per other worker.
 worker_code_private:
-    mov ax, bx
-    shr ax, 1
-    add al, SPLIT_EXEC_MIN_BANK-TTY_COUNT
+    mov al, SPLIT_EXEC_MIN_BANK
     cmp word [cs:boot_extended], SPLIT_EXEC_RAM_KIB
-    jb .map
-    add al, SPLIT_EXEC_BANK-SPLIT_EXEC_MIN_BANK
+    jb .find
+    mov al, SPLIT_EXEC_BANK
+.find:
+    call worker_code_first
+    jc .map
+    inc ax
+    jmp .find
 .map:
     mov [ss:gdt+SPLIT_EXEC_COPY_SEG+4], al
-    imul di, bx, PROCESS_LDT_BYTES/2
-    mov word [ss:LDT_STORAGE+10+di], 0
-    mov [ss:LDT_STORAGE+12+di], al
     push word SPLIT_EXEC_COPY_SEG
     pop es
+; The worker heap base is already KiB aligned. Change the upper two
+; base bytes to map bank AL through the read-only code selector.
+worker_code_bank:
+    imul di, bx, PROCESS_LDT_BYTES/2
+    mov ah, al
+    xor al, al
+    mov [ss:LDT_STORAGE+11+di], ax
+    ret
+
+; Find the first worker whose code descriptor points at bank AL, or set carry.
+worker_code_first:
+    mov si, 2*TTY_COUNT
+.next:
+    imul di, si, PROCESS_LDT_BYTES/2
+    cmp [ss:LDT_STORAGE+12+di], al
+    je .done
+    add si, 2
+    cmp si, 2*PROC_COUNT
+    jb .next
+    stc
+.done:
     ret
 %endif

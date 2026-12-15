@@ -89,6 +89,10 @@ ram_location:
     ret
 
 vfs_close_worker:
+%ifdef CF_SPLIT_EXEC
+    xor ax, ax
+    call worker_code_bank
+%endif
 %ifdef CF_NATIVE_SOCKETS
     call dns_cancel_worker
 %endif

@@ -112,6 +112,9 @@ test-ia16-split: build/shell-cf-split.bin
 	    runtime=$$($(IA16_CC) $$flags -print-libgcc-file-name); \
 	    $(IA16_LD) --gc-sections -T "$$work/layout/286bsd.ld" -o "$$work/probe.elf" "$$work/crt.o" "$$work/probe.o" "$$work/late.o" "$$runtime"; \
 	    $(NODE) tools/ia16.mjs pack "$<" "$$work/probe.elf" "$$work/probe" --split-text; \
+	    $(NASM) -DADDEND=58 -f elf32 -o "$$work/late.o" "$$work/late.asm"; \
+	    $(IA16_LD) --gc-sections -T "$$work/layout/286bsd.ld" -o "$$work/replacement.elf" "$$work/crt.o" "$$work/probe.o" "$$work/late.o" "$$runtime"; \
+	    $(NODE) tools/ia16.mjs pack "$<" "$$work/replacement.elf" "$$work/replacement" --split-text; \
 	    $(MAKE) cf-update DISK="$$work/probe.img"; \
 	    QEMU="$(QEMU)" $(NODE) tools/ia16-split-test.mjs guest "$$work"
 

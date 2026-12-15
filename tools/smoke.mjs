@@ -3102,7 +3102,7 @@ async function runTests() {
       return { user, system, idle };
     });
     const memorySummary = output => {
-      const memory = output.match(/Mem: (\d+)K total, (\d+)K resident, (\d+)K free in worker banks\r\n +(\d+)K kernel, (\d+)K reserved, (\d+)K unmanaged/);
+      const memory = output.match(/Mem: (\d+)K total, (\d+)K resident, (\d+)K free in arenas\r\n +(\d+)K kernel, (\d+)K reserved, (\d+)K unmanaged/);
       assert.ok(memory, output);
       const [total, resident, free, kernel, reserved, unmanaged] = memory.slice(1).map(Number);
       assert.equal(resident + free + kernel + reserved + unmanaged, total);

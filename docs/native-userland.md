@@ -62,11 +62,20 @@ variables, the login's `HOME` and `PATH`, and the terminal's `TERM`. The
 snapshot survives `fork()` and program replacement and stays with a
 background job when the shell changes.
 See `man 3 execl` for the path and argument rules. [FreeBSD 2.2.7 exec(3)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.7-RELEASE&query=exec&sektion=3)
-`fork()` copies a native worker into the other worker slot on its
-terminal, when that slot and a resident arena are available. Parent
-and child share open file descriptions and their file positions.
+`fork()` starts a child in a free worker slot and copies the parent's
+data into its own arena. The split CF shell shares worker slots across
+terminals. Parent and child share open file descriptions and their
+file positions.
 Use `waitpid(pid, status, 0)` to collect a child, or `WNOHANG` to check
 without waiting.
+
+When a program has separate instruction and data segments, `fork()`
+shares the read-only instruction bank. A child keeps that mapping if
+its parent exits or runs `execv`. `top` includes the instructions in
+each process row and counts them once in the memory summary. With a
+parent and child held in QEMU, resident memory fell from 205 KiB to
+146 KiB and both processes still showed 71 KiB in their rows.
+
 `pipe(fd)` gives native programs a read descriptor in `fd[0]` and a
 write descriptor in `fd[1]`. The two workers can transfer data concurrently
 through a 512-byte queue. Readers see EOF after the last writer closes

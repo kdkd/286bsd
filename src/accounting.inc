@@ -382,6 +382,20 @@ proc_top:
     inc word [ss:TOP_STATES_OFFSET+si-2]
     inc cx
     call top_resident
+%ifdef CF_SPLIT_EXEC
+    jc .resident
+    push ax
+    push di
+    mov al, [ss:LDT_STORAGE+12+si]
+    call worker_code_first
+    pop di
+    pop ax
+    cmp si, di
+    je .resident
+    xor ax, ax
+    mov al, [user_sizes+di+1]
+.resident:
+%endif
     add bx, ax
 .skip:
     mov word [ss:TOP_SEEN_OFFSET+di], 0
@@ -734,29 +748,33 @@ show_top_proc:
     call tty_puts
     jmp proc_command_name
 
-; Count resident user arena bytes in 256-byte units.
+; Count resident user arena bytes in 256-byte units. Carry indicates no
+; private text. Otherwise SI points at the private code descriptor offset.
 top_resident:
-    mov ax, [active+di]
-    dec ax
-    cmp ax, PROC_STOP-1
+    mov al, [active+di]
+    dec al
+    cmp al, PROC_STOP-1
     jbe top_size_units
-    cmp ax, PROC_SLEEP_WAIT-1
+    cmp al, PROC_SLEEP_WAIT-1
     je top_size_units
     xor ax, ax
+    stc
     ret
 
 top_size_units:
-    mov ax, [user_sizes+di]
-    shr ax, 8
+    xor ax, ax
+    mov al, [user_sizes+di+1]
 %ifdef CF_SPLIT_EXEC
-    ; Only private code segments start in the split instruction banks.
+    ; Private instruction banks also count toward per-process residency.
     imul si, di, PROCESS_LDT_BYTES/2
     cmp byte [ss:LDT_STORAGE+12+si], SPLIT_EXEC_MIN_BANK
     jb .done
+    push si
     mov si, [ss:LDT_STORAGE+8+si]
     inc si
     shr si, 8
     add ax, si
+    pop si
 %endif
 .done:
     ret
@@ -865,7 +883,7 @@ top_memory_labels dw top_mem_total,top_res,top_mem_free,top_mem_kernel,top_mem_r
 top_memory_labels_end:
 top_mem_total db "K total, ",0
 top_res db "K resident, ",0
-top_mem_free db "K free in worker banks",13,10,"     ",0
+top_mem_free db "K free in arenas",13,10,"     ",0
 top_mem_kernel db "K kernel, ",0
 top_mem_reserved db "K reserved, ",0
 top_mem_unmanaged db "K unmanaged",13,10,13,10,0

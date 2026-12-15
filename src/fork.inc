@@ -20,26 +20,18 @@ proc_fork:
     call worker_map_limit
     mov [ss:WORKER_BREAKS+bx-2*TTY_COUNT], dx
 .child:
-    mov dx, [current]
+    ; Both arena setup paths preserve the parent slot in SI.
+    mov dx, si
     imul si, dx, PROCESS_LDT_BYTES/2
     mov ax, [ss:LDT_STORAGE+8+si]
     call worker_code_limit
 %ifdef CF_SPLIT_EXEC
+    mov al, [ss:LDT_STORAGE+12+si]
     mov si, dx
     mov cx, [ss:WORKER_SPLIT_FLOOR+si-2*TTY_COUNT]
     jcxz .shared_code
     mov [ss:WORKER_SPLIT_FLOOR+bx-2*TTY_COUNT], cx
-    imul si, si, PROCESS_LDT_BYTES/2
-    mov cx, [ss:LDT_STORAGE+8+si]
-    inc cx
-    push ds
-    mov ax, USER_CODE
-    mov ds, ax
-    call worker_code_private
-    xor si, si
-    xor di, di
-    rep movsb
-    pop ds
+    call worker_code_bank
 .shared_code:
 %endif
     mov [ss:WORKER_PARENT_OFFSET+bx], dx
