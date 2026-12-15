@@ -569,7 +569,9 @@ rendered reference pages from FreeBSD 2.2.8. Those pages describe the
 original utilities and their full option sets.
 On disk-loaded images, `man 1 nc`, `man 1 fetch`, and `man 1 syslogd`
 describe the installed ports. `man 2 poll` and `man 2 getdirentries`
-document the corresponding native calls. Use `apropos KEYWORD` or
+document the corresponding native calls. Use `nc -w 5 HOST PORT` to
+close an established TCP session after five idle seconds. [FreeBSD nc(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+7.4-RELEASE&query=nc&sektion=1)
+Use `apropos KEYWORD` or
 `man -k KEYWORD` to search the installed pages by description or name.
 Use `whatis NAME` or `man -f NAME` for an exact name match. Put multi-word
 keywords in quotes.

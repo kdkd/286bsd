@@ -4,8 +4,8 @@ NAME
      nc - exchange bytes over TCP
 
 SYNOPSIS
-     nc host port
-     nc -l [address] port
+     nc [-w seconds] host port
+     nc -l [-w seconds] [address] port
 
 DESCRIPTION
      Give a hostname or IPv4 address and port to connect to a peer.
@@ -17,7 +17,13 @@ DESCRIPTION
 
      nc sends standard input to the peer and copies the reply to
      standard output. Use Ctrl-D to end terminal input. nc finishes
-     sending and keeps reading until the peer closes its side.
+     sending and keeps reading until the peer closes its side. Each
+     direction of the connection can close independently.
+
+     Use -w seconds to stop an established connection after 1 to 32
+     seconds of inactivity. This leaves the wait for an incoming
+     connection unlimited. An idle timeout prints a diagnostic and
+     returns status 1.
 
 EXAMPLES
      nc 192.0.2.1 7000 < /spool/send.bin > /spool/reply.bin

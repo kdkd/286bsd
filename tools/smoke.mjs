@@ -621,6 +621,8 @@ function readNcPeer(segment) {
     peer.guestSequence = sequence + 1;
     peer.input = [];
     peer.binary = ncSessions.size === 0;
+    peer.halfClosed = ncSessions.size === 2;
+    peer.idle = ncSessions.size === 3;
     peer.receiveWindow = peer.binary ? 0 : 2048;
     ncSessions.set(from, peer);
     tcp(peer, 18);
@@ -631,7 +633,7 @@ function readNcPeer(segment) {
   if ((payload.length || flags & 1) && sequence === peer.guestSequence) {
     peer.input.push(Buffer.from(payload));
     peer.guestSequence += payload.length + Number(Boolean(flags & 1));
-    if (flags & 1) {
+    if ((flags & 1) && !peer.halfClosed && !peer.idle) {
       const input = Buffer.concat(peer.input);
       const reply = peer.binary ? input : Buffer.concat([Buffer.from('peer: '), input, Buffer.from('\r\n')]);
       peer.reply = [];
@@ -640,9 +642,14 @@ function readNcPeer(segment) {
   }
   if (acknowledgement === peer.sequence) {
     if (!peer.greeted) {
-      tcp(peer, 24, peer.binary ? ncGreeting : Buffer.from('nc peer ready\r\n'));
       peer.greeted = true;
-      return;
+      if (!peer.idle) {
+        const greeting = peer.halfClosed ? Buffer.from('nc peer finished sending\r\n') :
+          peer.binary ? ncGreeting : Buffer.from('nc peer ready\r\n');
+        peer.sentFinal = peer.halfClosed;
+        tcp(peer, peer.sentFinal ? 25 : 24, greeting);
+        return;
+      }
     }
     if (peer.receiveWindow === 0) {
       peer.receiveWindow = 2048;
@@ -2692,6 +2699,7 @@ async function checkTelnetClient() {
 async function checkNc() {
   assert.ok(cfBoot && splitShell, 'nc testing needs the disk-loaded server');
   await waitFor('local shell', () => serial.endsWith('at286% '), 9000);
+  await consoleCommand('ifconfig ne0 inet 10.0.2.15 netmask 255.255.255.0', 'at286% ');
   const net = await consoleCommand('ifconfig ne0', 'ether');
   guestMac = Buffer.from(net.match(/ether ([0-9a-f:]+)/)[1].replaceAll(':', ''), 'hex');
   if (testNc === 'build') {
@@ -2725,6 +2733,17 @@ async function checkNc() {
     serial.endsWith('at286% '));
   await consoleCommand('echo $?', '\r\n0\r\n');
   assert.equal(ncSessions.size, 2);
+  const start = serial.length;
+  qemu.stdin.write('/spool/bin/nc -w 3 10.0.2.2 ' + ncPort + '\r');
+  await waitFor('nc receives a peer half-close', () => serial.slice(start).includes('nc peer finished sending\r\n'));
+  qemu.stdin.write('AFTER\x04');
+  await waitFor('nc sends after the peer half-close', () => serial.slice(start).endsWith('at286% '));
+  await consoleCommand('echo $?', '\r\n0\r\n');
+  assert.equal(Buffer.concat([...ncSessions.values()][2].input).toString(), 'AFTER');
+  await consoleCommand('/spool/bin/nc -w 1 10.0.2.2 ' + ncPort + ' < /dev/null', 'nc: idle timeout');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  await consoleCommand('/spool/bin/nc -w 33 10.0.2.2 ' + ncPort, 'usage: nc');
+  await consoleCommand('echo $?', '\r\n2\r\n');
   await consoleCommand('/spool/bin/nc missing.test ' + ncPort, 'nc: unknown host');
   await consoleCommand('echo $?', '\r\n1\r\n');
   assert.deepEqual(nativeDnsNames, ['archive.test', 'missing.test']);
@@ -2754,6 +2773,7 @@ async function checkNc() {
     assert.deepEqual(decodeUu(fromPeer, 'NC.BIN'), ncGreeting);
   }
   console.log('Passed: nc resolves hostnames, binds wildcard and specific addresses, and exchanges binary data in both directions.');
+  console.log('Passed: nc sends after the peer closes its write side and reports an idle timeout.');
 }
 
 async function runTests() {

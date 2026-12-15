@@ -2,12 +2,13 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 int usage(void)
 {
-    fputs("usage: nc HOST PORT | nc -l [ADDRESS] PORT\n", stderr);
+    fputs("usage: nc [-w SECONDS] HOST PORT | nc -l [-w SECONDS] [ADDRESS] PORT\n", stderr);
     return 2;
 }
 
@@ -17,29 +18,40 @@ int ioerror(void)
     return 1;
 }
 
+static int decimal(char *text, int limit, int last, int *result)
+{
+    int value=0, digit;
+
+    while (*text) {
+        digit=*text++-'0';
+        if (digit<0 || digit>9 || value<0 || value>limit ||
+            (value==limit && digit>last)) return 1;
+        value=value*10+digit;
+    }
+    *result=value;
+    return !value;
+}
+
 int main(int argc, char **argv)
 {
     char addr[16];
     char sendbuf[128];
     char recvbuf[128];
     int p[14];
-    int at, n, value, fd, listening;
+    int at, n, value, fd, listening=0, timeout=-1, input_closed=0;
 
-    if (argc<3 || argc>4) return usage();
-    listening=!strcmp(argv[1],"-l");
-    if (!listening && (argc!=3 || argv[1][0]=='-')) return usage();
+    while ((at=getopt(argc,argv,"lw:"))!=-1) {
+        if (at=='l') listening=1;
+        else if (at=='w' && !decimal(optarg,3,2,&value)) timeout=value*1000;
+        else return usage();
+    }
+    n=argc-optind;
+    if (n!=2 && (!listening || n!=1)) return usage();
     memset(addr,0,16);
     addr[0]=16;
     addr[1]=AF_INET;
-    value=0;
-    for (at=0; argv[argc-1][at]; at++) {
-        n=argv[argc-1][at]-'0';
-        if (n<0 || n>9 || value<0 || value>6553 ||
-            (value==6553 && n>5)) return usage();
-        value=value*10+n;
-    }
-    if (!value) return usage();
-    if ((!listening || argc==4) && resolve(argv[argc-2],&addr[4])) {
+    if (decimal(argv[argc-1],6553,5,&value)) return usage();
+    if (n==2 && resolve(argv[optind],&addr[4])) {
         fputs("nc: unknown host\n", stderr);
         return 1;
     }
@@ -59,15 +71,24 @@ int main(int argc, char **argv)
     p[6]=1;
     /* The last five words hold the buffer positions and the peer EOF state. */
     while (1) {
+        p[0]=-1;
         p[1]=0;
         p[4]=0;
         p[7]=0;
         if (p[9]<p[10]) p[4]=POLLOUT;
-        else if (!p[13]) p[1]=POLLIN;
+        else if (!input_closed) {
+            p[0]=0;
+            p[1]=POLLIN;
+        }
         if (p[11]<p[12]) p[7]=POLLOUT;
         else if (!p[13]) p[4]=p[4]|POLLIN;
-        if (p[13] && !p[4] && !p[7]) break;
-        if (poll(p,3,-1)<1 || (p[2]&POLLNVAL) ||
+        if (!p[1] && !p[4] && !p[7]) break;
+        n=poll(p,3,timeout);
+        if (!n) {
+            fputs("nc: idle timeout\n",stderr);
+            return 1;
+        }
+        if (n<0 || (p[2]&(POLLERR|POLLNVAL)) ||
             (p[5]&(POLLERR|POLLHUP|POLLNVAL)) ||
             (p[8]&(POLLERR|POLLHUP|POLLNVAL))) return ioerror();
         if (p[8]&POLLOUT) {
@@ -90,14 +111,14 @@ int main(int argc, char **argv)
                 p[12]=n;
             } else p[13]=1;
         }
-        if (!p[13] && (p[2]&POLLIN)) {
+        if (p[2]&(POLLIN|POLLHUP)) {
             n=read(0,sendbuf,128);
             if (n<0) return ioerror();
             if (n) {
                 p[9]=0;
                 p[10]=n;
             } else {
-                p[0]=-1;
+                input_closed=1;
                 if (shutdown(fd,SHUT_WR)) return ioerror();
             }
         }
