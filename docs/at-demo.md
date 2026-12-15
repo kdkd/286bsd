@@ -635,6 +635,16 @@ before buffering and 12.82 seconds after it. The corresponding
 produced the same 33,800-byte output, and the driver reported zero ATA
 transfer errors. [Telnet transcript](ibm-at-transcript.txt)
 
+The AT booted `ZDZNET.COM /B:9600 /I:ZDZNEW.IMG` after FreeDOS
+verified archive CRC32 `A24332BF` and `SPOOLGET /U` copied the writable
+state from `ZDYNEW.IMG`. Both the `ZDY` and `ZDX` boot pairs stayed on
+the card. The new build answered HTTP and accepted a Telnet login.
+At the serial console, `set -C` preserved an existing file and `>|`
+replaced it. Native C compiled a program using `<limits.h>` and printed
+`8 -32768 65535` for `CHAR_BIT`, `INT_MIN`, and `UINT_MAX`.
+The date parser returned `4294967295` for `2106-02-07 06:28:15` UTC.
+The ATA driver reported zero transfer errors.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
