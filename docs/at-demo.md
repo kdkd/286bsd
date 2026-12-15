@@ -1065,4 +1065,13 @@ include file under `/usr/local/share/subc`. The updated `ee` saved a file
 in the guest home. The older editor on PATH was retained at
 `/spool/bin/ee.previous`. [SubC build and example](../ports/subc/README.md)
 
+The AT compiled two separate SubC modules in 2.24 and 1.89 seconds and
+linked them with the native assembler in 2.61 seconds. The executable
+returned 42. A second program opened a CF file, allocated and resized a
+heap block, and printed `stdio: disk 0286`. It took 12.51 seconds to
+compile and 5.11 seconds to assemble. The updated compiler and headers
+were installed under `/usr/local` without a reboot. The preceding compiler
+remains at `/usr/local/bin/subc.single`. `vmstat -s` reported zero ATA
+transfer errors before the final sync.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
