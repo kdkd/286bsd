@@ -1177,4 +1177,12 @@ the objects took 24.38 seconds. The program had 1,316 bytes of code,
 message and returned 42 in 0.08 seconds. The XTIDE driver reported
 zero transfer errors.
 
+On the 6 MHz AT, FreeDOS wrote its initial register frame starting at
+offset `0xffe6` of a newly loaded COM program. The first loader for
+the `39ae3895` release extended through `0xfff1`, so that frame overwrote the
+end of its root signature. The 65,212-byte loader reserves 64 bytes
+for the startup stack and booted the same CF image with
+`ZESNET.COM /B:9600 /I:ZERNEW.IMG`. The earlier ZEQ boot pair remains on
+the card. QEMU reproduced the failure and booted with the same fix.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

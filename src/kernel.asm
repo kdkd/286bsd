@@ -2554,6 +2554,14 @@ TEMPLATE_BYTES equ template_end-entry
 %endif
 shell_payload
 
+%ifdef CF_RECLAIM_ROOT_PROBE
+; DOS builds its initial register frame at the top of the COM segment.
+; The repacker footer can overlap it because it is only read from disk.
+%if ($-entry) > CF_DOS_COM_MAX-64
+    %error DOS COM image overlaps the initial stack reserve
+%endif
+%endif
+
 %ifdef REBUILT_SHELL
 ; The disk packer uses these offsets to read the kernel's actual layout.
 %ifdef REBUILT_NET_STORE

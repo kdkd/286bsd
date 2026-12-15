@@ -40,7 +40,7 @@ net_catalog_load:
     stc
     ret
 
-net_catalog_error db "CF server catalog unreadable or damaged",13,10,0
+net_catalog_error db "CF server catalog invalid",13,10,0
 %endif
 
 %ifdef REBUILT_SHELL
@@ -76,7 +76,7 @@ net_store_load:
     mov si, net_store_error
     jmp boot_log
 
-net_store_error db "CF server runtime unreadable or damaged",13,10,0
+net_store_error db "CF server runtime invalid",13,10,0
 %else
 net_store_load:
     call fat_mount_primary

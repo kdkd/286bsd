@@ -183,9 +183,9 @@ ata_prefix db "wdc0: "
 ata_prefix_end:
 ata_sectors db " sectors (LBA28)",13,10,0
 ata_sectors_end:
-ata_no_model db "primary master, model unavailable",13,10,0
+ata_no_model db "model unavailable",13,10,0
 ata_no_model_end:
-ata_no_master db "no readable primary master",13,10,0
+ata_no_master db "no readable disk",13,10,0
 ata_no_master_end:
 %if (ata_prefix_end-ata_prefix)+2*ATA_ID_MODEL_WORDS+14+(ata_sectors_end-ata_sectors) > ATA_LOG_BYTES
     %error ATA probe message exceeds its buffer
