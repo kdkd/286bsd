@@ -51,6 +51,9 @@ int execl(const char *, const char *, ...);
 int execv(const char *, char * const []);
 int execvp(const char *, char * const []);
 unsigned int sleep(unsigned int);
+#ifdef __ia16__
+int usleep(useconds_t);
+#endif
 pid_t getpid(void);
 pid_t getppid(void);
 uid_t getuid(void);

@@ -1,6 +1,8 @@
 #include <errno.h>
 #include <poll.h>
+#include <stddef.h>
 #include <time.h>
+#include <unistd.h>
 
 #define NANOSECONDS_PER_SECOND 1000000000L
 #define NANOSECONDS_PER_TICK 10000000L
@@ -56,4 +58,13 @@ int nanosleep(const struct timespec *duration, struct timespec *remaining)
         nanoseconds -= NANOSECONDS_PER_TICK;
     }
     return milliseconds ? wait_milliseconds(milliseconds) : 0;
+}
+
+int usleep(useconds_t microseconds)
+{
+    struct timespec duration;
+
+    duration.tv_sec = microseconds / 1000000UL;
+    duration.tv_nsec = (microseconds % 1000000UL) * 1000UL;
+    return nanosleep(&duration, NULL);
 }

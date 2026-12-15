@@ -51,8 +51,32 @@ perror:
 section .text.getprogname progbits alloc exec nowrite align=1
 global getprogname
 getprogname:
+    mov ax, [ia16_progname_override]
+    test ax, ax
+    jnz .saved
+    mov ax, [IA16_ARGV]
+    jmp ia16_progname_base
+.saved:
+    ret
+
+section .text.setprogname progbits alloc exec nowrite align=1
+global setprogname
+setprogname:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    test ax, ax
+    jz .save
+    call ia16_progname_base
+.save:
+    mov [ia16_progname_override], ax
+    pop bp
+    ret
+
+section .text.ia16_progname_base progbits alloc exec nowrite align=1
+ia16_progname_base:
     push si
-    mov si, [IA16_ARGV]
+    mov si, ax
     mov ax, ia16_empty_name
     test si, si
     jz .return
@@ -69,6 +93,9 @@ getprogname:
 .return:
     pop si
     ret
+
+section .bss.ia16_progname nobits alloc noexec write align=2
+ia16_progname_override resw 1
 
 %macro ia16_diagnostic_entry 4
 section .text.%1 progbits alloc exec nowrite align=1
