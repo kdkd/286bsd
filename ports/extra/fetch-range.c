@@ -102,7 +102,7 @@ static int header_line(int fd, char *buf)
     }
 }
 
-/* Copy a bounded byte count while keeping the existing destination intact. */
+/* Copy exactly left bytes. A positive result identifies an output error. */
 static int copy_exact(int from, int to, char *buf, int left)
 {
     int take, n;
@@ -110,7 +110,7 @@ static int copy_exact(int from, int to, char *buf, int left)
         take=left>=0 && left<512 ? left : 512;
         n=read(from,buf,take);
         if (n<=0) return n ? -2 : -1;
-        if (send_all(to,buf,n)) return -2;
+        if (send_all(to,buf,n)) return 1;
         left-=n;
     }
     return 0;

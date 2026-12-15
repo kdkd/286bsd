@@ -19,7 +19,10 @@ int ioerror(void)
 
 static int output_error(char *destination)
 {
-    fprintf(stderr, "fetch: cannot write output %s\r\n", destination);
+    if (!strcmp(destination, "-"))
+        fputs("fetch: cannot write standard output\r\n", stderr);
+    else
+        fprintf(stderr, "fetch: cannot write output %s\r\n", destination);
     return 1;
 }
 
@@ -79,10 +82,12 @@ enum {
     CHUNK_TRAILER, CHUNK_TRAIL_LF, CHUNK_DONE
 };
 
+enum { WRITE_FAILED = -2, READ_FAILED = -3 };
+
 static int chunk_state, chunk_low, chunk_high;
 static int chunk_digits, chunk_line;
 
-/* Return 1 at the last trailer, -1 for a format error, or -2 on write error. */
+/* Return 1 at the last trailer and -1 for a format error. */
 static int copy_chunks(int out, char *p, int n)
 {
     int byte, hex, span;
@@ -92,7 +97,7 @@ static int copy_chunks(int out, char *p, int n)
             span = n;
             if (!chunk_high && chunk_low >= 0 && span > chunk_low)
                 span = chunk_low;
-            if (send_all(out, p, span)) return -2;
+            if (send_all(out, p, span)) return WRITE_FAILED;
             p += span;
             n -= span;
             if (chunk_low >= 0 && chunk_low < span) chunk_high--;
@@ -185,10 +190,10 @@ int main(int argc, char **argv)
         take=sizeof buf;
         if (framed && !high && low>=0 && low<take) take=low;
         count=read(fd,buf,take);
-        if (count<0) result=-2;
+        if (count<0) result=READ_FAILED;
         else if (!count) result=(chunked || framed) ? -1 : 1;
         else if (chunked) result=copy_chunks(out,buf,count);
-        else if (send_all(out,buf,count)) result=-2;
+        else if (send_all(out,buf,count)) result=WRITE_FAILED;
         else if (framed) {
             if (low>=0 && low<count) high--;
             low-=count;
@@ -203,6 +208,7 @@ int main(int argc, char **argv)
         if (result!=1) unlink(temp);
     }
     if (result==-1) return badresp();
-    if (result==-2) return ioerror();
+    if (result==WRITE_FAILED) return output_error(destination);
+    if (result==READ_FAILED) return ioerror();
     return 0;
 }

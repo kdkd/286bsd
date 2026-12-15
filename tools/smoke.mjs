@@ -445,7 +445,7 @@ function readFetchPeer(segment) {
     assert.equal(method, path.startsWith('/size') ? 'HEAD' : 'GET');
     const resume = path.startsWith('/resume-');
     const wide = path === '/resume-wide';
-    const startAt = wide ? 32769 : 513;
+    const startAt = wide ? 32769 : path === '/resume-ram' ? 128 : 513;
     const rangeHeader = resume ? 'Range: bytes=' + startAt + '-\r\nAccept-Encoding: identity\r\n' : '';
     assert.equal(peer.request, method + ' ' + path + ' HTTP/1.1\r\nHost: ' + host + ':' + fetchPort +
       '\r\nConnection: close\r\n' + rangeHeader + '\r\n');
@@ -462,7 +462,7 @@ function readFetchPeer(segment) {
       peer.response = [Buffer.from(header)];
       for (let offset = 0; offset < body.length; offset += 512) peer.response.push(body.subarray(offset, offset + 512));
       peer.sendFin = true;
-    } else if (path === '/body?q=286' || path === '/Final?Case=Mixed' || path === '/resume-whole') {
+    } else if (['/body?q=286', '/Final?Case=Mixed', '/resume-whole', '/ram-output'].includes(path)) {
       peer.response = [
         Buffer.from('HTTP/1.0 200 OK\r\nContent-Len'),
         Buffer.from('gth: 2051\r\n\r'),
@@ -2292,7 +2292,25 @@ async function checkFetch() {
   await consoleCommand('cksum /spool/resume-copy', wideCrc + ' /spool/resume-copy');
   await consoleCommand('rm /spool/resume-copy', 'at286% ');
   assert.doesNotMatch(await consoleCommand('ls -a /spool', 'at286% '), /\.f[a-p]\b/);
+  await consoleCommand('write /tmp/fetch-limited retained', 'at286% ');
+  for (const path of ['/ram-output', '/chunked']) {
+    await consoleCommand('/spool/bin/fetch -o /tmp/fetch-limited http://10.0.2.2:' + fetchPort + path,
+      'fetch: cannot write output /tmp/fetch-limited');
+    await consoleCommand('echo $?', '\r\n1\r\n');
+    await consoleCommand('cat /tmp/fetch-limited', '\r\nretained\r\n');
+  }
+  await consoleCommand(fetch + '/ram-output > /tmp/fetch-stdout', 'fetch: cannot write standard output');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  await consoleCommand('wc -c /tmp/fetch-stdout', '\r\n511 /tmp/fetch-stdout\r\n');
+  await consoleCommand('head -c 128 /spool/named-copy > /tmp/fetch-resume', 'at286% ');
+  await consoleCommand('/spool/bin/fetch -r -o /tmp/fetch-resume http://10.0.2.2:' + fetchPort + '/resume-ram',
+    'fetch: cannot write output /tmp/fetch-resume');
+  await consoleCommand('echo $?', '\r\n1\r\n');
+  const ramCrc = execFileSync('cksum', { input: fetchBody.subarray(0, 128), encoding: 'ascii' }).trim();
+  await consoleCommand('cksum /tmp/fetch-resume', ramCrc + ' /tmp/fetch-resume');
+  assert.doesNotMatch(await consoleCommand('ls -a /tmp', 'at286% '), /\.f[a-p]\b/);
   console.log('Passed: fetch identifies inaccessible output paths and removes temporary files after a failed rename.');
+  console.log('Passed: fetch reports a full output file and preserves named downloads and resumed prefixes.');
   console.log('Passed: fetch resolved compressed aliases, downloaded exact bodies past 64 KiB, and rejected DNS loops, truncation, and length overflow.');
   console.log('Passed: fetch -s sends HTTP HEAD and prints zero and maximum 32-bit sizes before the connection closes.');
   console.log('Passed: fetch -o publishes exact bytes to a quoted pathname and preserves the earlier file on a short response.');
