@@ -594,8 +594,9 @@ execl_stage_large_spool:
     call exec_large_window
     jc .done
     push cx
-    add cx, 511
+    dec cx                       ; Round up without overflowing a full file.
     shr cx, 9
+    inc cx
     call spool_data_lba
     xor di, di
     mov al, 0x20
@@ -761,8 +762,9 @@ execl_stage_fat:
     push bp
     push cx
     mov bp, bx
-    add cx, 511
+    dec cx
     shr cx, 9
+    inc cx
     xor si, si
 .sector:
     push cx

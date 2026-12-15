@@ -481,7 +481,7 @@
     %define EXEC_HEAP_ORIGIN (WORKER_BYTES+16)
     %define EXEC_HEAP_TAG (EXEC_TAG ^ 0x8000)
     %define EXEC_HEAP_IMAGE_MAX (48*1024)
-    %define SPLIT_EXEC_IMAGE_MAX 65024
+    %define SPLIT_EXEC_IMAGE_MAX 65535
     %define SPLIT_EXEC_DATA_FLAG 0x8000
     %if EXEC_HEAP_ORIGIN+EXEC_HEAP_IMAGE_MAX-EXEC_HEADER > WORKER_HEAP_BYTES
         %error Extended native executable exceeds its worker arena

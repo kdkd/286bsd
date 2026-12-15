@@ -347,6 +347,22 @@ async function checkDosSplit() {
   const fixture = join(scratch, 'split-test');
   writeFileSync(fixture, spin);
   run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'split-test', fixture]);
+  const maxImage = values.get('native_exec_split_image_bytes');
+  const origin = values.get('native_exec_heap_origin');
+  const maxSource = join(scratch, 'maxsplit.s');
+  const maxProgram = join(scratch, 'MAXSPLIT.COM');
+  writeFileSync(maxSource, [
+    'bits 16', 'cpu 286', `org ${origin - 8}`,
+    `dw 0x286c, text_end - entry, 0x8000 | (file_end - text_end), ${values.get('native_exec_heap_tag')}`,
+    'entry:', 'cmp byte [cs:text_end - 1], 0x67', 'jne failed',
+    `cmp byte [${origin} + file_end - text_end - 1], 0xa7`, 'jne failed',
+    'mov ax, 42', 'ret', 'failed:', 'mov ax, 1', 'ret',
+    'times 57343 - ($ - entry) db 0', 'db 0x67', 'text_end:',
+    `times ${maxImage - 8 - 57344 - 1} db 0`, 'db 0xa7', 'file_end:', '',
+  ].join('\n'));
+  run(process.env.NASM || 'nasm', ['-f', 'bin', '-o', maxProgram, maxSource]);
+  assert.equal(readFileSync(maxProgram).length, 65535);
+  run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'maxsplit', maxProgram]);
   const input = join(scratch, 'binary-input');
   writeFileSync(input, Buffer.of(0, 255, 13, 10));
   run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'binary-input', input]);
@@ -371,7 +387,7 @@ async function checkDosSplit() {
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
   ]);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
-  run('mcopy', ['-i', fatImage, startup, image, '::']);
+  run('mcopy', ['-i', fatImage, startup, image, maxProgram, '::']);
   await boot(false, async (expect, commandLine, write) => {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await expect('CF snapshots mounted on /tmp and homes');
@@ -445,10 +461,15 @@ async function checkDosSplit() {
     await commandLine('cd /usr/tmp/subc-compact', prompt);
     await commandLine('cp /usr/src/ports/subc/sample.c /usr/src/ports/subc/subc-286.inc .', prompt);
     await checkSplitCompiler(commandLine, '/usr/bin/subc');
+    for (const path of ['/usr/maxsplit', '/mnt/dos/MAXSPLIT.COM']) {
+      await commandLine(path, prompt);
+      await commandLine('echo $?', '\r\n42\r\n');
+    }
     await commandLine('vmstat -s', '0 ATA transfer errors');
   }, '3M', disk, false, true);
   console.log('Passed: SubC rebuilt from the files shipped on the FreeDOS CF image.');
   console.log('Passed: SubC compiled and top counted split text with 2 MiB of extended RAM.');
+  console.log('Passed: a 65,535-byte split program ran from both writable CF and DOS FAT.');
 }
 
 async function checkSplitResident(command, residentKiB) {

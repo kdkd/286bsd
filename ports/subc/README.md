@@ -192,7 +192,9 @@ instruction and data segments, use `subc -s module source.c data.s` to
 write data assembly to `data.s` and code assembly to standard output.
 `make rebuild` prints progress during the native assembler passes.
 `link-subc.s` shows how to combine those files and reserve BSS without
-storing zeroes in the executable.
+storing zeroes in the executable. A split executable can occupy up to
+65,535 bytes on disk, including its header. Its instructions and initialized
+data must also fit in their respective segments.
 
 The FreeDOS smoke test also uses the rebuilt compiler to build the
 unmodified FreeBSD 2.2.8 `file2c` source from `/usr/src/freebsd-2.2.8`.

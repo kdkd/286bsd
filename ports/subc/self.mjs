@@ -59,7 +59,8 @@ const codeBytes = image.readUInt16LE(2);
 const dataBytes = image.readUInt16LE(4) & 0x7fff;
 const initialized = image.length - 8 - codeBytes;
 assert.ok(image.readUInt16LE(0) === 0x286c && (image.readUInt16LE(4) & 0x8000) !== 0 &&
-  image.length <= 65024 && codeBytes > 0 && codeBytes + values.get('native_exec_heap_origin') < 65536 &&
+  image.length <= values.get('native_exec_split_image_bytes') &&
+  codeBytes > 0 && codeBytes + values.get('native_exec_heap_origin') < 65536 &&
   initialized >= 0 && initialized <= dataBytes,
   `The SubC seed exceeds the split native executable format (${codeBytes} text bytes, ${image.length} file bytes)`);
 
