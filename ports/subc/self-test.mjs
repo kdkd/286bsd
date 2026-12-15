@@ -23,15 +23,39 @@ const optionSources = {
   'options/main.c': [
     '#include "local.h"',
     '#include <settings.h>',
-    '#ifndef EMPTY',
-    '#error EMPTY should be defined',
+    '#',
+    '#  if defined EMPTY && !UNSET && ENABLED',
+    '#if BASE > 39',
+    '#error a previous command-line definition survived',
+    '#elif BASE * 2 == 78 && (1 || (1 / 0))',
+    '#\tdefine SELECTED BASE',
+    '#elif 1 / 0',
+    '#error a later branch was evaluated',
+    '#else',
+    '#error the matching branch was skipped',
     '#endif',
-    'int main(void) { return BASE + LOCAL + SETTING + ENABLED; }',
+    '#else',
+    '#if 1 / 0',
+    '#error a nested inactive branch was evaluated',
+    '#else',
+    '#error an inactive nested else branch ran',
+    '#endif',
+    '#error the outer condition failed',
+    '#endif',
+    '#if 0 && (1 / 0)',
+    '#error short circuit failed',
+    '#endif',
+    '#if ((BASE + 3) << 1) != 84 || (~0 & 15) != 15 || 43 % 41 != 2',
+    '#error conditional arithmetic failed',
+    '#endif',
+    'int main(void) { return SELECTED + LOCAL + SETTING + ENABLED; }',
   ],
   'options/local.h': ['#include "./value.h"'],
   'options/value.h': ['#define LOCAL 1'],
   'options/first/settings.h': ['#define SETTING 1'],
   'options/second/settings.h': ['#define SETTING 9'],
+  'options/invalid.c': ['#if 1 && (1 / 0)', '#endif'],
+  'options/afterelse.c': ['#if 1', '#else', '#elif 1', '#endif'],
 };
 const input = join(scratch, 'options-input');
 for (const [path, lines] of Object.entries(optionSources)) {
@@ -54,6 +78,8 @@ const commands = [
   'as -O -b -o options.bin options.s', './options.bin; test "$?" -eq 42',
   './subc.new -D 9BASE options/main.c > rejected.s; test "$?" -eq 2',
   './subc.new -I; test "$?" -eq 2',
+  './subc.new options/invalid.c > rejected.s; test "$?" -eq 1',
+  './subc.new options/afterelse.c > rejected.s; test "$?" -eq 1',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -63,5 +89,7 @@ assert.match(log, /subc\.new: 286BSD native i286 executable, separate instructio
 assert.match(log, /\r\nSubC compiled this structure on 286BSD\r\n/);
 const size = log.match(/\r\n(\d+) (\d+) (\d+) +subc\.new\r\n/);
 assert.ok(size && Number(size[1]) > 48 * 1024 && Number(size[3]) > 16 * 1024, log);
+assert.match(log, /invalid division in conditional/);
+assert.match(log, /'#elif' after '#else'/);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
-console.log('The rebuilt compiler resolved local and ordered include paths and used the command-line definitions.');
+console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');

@@ -372,6 +372,8 @@
 @@ -11,0 +12,2 @@
 +extern_ FILE	*Split_data;
 +extern_ int	Module_number;
+@@ -82 +83,0 @@
+-extern_ int	O_debug;
 --- a/defs.h
 +++ b/defs.h
 @@ -45,3 +45,9 @@
@@ -387,6 +389,14 @@
 +#define POOLSIZE 4096
 +#define NODEPOOLSZ 768 /* ints */
 +#endif
+@@ -101,7 +106,0 @@
+-/* debug options */
+-enum {
+-	D_LSYM = 1,
+-	D_GSYM = 2,
+-	D_STAT = 4
+-};
+-
 --- a/decl.c
 +++ b/decl.c
 @@ -63 +63 @@
@@ -404,16 +414,33 @@
 @@ -543 +543 @@
 -				genname(name);
 +				genname(name, clss);
-@@ -749 +749 @@
+@@ -552,3 +552 @@
+-				if (O_debug & D_LSYM)
+-					dumpsyms("LOCALS: ", name, Locs,
+-						NSYMBOLS);
++
+@@ -737,10 +734,0 @@
+-}
+-
+-static void stats(void) {
+-	printf(	"Memory usage: "
+-		"Symbols: %5d/%5d, "
+-		"Names: %5d/%5d, "
+-		"Nodes: %5d/%5d\n",
+-		Globs, NSYMBOLS,
+-		Nbot, POOLSIZE,
+-		Ndmax, NODEPOOLSZ);
+@@ -749 +737 @@
 -void defarg(char *s) {
 +static void defarg(char *s) {
-@@ -750,0 +751,2 @@
-+	char	*value;
-+	int	y;
-@@ -752,3 +754,9 @@
+@@ -751,4 +739,12 @@
+-
 -	if (NULL == s) return;
 -	if ((p = strchr(s, '=')) != NULL)
 -		*p++ = 0;
++	char	*value;
++	int	y;
++
 +	p = strchr(s, '=');
 +	value = "1";
 +	if (p) {
@@ -423,36 +450,41 @@
 +	y = findmac(s);
 +	if (y)
 +		Mtext[y] = globname(value);
-@@ -756,3 +764,2 @@
+@@ -756,3 +752,2 @@
 -		p = "";
 -	addglob(s, 0, TMACRO, 0, 0, 0, globname(p), 0);
 -	if (*p) *--p = '=';
 +		addglob(s, 0, TMACRO, 0, 0, 0, globname(value), 0);
 +	if (p) *p = '=';
-@@ -761 +768,3 @@
+@@ -761 +756,3 @@
 -void program(char *name, FILE *in, FILE *out, char *def) {
 +void program(char *name, FILE *in, FILE *out, char **defs, int count) {
 +	int	i;
 +
-@@ -763 +772,2 @@
+@@ -763 +760,2 @@
 -	defarg(def);
 +	for (i = 0; i < count; i++)
 +		defarg(defs[i]);
-@@ -764,0 +775 @@
+@@ -764,0 +763 @@
 +	reset_input();
+@@ -772,2 +770,0 @@
+-	if (O_debug & D_GSYM) dumpsyms("GLOBALS", "", 1, Globs);
+-	if (O_debug & D_STAT) stats();
 --- a/decl.h
 +++ b/decl.h
-@@ -51 +51 @@
+@@ -24 +23,0 @@
+-void	dumpsyms(char *title, char *sub, int from, int to);
+@@ -51 +50 @@
 -void	gencall(int y);
 +void	gencall(int y, int arguments);
-@@ -74 +74 @@
+@@ -74 +73 @@
 -void	genname(char *name);
 +void	genname(char *name, int storage);
-@@ -82,0 +83,3 @@
+@@ -82,0 +82,3 @@
 +int	genflush(void);
 +int	read_input(void);
 +void	reset_input(void);
-@@ -128 +131 @@
+@@ -128 +130 @@
 -void	program(char *name, FILE *in, FILE *out, char *def);
 +void	program(char *name, FILE *in, FILE *out, char **defs, int count);
 --- a/error.c
@@ -636,14 +668,164 @@
 +	cgcall(gsym(Names[y]), arguments);
 --- a/prep.c
 +++ b/prep.c
-@@ -9,0 +10,3 @@
+@@ -8,0 +9,129 @@
++#include "condition.h"
++#include "prec.h"
++
 +extern char *Include_dirs[];
 +extern int Include_count;
 +
-@@ -17 +20 @@
++int Pp_line;
++static int pp_token, pp_depth;
++
++static void pp_next(void) {
++	pp_token = scan_condition(1);
++}
++
++static int pp_rank(int token) {
++	if (token == LOGOR) return 1;
++	if (token == LOGAND) return 2;
++	if (token >= SLASH && token <= PIPE) return Prec[token - SLASH] + 3;
++	return 0;
++}
++
++static int pp_value(int token, int left, int right) {
++	switch (token) {
++	case STAR:	return left * right;
++	case SLASH:
++	case MOD:	if (!right || (left == -32768 && right == -1))
++				fatal("invalid division in conditional");
++			if (token == SLASH) return left / right;
++			return left % right;
++	case PLUS:	return left + right;
++	case MINUS:	return left - right;
++	case LSHIFT:
++	case RSHIFT:	if (right < 0 || right >= 16)
++				fatal("invalid shift in conditional");
++			if (token == LSHIFT) return left << right;
++			return left >> right;
++	case GREATER:	return left > right;
++	case GTEQ:	return left >= right;
++	case LESS:	return left < right;
++	case LTEQ:	return left <= right;
++	case EQUAL:	return left == right;
++	case NOTEQ:	return left != right;
++	case AMPER:	return left & right;
++	case CARET:	return left ^ right;
++	case PIPE:	return left | right;
++	case LOGAND:	return left && right;
++	case LOGOR:	return left || right;
++	}
++	return 0;
++}
++
++static int pp_binary(int minimum, int active);
++
++static int pp_defined(void) {
++	int token, parens, result;
++
++	token = scan_condition(0);
++	parens = token == LPAREN;
++	if (parens) token = scan_condition(0);
++	if (token != IDENT) fatal("expected a macro name after 'defined'");
++	result = findmac(Text) != 0;
++	pp_next();
++	if (parens) {
++		if (pp_token != RPAREN) fatal("expected ')' after 'defined'");
++		pp_next();
++	}
++	return result;
++}
++
++static int pp_primary(int active) {
++	int token, value = 0;
++
++	if (++pp_depth > 16) fatal("conditional expression nested too deeply");
++	token = pp_token;
++	if (token == IDENT && !strcmp(Text, "defined")) {
++		value = pp_defined();
++	} else if (token == INTLIT || token == IDENT) {
++		if (token == INTLIT) value = Value;
++		pp_next();
++	} else if (token == LPAREN) {
++		pp_next();
++		value = pp_binary(1, active);
++		if (pp_token != RPAREN) fatal("expected ')' in conditional");
++		pp_next();
++	} else if (token == XMARK || token == TILDE || token == PLUS || token == MINUS) {
++		pp_next();
++		value = pp_primary(active);
++		if (token == XMARK) value = !value;
++		if (token == TILDE) value = ~value;
++		if (token == MINUS) value = -value;
++	} else {
++		fatal("expected an integer expression in conditional");
++	}
++	pp_depth--;
++	return value;
++}
++
++static int pp_binary(int minimum, int active) {
++	int left, right, token, rank, rhs;
++
++	left = pp_primary(active);
++	while ((rank = pp_rank(pp_token)) >= minimum) {
++		token = pp_token;
++		pp_next();
++		rhs = active && !(token == LOGAND && !left) && !(token == LOGOR && left);
++		right = pp_binary(rank + 1, rhs);
++		if (active)
++			left = pp_value(token, left, rhs ? right : 0);
++	}
++	return left;
++}
++
++static int pp_test(void) {
++	int result;
++
++	Pp_line = 1;
++	pp_next();
++	result = pp_binary(1, 1);
++	if (pp_token != XEOF) fatal("trailing tokens in conditional expression");
++	Pp_line = 0;
++	return result != 0;
++}
++
++static void pp_skip(void) {
++	int c;
++
++	while ((c = next()) != EOF && c != '\n')
++		;
++	if (c == '\n') putback(c);
++}
+@@ -9,0 +139,23 @@
++static void pp_if(void) {
++	int matches = 0;
++
++	if (Isp >= MAXIFDEF) fatal("too many nested conditionals");
++	if (frozen(1)) pp_skip();
++	else matches = pp_test();
++	Ifdefstk[Isp++] = matches ? P_IFDEF : P_IFNDEF;
++}
++
++static void pp_elif(void) {
++	int state;
++
++	if (!Isp) fatal("'#elif' without matching '#if'");
++	state = Ifdefstk[Isp-1];
++	if (state == P_ELSE || state == P_ELSENOT) fatal("'#elif' after '#else'");
++	if (frozen(2) || state != P_IFNDEF) {
++		pp_skip();
++		Ifdefstk[Isp-1] = P_TAKEN;
++	} else {
++		Ifdefstk[Isp-1] = pp_test() ? P_IFDEF : P_IFNDEF;
++	}
++}
++
+@@ -17 +169 @@
 -	int	k;
 +	int	c, k = 0;
-@@ -19,3 +22,6 @@
+@@ -19,3 +171,6 @@
 -	if (fgets(buf, max, Infile) == NULL) return 0;
 -	k = strlen(buf);
 -	if (k) buf[--k] = 0;
@@ -653,7 +835,7 @@
 +	}
 +	buf[k] = 0;
 +	if (k && '\n' == buf[k-1]) buf[--k] = 0;
-@@ -62,0 +69,38 @@
+@@ -62,0 +218,38 @@
 +static FILE *open_in_dir(char *path, char *dir, int length, char *name) {
 +	int	slash;
 +
@@ -692,13 +874,13 @@
 +	return open_in_dir(path, SCCFALLBACK "/include", strlen(SCCFALLBACK "/include"), name);
 +}
 +
-@@ -72 +116 @@
+@@ -72 +265 @@
 -	k = getln(file, TEXTLEN-strlen(SCCDIR)-9);
 +	k = getln(file, sizeof(file));
-@@ -74 +118 @@
+@@ -74 +267 @@
 -	if (!k || file[k-1] != c)
 +	if ((c != '"' && c != '>') || !k || file[k-1] != c) {
-@@ -76,7 +120 @@
+@@ -76,7 +269 @@
 -	if (k) file[k-1] = 0;
 -	if (c == '"')
 -		strcpy(path, file);
@@ -707,26 +889,59 @@
 -		strcat(path, "/include/");
 -		strcat(path, file);
 +		return;
-@@ -84,2 +122,4 @@
+@@ -84,2 +271,4 @@
 -	if ((inc = fopen(path, "r")) == NULL)
 -		error("cannot open include file: %s", path);
 +	file[k-1] = 0;
 +	inc = open_header(path, file, c == '"');
 +	if (!inc)
 +		error("cannot open include file: %s", file);
-@@ -87 +126,0 @@
+@@ -87 +275,0 @@
 -		Inclev++;
-@@ -95,0 +135,2 @@
+@@ -95,0 +284,2 @@
 +		Inclev++;
 +		reset_input();
-@@ -177 +218,3 @@
+@@ -128,3 +318 @@
+-	else if (frozen(2))
+-		;
+-	else if (P_IFDEF == Ifdefstk[Isp-1])
++	else if (P_IFDEF == Ifdefstk[Isp-1] || P_TAKEN == Ifdefstk[Isp-1])
+@@ -133 +321 @@
+-		Ifdefstk[Isp-1] = P_ELSE;
++		Ifdefstk[Isp-1] = frozen(2) ? P_ELSENOT : P_ELSE;
+@@ -176,6 +363,0 @@
+-static void junkln(void) {
 -	while (!feof(Infile) && fgetc(Infile) != '\n')
-+	int c;
-+
-+	while ((c = read_input()) != EOF && c != '\n')
+-		;
+-	Line++;
+-}
+-
+@@ -185 +367,2 @@
+-		P_ELSENOT == Ifdefstk[Isp-depth]);
++		P_ELSENOT == Ifdefstk[Isp-depth] ||
++		P_TAKEN == Ifdefstk[Isp-depth]);
+@@ -190,0 +374 @@
++	if (P_NULL == Token) return;
+@@ -192 +376 @@
+-		P_IFDEF != Token && P_IFNDEF != Token &&
++		P_IF != Token && P_IFDEF != Token && P_IFNDEF != Token && P_ELIF != Token &&
+@@ -195 +379 @@
+-		junkln();
++		pp_skip();
+@@ -201,0 +386 @@
++	case P_IF:	pp_if(); break;
+@@ -203,0 +389 @@
++	case P_ELIF:	pp_elif(); break;
+@@ -208,2 +394,2 @@
+-	case P_PRAGMA:	junkln(); break;
+-	default:	junkln(); break;
++	case P_PRAGMA:	pp_skip(); break;
++	default:	pp_skip(); break;
 --- a/scan.c
 +++ b/scan.c
-@@ -9,0 +10,32 @@
+@@ -8,0 +9 @@
++#include "condition.h"
+@@ -9,0 +11,32 @@
 +#define INPUT_BLOCK 128
 +#define BUFFERED_INPUTS 4
 +
@@ -759,9 +974,47 @@
 +    }
 +    return block->bytes[block->offset++] & 255;
 +}
-@@ -27 +59 @@
+@@ -27 +60 @@
 -	c = fgetc(Infile);
 +	c = read_input();
+@@ -164 +197,7 @@
+-			if ('\n' == c) nl = 1;
++			if ('\n' == c) {
++				if (Pp_line) {
++					putback(c);
++					return EOF;
++				}
++				nl = 1;
++			}
+@@ -207,0 +247 @@
++			if (!strcmp(s, "#elif")) return P_ELIF;
+@@ -212,0 +253 @@
++			if (!strcmp(s, "#if")) return P_IF;
+@@ -496 +537,6 @@
+-			scanident(next(), &Text[1], TEXTLEN-1);
++			do c = next(); while (' ' == c || '\t' == c);
++			if ('\n' == c || EOF == c) {
++				putback(c);
++				return P_NULL;
++			}
++			scanident(c, &Text[1], TEXTLEN-1);
+@@ -520 +566 @@
+-				if (Expandmac && macro(Text))
++				if (Expandmac && (!Pp_line || strcmp(Text, "defined")) && macro(Text))
+@@ -522 +568 @@
+-				if ((t = keyword(Text)) != 0)
++				if (!Pp_line && (t = keyword(Text)) != 0)
+@@ -546,0 +593,10 @@
++int scan_condition(int expand) {
++	int old, token;
++
++	old = Expandmac;
++	Expandmac = expand;
++	token = scanpp();
++	Expandmac = old;
++	return token;
++}
++
 --- a/sym.c
 +++ b/sym.c
 @@ -101 +101 @@
@@ -774,6 +1027,69 @@
 +	Stcls[y] = scls;
 @@ -240 +240,0 @@
 -	Stcls[y] = scls;
+@@ -326,62 +325,0 @@
+-}
+-
+-static char *typename(int p) {
+-	switch (p & STCMASK) {
+-	case PSTRUCT:	return "STRUCT";
+-	case STCPTR:	return "STCT*";
+-	case STCPP:	return "STCT**";
+-	case PUNION:	return "UNION";
+-	case UNIPTR:	return "UNIO*";
+-	case UNIPP:	return "UNIO**";
+-	}
+-	return	PINT    == p? "INT":
+-		PCHAR   == p? "CHAR":
+-		INTPTR  == p? "INT*":
+-		CHARPTR == p? "CHAR*":
+-		VOIDPTR == p? "VOID*":
+-		FUNPTR  == p? "FUN*":
+-		INTPP   == p? "INT**":
+-		CHARPP  == p? "CHAR**":
+-		VOIDPP  == p? "VOID**":
+-		PVOID   == p? "VOID": "n/a";
+-}
+-
+-void dumpsyms(char *title, char *sub, int from, int to) {
+-	int	i;
+-	int	*p;
+-
+-	printf("\n===== %s%s =====\n", title, sub);
+-	printf(	"PRIM    TYPE  STCLS   SIZE  VALUE  NAME [MVAL]/(SIG)\n"
+-		"------  ----  -----  -----  -----  -----------------\n");
+-	for (i = from; i < to; i++) {
+-		printf("%-6s  %s  %s  %5d  %5d  %s",
+-			typename(Prims[i]),
+-			TVARIABLE == Types[i]? "VAR ":
+-				TARRAY == Types[i]? "ARRY":
+-				TFUNCTION == Types[i]? "FUN ":
+-				TCONSTANT == Types[i]? "CNST":
+-				TMACRO == Types[i]? "MAC ":
+-				TSTRUCT == Types[i]? "STCT": "n/a",
+-			CPUBLIC == Stcls[i]? "PUBLC":
+-				CEXTERN == Stcls[i]? "EXTRN":
+-				CSTATIC == Stcls[i]? "STATC":
+-				CSPROTO == Stcls[i]? "STATP":
+-				CLSTATC == Stcls[i]? "LSTAT":
+-				CAUTO   == Stcls[i]? "AUTO ":
+-				CMEMBER == Stcls[i]? "MEMBR":
+-				CTYPE   == Stcls[i]? "TYPE ": "n/a  ",
+-			Sizes[i],
+-			Vals[i],
+-			Names[i]);
+-		if (TMACRO == Types[i])
+-			printf(" [\"%s\"]", Mtext[i]);
+-		if (TFUNCTION == Types[i]) {
+-			printf(" (");
+-			for (p = (int *) Mtext[i]; *p; p++) {
+-				printf("%s", typename(*p));
+-				if (p[1]) printf(", ");
+-			}
+-			putchar(')');
+-		}
+-		putchar('\n');
+-	}
 --- a/tree.c
 +++ b/tree.c
 @@ -331 +331 @@

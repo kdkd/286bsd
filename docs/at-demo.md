@@ -1111,4 +1111,8 @@ quoted header next to the source file and selecting the first of two
 include directories. The native assembler took 4.85 seconds, the
 program returned 42, and the machine reported zero ATA transfer errors.
 
+A later SubC build evaluated `#if`, `#elif`, and `defined` on the AT
+while compiling the example in 0.42 seconds. The resulting program
+returned 42.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

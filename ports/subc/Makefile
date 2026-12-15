@@ -12,11 +12,11 @@ PORT = ports/subc
 FLAGS = -std=gnu89 -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
 	-Os -ffreestanding -ffunction-sections -fdata-sections
 SOURCES = cg.c decl.c error.c expr.c gen.c main.c misc.c opt.c prep.c scan.c stmt.c sym.c tree.c
-SOURCE_INPUTS = $(PORT)/286bsd.patch $(PORT)/main.c $(PORT)/sys.h \
+SOURCE_INPUTS = $(PORT)/286bsd.patch $(PORT)/main.c $(PORT)/sys.h $(PORT)/condition.h \
 	$(wildcard $(UPSTREAM)/*.c $(UPSTREAM)/*.h $(UPSTREAM)/targets/cg/*)
 
 define prepare_sources
-cp "$(UPSTREAM)"/*.c "$(UPSTREAM)"/*.h "$(PORT)/main.c" "$(PORT)/sys.h" "$(1)/"; \
+cp "$(UPSTREAM)"/*.c "$(UPSTREAM)"/*.h "$(PORT)/main.c" "$(PORT)/sys.h" "$(PORT)/condition.h" "$(1)/"; \
 cp "$(UPSTREAM)/targets/cg/cg8086.c" "$(1)/cg.c"; \
 cp "$(UPSTREAM)/targets/cg/cg8086.h" "$(1)/cg.h"; \
 patch -s -t -p1 -d "$(1)" < "$(PORT)/286bsd.patch"

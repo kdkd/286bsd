@@ -54,6 +54,9 @@ directories with `-I dir` or `-Idir`. Each invocation accepts up to eight
 definitions and eight directories. A bare definition has value `1`.
 Quoted includes search the including file's directory first. Includes
 then search the `-I` directories in order before using the bundled headers.
+Headers can use `#if` and `#elif` with integer expressions, object-like
+macros, and `defined(NAME)`. Undefined names evaluate to zero, and
+`&&` and `||` short-circuit during evaluation.
 
 ```sh
 subc -DVERSION=2 -I include src/main.c > main.s
