@@ -9,6 +9,7 @@ cmd_head:
     call line_flag
     jnc .lines
     mov byte [U(line_mode)], LINE_FIRST_BYTES
+    xor cx, cx
     jmp display_byte_count
 .lines:
 %endif
@@ -18,16 +19,24 @@ cmd_tail:
     mov dx, 1
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(line_mode)], dl
+    xor cx, cx
     mov bx, '-c'
     call line_flag
+    jc .bytes
+    mov bx, '-b'
+    call line_flag
     jnc .lines
+    mov cx, 9
+.bytes:
     mov byte [U(line_mode)], LINE_LAST_BYTES
     cmp byte [si], '+'
     je .from_bytes
-    jmp display_byte_count
+    cmp byte [si], '-'
+    jne display_byte_count
+    jmp tail_signed_count
 .from_bytes:
     mov byte [U(line_mode)], LINE_FROM_BYTES
-    jmp tail_from_position
+    jmp tail_signed_count
 .lines:
     call tail_follow_option
     jc .follow_count
@@ -53,7 +62,8 @@ cmd_tail:
 .from_lines:
     add sp, 2
     mov byte [U(line_mode)], LINE_FROM_LINES
-    jmp tail_from_position
+    xor cx, cx
+    jmp tail_signed_count
 
 tail_follow_option:
     mov bx, '-f'
@@ -66,22 +76,28 @@ tail_follow_option:
 .done:
     ret
 
-display_byte_count:
-    call line_byte_count
-    jc display_line_file.usage
-    mov [U(line_byte_high)], dx
-    jmp display_line_count_ready
-
-; A plus count is a one-based start position. +0 also starts at byte or line one.
-tail_from_position:
+tail_signed_count:
     inc si
+display_byte_count:
+    push cx
     call line_byte_count
+    pop cx
     jc display_line_file.usage
+    cmp byte [U(line_mode)], LINE_FROM_LINES
+    jb .scale
+    ; A plus count starts at the given byte, block or line. +0 starts at one.
     sub ax, 1
     sbb dx, 0
-    jnc .ready
+    jnc .scale
     xor ax, ax
     xor dx, dx
+.scale:
+    jcxz .ready
+.shift:
+    shl ax, 1
+    rcl dx, 1
+    jc display_line_file.usage
+    loop .shift
 .ready:
     mov [U(line_byte_high)], dx
     jmp display_line_count_ready
@@ -531,7 +547,8 @@ line_status db 0
 line_printed db 0
 line_header_start db "==> ",0
 line_header_end db " <==",13,10,0
-head_usage db "usage: head or tail [-n COUNT | -c COUNT] [FILE ...]",13,10,0
+head_usage db "usage: head or tail [-n COUNT | -c COUNT] [FILE ...]",13,10
+           db "       tail also accepts -b COUNT",13,10,0
 %else
 head_usage db "usage: head or tail [-n NUMBER] FILE",13,10,0
 %endif

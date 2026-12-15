@@ -361,7 +361,8 @@ async function checkDosSplit() {
     `times ${maxImage - 8 - 57344 - 1} db 0`, 'db 0xa7', 'file_end:', '',
   ].join('\n'));
   run(process.env.NASM || 'nasm', ['-f', 'bin', '-o', maxProgram, maxSource]);
-  assert.equal(readFileSync(maxProgram).length, 65535);
+  const maxBytes = readFileSync(maxProgram);
+  assert.equal(maxBytes.length, 65535);
   run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'maxsplit', maxProgram]);
   const input = join(scratch, 'binary-input');
   writeFileSync(input, Buffer.of(0, 255, 13, 10));
@@ -464,12 +465,22 @@ async function checkDosSplit() {
     for (const path of ['/usr/maxsplit', '/mnt/dos/MAXSPLIT.COM']) {
       await commandLine(path, prompt);
       await commandLine('echo $?', '\r\n42\r\n');
+      for (const [option, offset] of [['-b 1', -512], ['-b -1', -512],
+        ['-c -512', -512], ['-b +128', 65024], ['-b +8388608', maxBytes.length]]) {
+        const sum = execFileSync('cksum', [], { input: maxBytes.subarray(offset), encoding: 'ascii' }).trim();
+        await commandLine(`tail ${option} ${path} | cksum`, '\r\n' + sum + '\r\n');
+      }
     }
+    await commandLine('tail -b 8388608 /usr/maxsplit', 'usage: head');
+    await commandLine('echo $?', '\r\n1\r\n');
+    const sum = execFileSync('cksum', [], { input: Buffer.alloc(513), encoding: 'ascii' }).trim();
+    await commandLine('head -c 1025 /dev/zero | tail -b +2 | cksum', '\r\n' + sum + '\r\n');
     await commandLine('vmstat -s', '0 ATA transfer errors');
   }, '3M', disk, false, true);
   console.log('Passed: SubC rebuilt from the files shipped on the FreeDOS CF image.');
   console.log('Passed: SubC compiled and top counted split text with 2 MiB of extended RAM.');
   console.log('Passed: a 65,535-byte split program ran from both writable CF and DOS FAT.');
+  console.log('Passed: tail counts 512-byte blocks from either end of CF files, FAT files and pipelines.');
 }
 
 async function checkSplitResident(command, residentKiB) {

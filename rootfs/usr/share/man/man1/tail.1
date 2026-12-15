@@ -4,7 +4,7 @@ NAME
      tail - display the end of a file
 
 SYNOPSIS
-     tail [-n count | -c count] [file ...]
+     tail [-n count | -c count | -b count] [file ...]
      tail [-f | -F] [-n count] file
 
 DESCRIPTION
@@ -12,6 +12,10 @@ DESCRIPTION
      standard input. Select lines with -n or -count, and bytes with -c.
      Zero prints nothing. Prefix a count with + to start at that byte
      or line. +0 and +1 both start at the beginning.
+
+     On disk-loaded CF builds, -b counts 512-byte blocks. For example,
+     -b 2 prints the last 1,024 bytes and -b +2 skips the first 512.
+     A leading minus on a -b or -c count counts from the end.
 
      CF builds show headings for multiple files. Use -f to follow a
      writable CF file or /var/log/messages. Use -F to also wait for a

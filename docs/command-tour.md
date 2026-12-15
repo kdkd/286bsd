@@ -108,7 +108,10 @@ Use `tail -F FILE` to wait for a writable CF pathname to appear.
 Use `-n 0` for new entries only. Press Ctrl-C or `q` to stop.
 Use `head -c COUNT FILE` or `tail -c COUNT FILE` to print the first or
 last COUNT bytes of a file. Byte counts and DOS file offsets can exceed
-64 KiB. A pipeline ending in `head -c` keeps only the requested prefix
+64 KiB. Use `tail -b COUNT` to count in 512-byte blocks. `tail -b +2`
+skips the first block and prints the rest. [FreeBSD 2.1.5 tail(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.1.5-RELEASE&query=tail&sektion=1)
+
+A pipeline ending in `head -c` keeps only the requested prefix
 when it fits in one spool file.
 The released CF workstation and server images include the original
 FreeBSD `yes` command. Try `yes ready | head -n 3`.
