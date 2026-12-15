@@ -11709,6 +11709,22 @@ async function checkCmpPaths(command) {
   await command('echo $?', '\r\n1\r\n');
   await command('cmp -l "/spool/cmp one" "/spool/cmp two"', '\r\n5 143 130\r\n8 146 131\r\n');
   await command('echo $?', '\r\n1\r\n');
+  await command('cmp "/spool/cmp one" "/spool/cmp two" 2 2',
+    '\r\n/spool/cmp one /spool/cmp two differ: byte 3, line 1\r\n');
+  await command('cmp -l "/spool/cmp one" "/spool/cmp two" "02" 0x2', '\r\n3 143 130\r\n6 146 131\r\n');
+  await command('echo abcdef > /spool/cmp-tail', prompt);
+  await command('cmp -s "/spool/cmp one" /spool/cmp-tail 2', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cmp -s "/spool/cmp one" "/spool/cmp two" 9 9', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  await command('cmp "/spool/cmp one" "/spool/cmp two" 9 10', '\r\ncmp: EOF on /spool/cmp two\r\n');
+  await command('echo $?', '\r\n1\r\n');
+  await command('cat "/spool/cmp one" | cmp -s - "/spool/cmp one" 2 2', prompt);
+  await command('echo $?', '\r\n0\r\n');
+  for (const invalid of ['09', '0x', '-1', '4294967296', '0x100000000', '2 2 2']) {
+    await command('cmp "/spool/cmp one" "/spool/cmp two" ' + invalid, 'usage: cmp');
+    await command('echo $?', '\r\n2\r\n');
+  }
   const quiet = await command('cmp -s "/spool/cmp one" "/spool/cmp two"', prompt);
   assert.doesNotMatch(quiet, /differ:|EOF/);
   await command('echo $?', '\r\n1\r\n');
@@ -11722,7 +11738,7 @@ async function checkCmpPaths(command) {
   await command('echo $?', '\r\n0\r\n');
   await command('rm "/spool/cmp one"', prompt);
   await command('rm "/spool/cmp two"', prompt);
-  await command('rm /spool/cmp-short', prompt);
+  await command('rm /spool/cmp-short /spool/cmp-tail', prompt);
   console.log('Passed: cmp opens quoted paths, reports first or all differences, names the shorter file, and supports silent status.');
 }
 
@@ -11745,6 +11761,10 @@ async function checkCmpSpans(serial) {
       const position = 'byte ' + (mismatch + 1) + ', line ' + (mismatch / 64 + 1);
       await command(`cmp ${one} ${two}`, `${one} ${two} differ: ${position}\r\n`);
       await command(`cmp ${two} ${one}`, `${two} ${one} differ: ${position}\r\n`);
+      await command(`cmp ${one} ${two} ${mismatch - 2} ${mismatch - 2}`,
+        `${one} ${two} differ: byte 3, line 2\r\n`);
+      await command(`cmp -s ${one} ${two} ${mismatch + 1} ${mismatch + 1}`, prompt);
+      await command('echo $?', '\r\n0\r\n');
       await command(`cmp ${one} ${one}`, prompt);
       await command('echo $?', '\r\n0\r\n');
       const archive = '/lib/libc.a';
@@ -11759,7 +11779,7 @@ async function checkCmpSpans(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: cmp counts bytes and lines through a multi-sector prefix and excludes the differing newline.');
+  console.log('Passed: cmp counts bytes and lines across sectors and starts its counters after each input offset.');
 }
 
 async function checkShellWait(serial) {
@@ -13620,7 +13640,7 @@ try {
       await command('echo $?', '\r\n1\r\n');
       const nested = await command('uuencode spool/pax-data RESTORED.BIN', '\r\nend\r\n');
       assert.deepEqual(decodeUu(nested, 'RESTORED.BIN'), fixture.subarray(0, 1025));
-      await command('cmp -s spool/pax-data archive-dir/nested payload', prompt);
+      await command('cmp -s spool/pax-data "archive-dir/nested payload"', prompt);
       await command('echo $?', '\r\n0\r\n');
       await command('cd /root', prompt);
       await command('rm /spool/restore/spool/pax-data', prompt);

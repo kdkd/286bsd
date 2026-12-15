@@ -676,7 +676,9 @@ The AT CF and disk-loaded shell builds can compare large disk files with
 `cmp`. The disk-loaded shell reports the first differing byte and line
 or names the shorter file. Quote names containing spaces and use `-` for
 standard input. Use `cmp -l` to list differing bytes in octal or `cmp -s`
-for the exit status alone.
+for the exit status alone. Give one or two offsets after the filenames
+to start comparing at those positions. The offsets accept decimal, octal
+with a leading zero, or hexadecimal with `0x`. [FreeBSD 2.2.1 cmp(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.2.1-RELEASE&query=cmp&sektion=1)
 Use `hexdump -C FILE` or `hd FILE` on the released CF systems for
 hexadecimal and ASCII. Use `-s OFFSET` to skip bytes and `-n COUNT`
 to limit the bytes shown. Omit FILE to read standard input.

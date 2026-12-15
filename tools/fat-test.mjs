@@ -692,11 +692,11 @@ try {
         await command('rm /spool/split', 'at286% ');
         console.log('Passed: native split copies FAT16 data past 64 KiB and cleans up an oversized output piece.');
       }
+      const reads = async () => {
+        const output = await command('diskctl io', 'I/O errors');
+        return Number(output.match(/wdc0: (\d+) sectors read/)[1]);
+      };
       if (split) {
-        const reads = async () => {
-          const output = await command('diskctl io', 'I/O errors');
-          return Number(output.match(/wdc0: (\d+) sectors read/)[1]);
-        };
         const before = await reads();
         await command('wc -c ../big.bin', '\r\n70000 ../big.bin\r\n');
         const afterBytes = await reads();
@@ -719,10 +719,20 @@ try {
       }
       await command('wc ../big.bin', '\r\n0 1 70000 ../big.bin\r\n');
       if (split) {
+        const [first, second] = cmpPositions;
+        const before = await reads();
         await command('cmp ../big.bin changed.bin', '\r\n../big.bin changed.bin differ: byte 65541, line 1\r\n');
         await command('echo $?', '\r\n1\r\n');
+        const scanned = await reads();
+        await command('cmp ../big.bin changed.bin 65536 0x10000', '\r\n../big.bin changed.bin differ: byte 5, line 1\r\n');
+        await command('echo $?', '\r\n1\r\n');
+        const sought = await reads();
+        assert.ok((scanned - before) - (sought - scanned) >= 200, 'cmp read the skipped FAT prefix');
+        await command(`cmp -s ../big.bin changed.bin ${second + 1} ${second + 1}`, 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        await command('cmp ../big.bin changed.bin 70000 70001', '\r\ncmp: EOF on changed.bin\r\n');
+        await command('echo $?', '\r\n1\r\n');
         const octal = (index) => large[index].toString(8).padStart(3, '0');
-        const [first, second] = cmpPositions;
         await command('cmp -l ../big.bin changed.bin',
           '\r\n' + (first + 1) + ' ' + octal(first) + ' 000\r\n' +
           (second + 1) + ' ' + octal(second) + ' 377\r\n');
@@ -731,7 +741,8 @@ try {
         await command('echo $?', '\r\n0\r\n');
         await command('cat sized.bin | cmp -s sized.bin -', 'at286% ');
         await command('echo $?', '\r\n0\r\n');
-        console.log('Passed: cmp compares two FAT streams past 64 KiB and reads redirected and spilled standard input.');
+        console.log('Passed: cmp used ' + (sought - scanned) + ' ATA reads when seeking past 64 KiB, down from ' +
+          (scanned - before) + ' when scanning the prefixes, and reads redirected and spilled standard input.');
         const script = await command('sh steps.sh', '\r\nfat-script-finished\r\n');
         assert.ok(script.includes('70000 /mnt/dos/BIG.BIN\r\n' + small), script.slice(-500));
         assert.match(script, /\r\nfirst\r\nsecond\r\nfat-script-finished\r\n/);

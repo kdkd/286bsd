@@ -2,6 +2,8 @@
 %define CMP_LEFT 2
 %define CMP_BUFFER 4
 %define CMP_STATE 6
+%define CMP_FAT_LENGTH (CMP_STATE+10)
+%define CMP_FAT_BLOCK (CMP_FAT_LENGTH+4)
 %define CMP_CONTEXT_BYTES (CMP_STATE+cmp_fields_end-cmp_fields)
 %define CMP_WORK_BYTES (2*CMP_CONTEXT_BYTES+root_buffer_bytes+512)
 %define CMP_SILENT 1
@@ -39,9 +41,21 @@ cmd_cmp:
 .first_path:
     call shell_path_word
     jc .usage
-    mov [U(line_target)], si
     mov [U(cmp_first_name)], dx
-    mov si, dx
+    call shell_path_word
+    jc .usage
+    mov [U(cmp_second_name)], dx
+    call cmp_offset
+    jc .usage
+    mov [U(cmp_first_skip)], ax
+    mov [U(cmp_first_skip)+2], dx
+    call cmp_offset
+    jc .usage
+    cmp byte [si], 0
+    jne .usage
+    mov [U(cmp_second_skip)], ax
+    mov [U(cmp_second_skip)+2], dx
+    mov si, [U(cmp_first_name)]
     mov ax, 1
     mov [U(cmp_byte)], ax
     mov [U(cmp_line)], ax
@@ -57,28 +71,26 @@ cmd_cmp:
     mov word [bp+CMP_BUFFER], U(cmp_first_buffer)
     call cmp_open
     jc .error
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(cmp_first_skip)]
+    mov dx, [U(cmp_first_skip)+2]
+    call cmp_discard
+    jc .skip_failed
+    mov si, [U(cmp_second_name)]
+%else
     mov si, [U(line_target)]
     call skip_spaces
-%ifdef CF_COMMAND_OVERLAYS
-    cmp byte [si], 0
-    je .usage
-    cmp byte [si], '"'
-    je .second_word
-    cmp byte [si], 39
-    jne .second_path
-.second_word:
-    call shell_path_word
-    jc .usage
-    cmp byte [si], 0
-    jne .usage
-    mov si, dx
-.second_path:
-    mov [U(cmp_second_name)], si
 %endif
     mov bp, U(cmp_second)
     mov word [bp+CMP_BUFFER], U(cmp_second_buffer)
     call cmp_open
     jc .error
+%ifdef CF_COMMAND_OVERLAYS
+    mov ax, [U(cmp_second_skip)]
+    mov dx, [U(cmp_second_skip)+2]
+    call cmp_discard
+    jc .skip_failed
+%endif
 .next:
     mov bp, U(cmp_first)
     call cmp_fill
@@ -158,14 +170,24 @@ cmd_cmp:
     jnz .different_status
     jmp ok
 .eof:
-    test byte [U(cmp_flags)], CMP_SILENT
-    jne .different_status
-    say cmp_eof
     mov si, [U(cmp_first_name)]
     cmp word [U(cmp_first)+CMP_LEFT], 0
     je .eof_name
+    jmp .second_eof
+.skip_failed:
+    test ax, ax
+    jnz .error
+    mov si, [U(cmp_first_name)]
+    cmp bp, U(cmp_first)
+    je .eof_name
+.second_eof:
     mov si, [U(cmp_second_name)]
 .eof_name:
+    test byte [U(cmp_flags)], CMP_SILENT
+    jne .different_status
+    push si
+    say cmp_eof
+    pop si
     call print
     say newline
     jmp .different_status
@@ -294,11 +316,149 @@ cmp_save:
 
 cmp_fields dw U(stream_read), U(src_handle), U(src_offset)
 %ifdef CF_ROOT
-    dw U(spool_cookie), U(fat_cluster), U(fat_length), U(fat_length)+2
+    dw U(spool_cookie), U(fat_cluster)
+    ; The next two doublewords match CMP_FAT_LENGTH and CMP_FAT_BLOCK.
+    dw U(fat_length), U(fat_length)+2
     dw U(fat_block_index), U(fat_block_index)+2
 %endif
 cmp_fields_end:
 %ifdef CF_COMMAND_OVERLAYS
+; Parse one optional offset and leave SI at the next operand.
+cmp_offset:
+    xor ax, ax
+    cwd
+    cmp byte [si], 0
+    je .zero
+    call shell_string_word
+    jc .zero
+    push si
+    mov si, dx
+    call .number
+    jc .restore
+    cmp byte [si], 0
+    je .restore
+    stc
+.restore:
+    pop si
+.zero:
+    ret
+.number:
+    cmp byte [si], '0'
+    jne line_byte_count
+    mov bh, 3
+    mov cl, [si+1]
+    or cl, 0x20
+    cmp cl, 'x'
+    jne .based
+    add si, 2
+    mov bh, 4
+.based:
+    push bp
+    mov bp, si
+    xor ax, ax
+    cwd
+.digit:
+    mov bl, [si]
+    test bl, bl
+    jz .end
+    sub bl, '0'
+    cmp bl, 9
+    jbe .radix
+    mov bl, [si]
+    or bl, 0x20
+    sub bl, 'a'
+    cmp bl, 5
+    ja .invalid
+    add bl, 10
+.radix:
+    cmp bh, 4
+    je .shift
+    cmp bl, 8
+    jae .invalid
+.shift:
+    mov cl, bh
+    xor ch, ch
+.bit:
+    shl ax, 1
+    rcl dx, 1
+    jc .invalid
+    loop .bit
+    or al, bl
+    inc si
+    jmp .digit
+.end:
+    cmp si, bp
+    je .invalid
+    pop bp
+    clc
+    ret
+.invalid:
+    pop bp
+    stc
+    ret
+
+; Advance one input by DX:AX bytes. Carry marks EOF (AX=0) or a read error.
+cmp_discard:
+    mov bx, dx
+    ; The FAT reader can start at the sector containing the requested byte.
+    cmp word [bp+CMP_STATE], U(fat_chunk)
+    jne .check
+    cmp dx, [bp+CMP_FAT_LENGTH+2]
+    ja .eof
+    jb .fat_position
+    cmp ax, [bp+CMP_FAT_LENGTH]
+    ja .eof
+.fat_position:
+    push ax
+    and ax, 0xfe00
+    sub [bp+CMP_FAT_LENGTH], ax
+    sbb [bp+CMP_FAT_LENGTH+2], dx
+    mov cx, dx
+    shl cx, 7
+    shr ax, 9
+    or ax, cx
+    shr dx, 9
+    mov [bp+CMP_FAT_BLOCK], ax
+    mov [bp+CMP_FAT_BLOCK+2], dx
+    pop ax
+    and ax, 511
+    xor bx, bx
+.check:
+    test ax, ax
+    jnz .chunk
+    test bx, bx
+    jz .ready
+.chunk:
+    push bx
+    push ax
+    call cmp_fill
+    pop ax
+    pop bx
+    jc .error
+    mov cx, [bp+CMP_LEFT]
+    jcxz .eof
+    test bx, bx
+    jnz .take
+    cmp cx, ax
+    jbe .take
+    mov cx, ax
+.take:
+    add [bp+CMP_NEXT], cx
+    sub [bp+CMP_LEFT], cx
+    sub ax, cx
+    sbb bx, 0
+    jmp .check
+.ready:
+    clc
+    ret
+.eof:
+    xor ax, ax
+    stc
+    ret
+.error:
+    mov ax, -1
+    ret
+
 cmp_print_position:
     mov ax, [si]
     mov dx, [si+2]
@@ -338,10 +498,12 @@ cmp_print_octal:
 
 cmp_diff_byte db " differ: byte ",0
 cmp_diff_line db ", line ",0
-cmp_usage db "usage: cmp [-l | -s] FILE1 FILE2",13,10,0
+cmp_usage db "usage: cmp [-l | -s] FILE1 FILE2 [SKIP1 [SKIP2]]",13,10,0
 cmp_eof db "cmp: EOF on ",0
 cmp_first_name dw 0
 cmp_second_name dw 0
+cmp_first_skip dd 0
+cmp_second_skip dd 0
 cmp_byte dd 0
 cmp_line dd 0
 %endif

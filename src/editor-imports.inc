@@ -27,6 +27,7 @@ shell_import "editor_empty_string", empty_string
 shell_import "editor_executable_directory", executable_directory
 shell_import "editor_executable_ready", executable_ready
 shell_import "editor_fat_block_index", fat_block_index
+shell_import "editor_fat_chunk", fat_chunk
 shell_import "editor_fat_cluster", fat_cluster
 shell_import "editor_fat_length", fat_length
 shell_import "editor_file_error", file_error
@@ -36,6 +37,7 @@ shell_import "editor_files_end", files_end
 shell_import "editor_grep_flags", grep_flags
 shell_import "editor_kernel_output", kernel_output
 shell_import "editor_line", line
+shell_import "editor_line_byte_count", line_byte_count
 shell_import "editor_line_target", line_target
 shell_import "editor_listing_consumer", listing_consumer
 shell_import "editor_lookup_directory", lookup_directory
@@ -82,6 +84,7 @@ shell_import "editor_shell_overlay_base", shell_overlay_base
 shell_import "editor_shell_path_operand", shell_path_operand
 shell_import "editor_shell_path_quoted", shell_path_quoted
 shell_import "editor_shell_path_word", shell_path_word
+shell_import "editor_shell_string_word", shell_string_word
 shell_import "editor_skip_spaces", skip_spaces
 shell_import "editor_source_find", source_find
 shell_import "editor_split_argument", split_argument
