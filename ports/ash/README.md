@@ -7,7 +7,7 @@ command substitution and here documents. The 286BSD port passes exported
 variables to external programs through `execve`.
 
 Build from the repository root using GCC IA-16 and NASM. The images and
-test suite also build BSD `sed` and use the IA-16 toolchain's `ar`.
+test suite also use the IA-16 toolchain's `ar` for the regex library.
 [macOS toolchain instructions](../../docs/ia16.md#use-the-dos-toolchain-from-macos)
 
 ```sh
@@ -32,7 +32,8 @@ The kernel has no user signal handlers or terminal process groups.
 
 Use `make cf-ash` to build `build/cf-ash.img` with an executable at
 `/bin/sh` and the FreeBSD 2.2.8 `basename`, `cat`, `dirname`, `env`,
-`sed`, and `uname` in `/usr/bin`.
+`sed`, and `uname` in `/usr/bin`. It also includes a native `grep`
+using the FreeBSD 2.2.8 regex library.
 Run `ash -i` for an interactive shell or `man ash` for its command
 reference. The image includes a `man` command that works inside Ash.
 Programs can launch `/bin/sh` with `execve` or `execl`. Console and

@@ -27,4 +27,5 @@ $(BUILD)/basename $(BUILD)/dirname: $(SHELL_IMAGE) ports/pathname/Makefile tools
 	    runtime=$$($(IA16_CC) $(FLAGS) -print-libgcc-file-name); \
 	    $(IA16_LD) --gc-sections -T "$$work/layout/286bsd.ld" -o "$$work/$(@F).elf" \
 	        "$$work/crt.o" "$$work/main.o" "$$runtime"; \
-	    $(NODE) tools/ia16.mjs pack "$(SHELL_IMAGE)" "$$work/$(@F).elf" "$@"
+	    $(NODE) tools/ia16.mjs pack "$(SHELL_IMAGE)" "$$work/$(@F).elf" "$$work/$(@F)"; \
+	    mv "$$work/$(@F)" "$@"

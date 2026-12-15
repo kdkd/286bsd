@@ -81,16 +81,17 @@ release-xtide:
 .PHONY: ia16-bc ia16-comm ia16-dc ia16-ee ia16-env ia16-gunzip ia16-logger ia16-lua ia16-m4 ia16-pathchk ia16-pr ia16-sort ia16-units ia16-wump test-ia16-ee test-ia16-gunzip test-ia16-lua test-ia16-m4 test-ia16-sort test-ia16-wump
 .PHONY: ia16-indent test-ia16-indent
 .PHONY: ia16-regex test-ia16-regex
-.PHONY: ia16-sed test-ia16-sed
+.PHONY: ia16-grep ia16-sed test-ia16-grep test-ia16-sed
 .PHONY: ia16-ash cf-ash cf-ash-bin cf-ash-server test-ia16-ash
 .PHONY: ia16-cat ia16-pathname ia16-uname
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
-cf-ash-bin: ia16-ash ia16-cat ia16-env ia16-pathname ia16-sed ia16-uname
+cf-ash-bin: ia16-ash ia16-cat ia16-env ia16-grep ia16-pathname ia16-sed ia16-uname
 	mkdir -p build/ia16-ash-bin
 	cp build/ia16-ash/ash build/ia16-cat/cat build/ia16-env/env build/ia16-uname/uname build/ia16-ash-bin/
+	cp build/ia16-grep/grep build/ia16-ash-bin/
 	cp build/ia16-pathname/basename build/ia16-pathname/dirname build/ia16-ash-bin/
 	cp build/ia16-sed/bsdsed build/ia16-ash-bin/sed
 	cp ports/ash/man.sh build/ia16-ash-bin/man
@@ -193,6 +194,14 @@ test-ia16-regex: build/shell-cf-split.bin
 
 ia16-sed: ia16-regex build/shell-cf-split.bin
 	$(MAKE) -f ports/sed/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+ia16-grep: ia16-regex build/shell-cf-split.bin
+	$(MAKE) -f ports/grep/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+test-ia16-grep: ia16-grep
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
+	    QEMU="$(QEMU)" $(NODE) ports/grep/test.mjs "$$scratch" build/ia16-grep/grep
 
 test-ia16-sed: ia16-sed
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \

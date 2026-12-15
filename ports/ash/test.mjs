@@ -127,6 +127,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', '/usr/ash -c "uname -a"',
   '--command', "/usr/ash -c 'env -i PATH=/usr/bin uname -s'",
   '--command', "/usr/ash -c 'echo unit286 | sed \"s/[0-9][0-9]*/[&]/\"'",
+  '--command', "/usr/ash -c 'echo grep286 | grep -Ex \"grep[0-9]+\"'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', '/usr/ash /usr/ash-case.sh',
@@ -146,6 +147,7 @@ assert.match(output, /\r\nnative process library passed\r\n/);
 assert.match(output, /\r\n286BSD at286 ([0-9.]+) 286BSD \1 #0: AT GENERIC i286\r\n/);
 assert.match(output, /\r\n286BSD\r\n/);
 assert.match(output, /\r\nunit\[286\]\r\n/);
+assert.match(output, /\r\ngrep286\r\n/);
 assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
 assert.match(output, /\r\nlarge case passed\r\n/);
 assert.match(output, /\r\nloop first\r\nloop second\r\necho\r\ncommand lookup passed\r\npipe 286\r\ncommand substitution passed\r\n/);

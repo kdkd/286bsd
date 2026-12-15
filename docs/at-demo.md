@@ -1021,4 +1021,9 @@ transfer and are installed in `/usr/local/bin`. Ash's pipeline from
 recorded zero ATA transfer errors and NE2000 overruns. The installation
 ran over Telnet without restarting the AT.
 
+The native `grep` counted 128 matches in a 15,552-byte file. With
+512-byte reads, two runs took 3.62 and 3.63 seconds. The build that read
+one byte at a time took 12.24 seconds on the same input. Ash ran the
+installed `/usr/local/bin/grep` in a pipeline over Telnet.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
