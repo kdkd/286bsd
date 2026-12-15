@@ -645,6 +645,14 @@ replaced it. Native C compiled a program using `<limits.h>` and printed
 The date parser returned `4294967295` for `2106-02-07 06:28:15` UTC.
 The ATA driver reported zero transfer errors.
 
+The AT now boots `ZEANET.COM /B:9600 /I:ZEANEW.IMG`. FreeDOS verified
+archive CRC32 `BCE85A74`, and `SPOOLGET /U` copied and verified the writable
+state from `ZDZNEW.IMG`. The previous pair remains on the card. The new
+build returned HTTP 200, accepted a Telnet guest login, and compiled and
+ran a C program using `<stddef.h>`. The ATA driver reported zero errors.
+`diskctl partitions` reported a bootable FAT16 partition starting at
+sector 63 and spanning 1,008,945 sectors on the 512 MB XTIDE card.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
