@@ -4,7 +4,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 
-const [scratch, program] = process.argv.slice(2);
+const [scratch, program, model] = process.argv.slice(2);
+const split = model === '--split';
 const disk = join(scratch, 'disk.img');
 
 function put(name, path) {
@@ -12,8 +13,12 @@ function put(name, path) {
 }
 
 put('ash', program);
-const variableStress = Array.from({ length: 320 }, (_, index) =>
-  `demo${index}=a_value_of_twenty_chars`).join('\n') + '\n';
+const variableStress = split
+  ? Array.from({ length: 480 }, (_, index) =>
+    `HEAP_TEST_${index}=abcdefghijklmnopqrstuvwxyz`).join('\n') +
+    '\necho "stress=$HEAP_TEST_0/$HEAP_TEST_479"\n'
+  : Array.from({ length: 320 }, (_, index) =>
+    `demo${index}=a_value_of_twenty_chars`).join('\n') + '\n';
 const dosHeader = '#!/bin/sh\r\n';
 // Put the following CR in the last byte of the 512-byte input buffer.
 const dosScript = dosHeader + '#' + 'x'.repeat(510 - dosHeader.length) + '\r\n' +
@@ -146,7 +151,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'cat /usr/ash-output | grep -x plain | wc -l'",
   '--command', '/usr/ash -c "cat /usr/ash-output"',
   '--command', '/usr/ash -c ". /usr/ash-dos.sh; echo restored input"',
-  '--command', '/usr/ash /usr/ash-heap.sh; test "$?" -eq 2',
+  '--command', split ? '/usr/ash /usr/ash-heap.sh' : '/usr/ash /usr/ash-heap.sh; test "$?" -eq 2',
   '--check-status',
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nnative Almquist shell\r\n/);
@@ -178,7 +183,11 @@ assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);
 assert.match(output, /\r\nplain\r\n/);
 assert.match(output, /\r\nDOS script passed\r\nliteral\rCR\r\nrestored input\r\n/);
-assert.match(output, /Out of space\r\n/);
+if (split) {
+  assert.match(output, /\r\nstress=abcdefghijklmnopqrstuvwxyz\/abcdefghijklmnopqrstuvwxyz\r\n/);
+} else {
+  assert.match(output, /Out of space\r\n/);
+}
 console.log('Passed: ash runs loops, pipelines, substitution, external commands, redirection and an exit trap.');
 
 const guest = spawn(process.env.QEMU || 'qemu-system-i386', [

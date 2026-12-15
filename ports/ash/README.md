@@ -54,6 +54,21 @@ make cf-ash-server
 make run-server DISK=build/cf-server-ash.img CF_RAM=4M
 ```
 
+Use the split instruction and data build for scripts that need more
+heap. It needs at least 1,920 KiB of extended memory. In QEMU it retained
+480 shell variables in a test that exhausted the flat build's heap.
+The same test took 18.54 seconds on a 6 MHz IBM AT over Telnet.
+
+```sh
+make cf-ash-split
+make run-cf CF_NET=1 CF_RAM=4M DISK=build/cf-ash-split.img
+make test-ia16-ash-split
+```
+
+`make ia16-ash-split` builds just the executable at
+`build/ia16-ash-split/ash`. It runs on the split FreeDOS server and
+the raw CF install image.
+
 Copyright 1989 by Kenneth Almquist. The source distribution includes
 the upstream Ash General Public License and Berkeley notices.
 [ELKS source](https://github.com/ghaerr/elks/tree/v0.9.2/elkscmd/ash)

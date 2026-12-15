@@ -85,11 +85,15 @@ release-xtide:
 .PHONY: ia16-regex test-ia16-regex
 .PHONY: ia16-grep ia16-sed test-ia16-grep test-ia16-sed
 .PHONY: ia16-ash cf-ash cf-ash-bin cf-ash-server test-ia16-ash
+.PHONY: ia16-ash-split cf-ash-split test-ia16-ash-split
 .PHONY: ia16-cat ia16-head ia16-pathname ia16-uname ia16-uniq ia16-wc test-ia16-head test-ia16-uniq test-ia16-wc
 .PHONY: ia16-subc test-ia16-subc subc-self test-subc-self test-subcc-configure test-ia16-split
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+ia16-ash-split: build/shell-cf-split.bin
+	$(MAKE) -f ports/ash/Makefile ASH_SPLIT=1 NODE="$(NODE)" NASM="$(NASM)"
 
 ia16-subc: build/shell-cf-split.bin
 	$(MAKE) -f ports/subc/Makefile NODE="$(NODE)" NASM="$(NASM)"
@@ -145,6 +149,13 @@ cf-ash: cf-ash-bin
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 \
 	    DISK="$(or $(DISK),build/cf-ash.img)"
 
+cf-ash-split: cf-ash-bin ia16-ash-split
+	@set -e; scratch=$$(mktemp -d); trap 'rm -r "$$scratch"' EXIT; \
+	    cp build/ia16-ash-bin/* "$$scratch/"; \
+	    cp build/ia16-ash-split/ash "$$scratch/ash"; \
+	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
+	      $(MAKE) cf-update DISK="$(or $(DISK),build/cf-ash-split.img)"
+
 cf-ash-server: cf-ash-bin
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" \
 	    BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_EXTRA_PORT_BIN_DIR=build/ia16-ash-bin \
@@ -156,6 +167,11 @@ test-ia16-ash: cf-ash-bin
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/ash/test.mjs "$$scratch" build/ia16-ash/ash && \
 	    $(NODE) ports/ee/test.mjs "$(QEMU)" "$$scratch/disk.img"
+
+test-ia16-ash-split:
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-ash-split DISK="$$scratch/disk.img" && \
+	    QEMU="$(QEMU)" $(NODE) ports/ash/test.mjs "$$scratch" build/ia16-ash-split/ash --split
 .PHONY: ia16-yacc test-ia16-yacc
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"

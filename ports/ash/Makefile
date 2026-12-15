@@ -4,12 +4,22 @@ HOST_CC ?= cc
 IA16_CC ?= ia16-elf-gcc
 IA16_LD ?= ia16-elf-ld
 
+ASH_SPLIT ?= 0
+ifeq ($(ASH_SPLIT),1)
+BUILD ?= build/ia16-ash-split
+MODEL = small
+LAYOUT_FLAGS = --split-text
+PACK_FLAGS = --split-text
+else
 BUILD ?= build/ia16-ash
+MODEL = tiny
+LAYOUT_FLAGS = --large-text --heap-bss
+endif
 SHELL_IMAGE ?= build/shell-cf-split.bin
 UPSTREAM = vendor/elks-0.9.2/ash
 PORT = ports/ash
 FLAGS = -std=gnu89 -DSHELL -D_MINIX -D_POSIX_SOURCE -Dlint \
-	-march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
+	-march=i286 -mcmodel=$(MODEL) -mcdecl -mprotected-mode \
 	-Os -ffreestanding -ffunction-sections -fdata-sections
 SOURCES = builtins.c cd.c dirent.c error.c eval.c exec.c expand.c input.c \
 	jobs.c mail.c main.c memalloc.c miscbltin.c mystring.c nodes.c \
@@ -37,7 +47,7 @@ $(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compa
 	        sh mktokens && sh mkbuiltins shell.h builtins.table && \
 	        ./mknodes nodetypes nodes.c.pat && ./mksyntax && \
 	        ./mkinit true $(SOURCES) && (cd bltin && sh mkexpr)); \
-	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" --large-text --heap-bss --stack=8192; \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" $(LAYOUT_FLAGS) --stack=8192; \
 	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/crt.o" "$$work/layout/crt.asm"; \
 	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/setjmp.o" "$$work/layout/setjmp.asm"; \
 	    for source in $(SOURCES) init.c bltin/echo.c bltin/expr.c bltin/regexp.c bltin/operators.c \
@@ -52,5 +62,5 @@ $(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compa
 	    runtime=$$($(IA16_CC) $(FLAGS) -print-libgcc-file-name); \
 	    $(IA16_LD) --gc-sections -u ash_copyright -T "$$work/layout/286bsd.ld" \
 	        -o "$$work/ash.elf" "$$work/"*.o "$$runtime"; \
-	    $(NODE) tools/ia16.mjs pack "$(SHELL_IMAGE)" "$$work/ash.elf" "$$work/ash"; \
+	    $(NODE) tools/ia16.mjs pack "$(SHELL_IMAGE)" "$$work/ash.elf" "$$work/ash" $(PACK_FLAGS); \
 	    mv "$$work/ash" "$@"
