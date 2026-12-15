@@ -560,16 +560,48 @@
 +char basebuf[BUFSIZ] __attribute__((section(".bss.low")));
 --- a/memalloc.c
 +++ b/memalloc.c
-@@ -114 +114 @@
+@@ -111 +111 @@
+-	char space[MINSIZE];
++	char space[];
+@@ -114 +114,3 @@
 -struct stack_block stackbase;
-+struct stack_block stackbase __attribute__((section(".bss.low")));
++/* Start parsing in the low user area so the heap stays available. */
++static char parsestack[2560] __attribute__((section(".bss.low"), aligned(2)));
++static struct stack_block stackbase;
+@@ -116,2 +118,2 @@
+-char *stacknxt = stackbase.space;
+-int stacknleft = MINSIZE;
++char *stacknxt = parsestack;
++int stacknleft = sizeof parsestack;
+@@ -136 +138 @@
+-		sp = ckmalloc(sizeof(struct stack_block) - MINSIZE + blocksize);
++		sp = ckmalloc(sizeof(struct stack_block) + blocksize);
+@@ -212 +214 @@
+-	if (stacknxt == stackp->space && stackp != &stackbase) {
++	if (stackp != &stackbase && stacknxt == stackp->space) {
+@@ -216 +218 @@
+-		sp = ckrealloc((pointer)sp, sizeof(struct stack_block) - MINSIZE + newlen);
++		sp = ckrealloc((pointer)sp, sizeof(struct stack_block) + newlen);
 --- a/output.c
 +++ b/output.c
-@@ -76 +76,3 @@
+@@ -75,2 +75,5 @@
+-struct output output = {NULL, 0, NULL, OUTBUFSIZ, 1, 0};
 -struct output errout = {NULL, 0, NULL, 100, 2, 0};
++static char stdoutbuf[OUTBUFSIZ] __attribute__((section(".bss.low")));
++struct output output = {stdoutbuf, sizeof stdoutbuf, stdoutbuf, sizeof stdoutbuf, 1, 0};
 +/* A heap allocation can fail before the first diagnostic is printed. */
 +static char errbuf[100] __attribute__((section(".bss.low")));
 +struct output errout = {errbuf, sizeof errbuf, errbuf, sizeof errbuf, 2, 0};
+@@ -202,7 +205,2 @@
+-	INTOFF;
+-	if (output.buf) {
+-		ckfree(output.buf);
+-		output.buf = NULL;
+-		output.nleft = 0;
+-	}
+-	INTON;
++	output.nextc = stdoutbuf;
++	output.nleft = sizeof stdoutbuf;
 --- a/input.c
 +++ b/input.c
 @@ -76,0 +77 @@

@@ -83,14 +83,16 @@ release-xtide:
 .PHONY: ia16-regex test-ia16-regex
 .PHONY: ia16-sed test-ia16-sed
 .PHONY: ia16-ash cf-ash cf-ash-bin cf-ash-server test-ia16-ash
-.PHONY: ia16-cat ia16-uname
+.PHONY: ia16-cat ia16-pathname ia16-uname
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
-cf-ash-bin: ia16-ash ia16-cat ia16-env ia16-uname
+cf-ash-bin: ia16-ash ia16-cat ia16-env ia16-pathname ia16-sed ia16-uname
 	mkdir -p build/ia16-ash-bin
 	cp build/ia16-ash/ash build/ia16-cat/cat build/ia16-env/env build/ia16-uname/uname build/ia16-ash-bin/
+	cp build/ia16-pathname/basename build/ia16-pathname/dirname build/ia16-ash-bin/
+	cp build/ia16-sed/bsdsed build/ia16-ash-bin/sed
 	cp ports/ash/man.sh build/ia16-ash-bin/man
 
 cf-ash: cf-ash-bin
@@ -114,6 +116,9 @@ ia16-bc: build/shell-cf-split.bin
 
 ia16-cat: build/shell-cf-split.bin
 	$(MAKE) -f ports/cat/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+ia16-pathname: build/shell-cf-split.bin
+	$(MAKE) -f ports/pathname/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
 ia16-comm: build/shell-cf-split.bin
 	$(MAKE) -f ports/comm/Makefile NODE="$(NODE)" NASM="$(NASM)"

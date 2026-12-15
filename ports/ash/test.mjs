@@ -17,9 +17,12 @@ const dosHeader = '#!/bin/sh\r\n';
 // Put the following CR in the last byte of the 512-byte input buffer.
 const dosScript = dosHeader + '#' + 'x'.repeat(510 - dosHeader.length) + '\r\n' +
   "if true\r\nthen\r\n    echo DOS script passed\r\n    echo 'literal\rCR'\r\nfi\r\n";
+const largeCase = 'case target in\n' + Array.from({ length: 104 }, (_, index) =>
+  `item${index}) exit 7 ;;\n`).join('') + 'target) echo large case passed ;;\nesac\n';
 for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
+  ['ash-case.sh', largeCase],
   ['ash-test.sh', `for item in first second; do
     echo "loop $item"
 done
@@ -123,7 +126,10 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'test -w = -w && [ -w != -r ] && echo option-shaped strings'",
   '--command', '/usr/ash -c "uname -a"',
   '--command', "/usr/ash -c 'env -i PATH=/usr/bin uname -s'",
+  '--command', "/usr/ash -c 'echo unit286 | sed \"s/[0-9][0-9]*/[&]/\"'",
+  '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', '/usr/ash /usr/ash-case.sh',
   '--command', '/usr/ash -c "cat /usr/ash-output"',
   '--command', '/usr/ash -c ". /usr/ash-dos.sh; echo restored input"',
   '--command', '/usr/ash /usr/ash-heap.sh; test "$?" -eq 2',
@@ -139,6 +145,9 @@ assert.match(output, /\r\nsecond shell\r\n/);
 assert.match(output, /\r\nnative process library passed\r\n/);
 assert.match(output, /\r\n286BSD at286 ([0-9.]+) 286BSD \1 #0: AT GENERIC i286\r\n/);
 assert.match(output, /\r\n286BSD\r\n/);
+assert.match(output, /\r\nunit\[286\]\r\n/);
+assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
+assert.match(output, /\r\nlarge case passed\r\n/);
 assert.match(output, /\r\nloop first\r\nloop second\r\necho\r\ncommand lookup passed\r\npipe 286\r\ncommand substitution passed\r\n/);
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);
