@@ -7,8 +7,11 @@ EXPR(1)  286BSD General Commands
 
      In order of increasing precedence, operators are |, &, comparisons
      (=, !=, <, <=, >, >=), + and -, *, / and %, then :. Parentheses
-     group an expression. Integers are signed 16-bit values. Comparisons
-     use numerical order for two integers and ASCII order otherwise.
+     group an expression. Arithmetic uses signed 16-bit values.
+     Comparisons order decimal integers by sign and significant digits,
+     including integers outside the arithmetic range. If either operand
+     contains something other than digits and an optional leading minus,
+     the operands are compared as ASCII strings.
 
      The : operator matches the right operand's pattern at the start of
      the left operand. It returns the length of the match, or the text

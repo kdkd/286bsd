@@ -39,6 +39,33 @@ static int parse_integer(char *text)
     return 1;
 }
 
+/* Compare the significant decimal digits without converting to a machine word. */
+static char *decimal_digits(char *text)
+{
+    char *digits;
+
+    if (*text == '-') text++;
+    if (!isdigit((unsigned char)*text)) return 0;
+    while (*text == '0') text++;
+    digits = text;
+    while (isdigit((unsigned char)*text)) text++;
+    return *text ? 0 : digits;
+}
+
+static int compare(char *left, char *right)
+{
+    char *a = decimal_digits(left), *b = decimal_digits(right);
+    int negative, other_negative, order;
+
+    if (!a || !b) return strcmp(left, right);
+    negative = *a && *left == '-';
+    other_negative = *b && *right == '-';
+    if (negative != other_negative) return other_negative - negative;
+    order = (int)strlen(a) - (int)strlen(b);
+    if (!order) order = strcmp(a, b);
+    return negative ? -order : order;
+}
+
 /* The matcher sends a capture offset and length. Offset -1 means length only. */
 static int regex(char *text, char *pattern, int *result)
 {
@@ -179,21 +206,14 @@ int main(int argc, char **argv)
                     continue;
                 }
                 a = result[1];
+            } else if (order == 3) {
+                a = relation(op, compare(left, right));
             } else {
                 a = parse_integer(left);
                 b = integer;
-                if (parse_integer(right) && a) {
-                    a = b;
-                    b = integer;
-                    if (order == 3) a = relation(op, (a > b) - (a < b));
-                    else {
-                        a = arithmetic(op, a, b);
-                        if (overflow) return invalid("expr: arithmetic out of range or division by zero");
-                    }
-                } else {
-                    if (order != 3) return invalid("expr: integer operands required");
-                    a = relation(op, strcmp(left, right));
-                }
+                if (!parse_integer(right) || !a) return invalid("expr: integer operands required");
+                a = arithmetic(op, b, integer);
+                if (overflow) return invalid("expr: arithmetic out of range or division by zero");
             }
             if (used == NUMBER_CAPACITY) return syntax();
             snprintf(numbers + used, NUMBER_BYTES, "%d", a);
