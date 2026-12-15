@@ -12,8 +12,13 @@ DESCRIPTION
 
      %N     Filename as supplied on the command line.
      %z     File size in bytes.
+     %p     File type and mode in octal. %Op also selects octal.
+     %Hp    File type bits. %Mp shows special bits and %Lp shows permissions.
+     %Sp    File type and mode in ls form. %SHp, %SMp and %SLp show
+            the owner, group and other permissions in letters.
      %HT    File type in words.
-     %T     A slash for a directory or an empty string for other files.
+     %T     A slash for a directory, an asterisk for an executable,
+            or an empty string for other files.
      %n     Newline.
      %t     Tab.
      %%     Literal percent sign.
@@ -21,6 +26,8 @@ DESCRIPTION
      Use -n to omit the newline after each result and -q to suppress
      file errors. The exit status is 0 on success, 1 when an operand
      could not be read, or 2 for an invalid option or format.
+     Writable CF files report permissions after chmod sets their execute
+     mode. Files that carry only a type have zero permission bits here.
 
 EXAMPLES
      stat -f '%N: %z bytes (%HT)' /mnt/dos/README.TXT

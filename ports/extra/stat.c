@@ -43,15 +43,59 @@ static char *type_name(int type)
     return "Regular File";
 }
 
+static void print_mode(int mode, int style, int field)
+{
+    int group, bits, special;
+    char *types="?pc?d?b?-?l?s?w?", *fields="LMH", *execute;
+
+    if (style!='S') {
+        if (field=='H') mode=(mode>>12)&15;
+        else if (field=='M') mode=(mode>>9)&7;
+        else if (field=='L') mode=mode&0777;
+        printf("%o", mode);
+        return;
+    }
+    if (!field) putchar(types[(mode>>12)&15]);
+    for (group=2; group>=0; group--) {
+        if (field && field!=fields[group]) continue;
+        bits=(mode>>(3*group))&7;
+        special=mode&(01000<<group);
+        putchar(bits&4 ? 'r' : '-');
+        putchar(bits&2 ? 'w' : '-');
+        execute=group ? "Ss" : "Tt";
+        if (special) putchar(execute[bits&1]);
+        else putchar(bits&1 ? 'x' : '-');
+    }
+}
+
 /* With no name, validate the format before printing any file results. */
 static int render(char *format, char *name, int *info)
 {
-    int code;
+    int code, style, field;
 
     while (*format) {
         code=*format++;
         if (code=='%') {
             code=*format++;
+            style=0;
+            field=0;
+            if (code=='S' || code=='O') {
+                style=code;
+                code=*format++;
+            }
+            if (code=='H' || code=='M' || code=='L') {
+                field=code;
+                code=*format++;
+            }
+            if (code=='p') {
+                if (name) print_mode(info[0], style, field);
+                continue;
+            }
+            if (style || field) {
+                if (style || field!='H' || code!='T') return 1;
+                if (name) fputs(type_name(info[0]&S_IFMT), stdout);
+                continue;
+            }
             if (code=='N') {
                 if (name) fputs(name, stdout);
                 continue;
@@ -60,13 +104,9 @@ static int render(char *format, char *name, int *info)
                 if (name) printsz(info[1], info[2]);
                 continue;
             }
-            if (code=='H') {
-                if (*format++!='T') return 1;
-                if (name) fputs(type_name(info[0]), stdout);
-                continue;
-            }
             if (code=='T') {
-                if (name && info[0]==S_IFDIR) putchar('/');
+                if (name && (info[0]&S_IFMT)==S_IFDIR) putchar('/');
+                else if (name && (info[0]&0111)) putchar('*');
                 continue;
             }
             if (code=='n') code=10;
@@ -113,8 +153,8 @@ int main(int argc, char **argv)
             if (newline) putchar(10);
         } else {
             fputs(argv[i], stdout);
-            if (info[0]==S_IFDIR) fputs(": directory, ", stdout);
-            else if (info[0]==S_IFCHR) fputs(": character device, ", stdout);
+            if ((info[0]&S_IFMT)==S_IFDIR) fputs(": directory, ", stdout);
+            else if ((info[0]&S_IFMT)==S_IFCHR) fputs(": character device, ", stdout);
             else fputs(": regular file, ", stdout);
             printsz(info[1], info[2]);
             fputs(" bytes", stdout);

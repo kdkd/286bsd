@@ -1004,6 +1004,15 @@ try {
     await command("printf 'build link\\nlink install' | tsort", '\r\nbuild\r\nlink\r\ninstall\r\n');
     await command('getconf PATH_MAX /spool', '\r\n64\r\n');
     await command("stat -f '%HT%T' /etc /dev/null /dev/zero", '\r\nDirectory/\r\nCharacter Device\r\nCharacter Device\r\n');
+    await command('write /usr/stat-mode specimen');
+    await command('chmod +x /usr/stat-mode');
+    await command("stat -f '%p %Op %Lp %Hp %Mp %Sp %SHp %SMp %SLp %T' /usr/stat-mode",
+      '\r\n100755 100755 755 10 0 -rwxr-xr-x rwx r-x r-x *\r\n');
+    await command('chmod -x /usr/stat-mode');
+    await command("stat -f '%p %Lp %Sp %T' /usr/stat-mode", '\r\n100644 644 -rw-r--r-- \r\n');
+    await command("stat -f '%Sz' /usr/stat-mode", 'stat: invalid format');
+    await command('echo $?', '\r\n2\r\n');
+    await command('rm /usr/stat-mode');
     await command('ls -l /dev/zero', '\r\ncrw-r--r-- ');
     await command('dd if=/dev/zero bs=512 count=3 status=none | cksum', '\r\n3849957965 1536\r\n');
     await command('man stat | head -n 1', '\r\nSTAT(1)');
