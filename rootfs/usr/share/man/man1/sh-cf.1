@@ -22,7 +22,8 @@ command's status.
 End an assignment substitution with >&N or 1>&N to send its output
 there and leave the variable empty.
 Use one $(COMMAND) or backtick substitution per list segment. The
-shell removes trailing newlines and splits unquoted output at
+command can be an executable script with a #!/bin/sh interpreter.
+The shell removes trailing newlines and splits unquoted output at
 whitespace. Double quotes keep the output in one argument. A $(...)
 assignment accepts one unquoted inner $(...), as in X=$(echo $(echo x)).
 On its own line, an unquoted backtick assignment can capture a script

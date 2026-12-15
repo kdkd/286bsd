@@ -2321,6 +2321,14 @@ async function checkCommandLists(command) {
   assert.deepEqual(decodeUu(mergedOutput, 'SUBOUT'), Buffer.from('outerr'));
   await command('rm /spool/sub-output', prompt);
   await command('rm /spool/substderr /spool/substderr.c', prompt);
+  await command("echo '#!/bin/sh' > /spool/subscript", prompt);
+  await command("echo 'echo -n script' >> /spool/subscript", prompt);
+  await command("echo 'echo -n diagnostic >&2' >> /spool/subscript", prompt);
+  await command("echo 'exit 7' >> /spool/subscript", prompt);
+  await command('chmod +x /spool/subscript', prompt);
+  await command('DEBUG=$(/spool/subscript 2>&1)', prompt);
+  await command('echo "$? [$DEBUG]"', '\r\n7 [scriptdiagnostic]\r\n');
+  await command('rm /spool/subscript', prompt);
   await command('SUBST_LOCAL=286 ; export SUBST_PUBLIC=BSD', prompt);
   await command("DEBUG=$(set | grep '^SUBST_LOCAL=')", prompt);
   await command('echo "$? [$DEBUG]"', "\r\n0 [SUBST_LOCAL='286']\r\n");

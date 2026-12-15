@@ -54,7 +54,10 @@ while [ "$remaining" -gt 0 ]; do
         -c) compile_only=1 ;;
         -o*) output=${arg#-o} ;;
         -D*|-I*) set -- "$@" "$arg" ;;
-        -*) usage ;;
+        -*)
+            echo "subcc: unsupported option $arg" >&2
+            exit 2
+            ;;
         *.c)
             sources=$((sources + 1))
             set -- "$@" "$arg"

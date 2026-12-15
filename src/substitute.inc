@@ -200,7 +200,10 @@ capture_substitution:
 
 ; sh saves its own arguments, variables, descriptors, and working directory.
 ; Preserve the outer substitution expression across the child's commands.
-substitute_shell:
+substitute_child:
+    cmp al, SUBSTITUTION_GROUP
+    jne substitute_syntax
+    mov dx, di
     sub sp, LINE_MAX+1
     mov di, sp
     push si
@@ -208,7 +211,8 @@ substitute_shell:
     call copy_string
     pop si
     mov byte [U(substitution_active)], 0
-    call cmd_shell
+    mov di, dx
+    call script_nested_invoke.normal
     mov si, sp
     push ax
     mov di, U(eval_buffer)
@@ -221,11 +225,6 @@ substitute_shell:
 ; These builtins would change the caller's shell state or run more lines.
 substitute_dispatch_command:
     mov ax, [bx+2]
-    cmp ax, U(cmd_shell)
-    jne .check
-    cmp byte [U(substitution_active)], SUBSTITUTION_GROUP
-    je substitute_shell
-.check:
     mov di, U(substitute_restricted)
     mov cx, (substitute_restricted_end-substitute_restricted)/2
     repne scasw
@@ -244,7 +243,7 @@ substitute_syntax:
     ret
 
 substitute_restricted dw U(cmd_cd), U(cmd_unset), U(cmd_shift), U(cmd_read)
-                      dw U(cmd_shell), U(cmd_exit), U(cmd_make), U(cmd_getopts), U(cmd_eval)
+                      dw U(cmd_exit), U(cmd_make), U(cmd_getopts), U(cmd_eval)
                       dw U(cmd_dot), U(cmd_return), U(cmd_exec), U(cmd_trap)
 substitute_restricted_end:
 substitution_active db 0

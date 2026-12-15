@@ -64,9 +64,8 @@ cmd_shell:
     jmp .file_args
 .exec_file:
     call script_input_if_redirected
-    cmp byte [U(substitution_active)], 0
-    jne substitute_syntax
-    jmp script_nested_exec
+    mov di, U(cmd_shell.exec_args)
+    jmp script_nested_invoke
 .exec_args:
     call script_store_exec_args
     jmp .arguments_ready
@@ -412,12 +411,13 @@ mount_run_script:
     call cmd_shell
     jmp script_stdin.close
 
-script_nested_exec:
-    mov di, U(cmd_shell.exec_args)
-    jmp script_nested_invoke
 script_nested_start:
     mov di, U(cmd_shell.shell_operands)
 script_nested_invoke:
+    mov al, [U(substitution_active)]
+    test al, al
+    jnz substitute_child
+.normal:
     ; Only an active interpreter needs its source and parser saved.
     cmp byte [U(script_active)], 0
     je .save_shell

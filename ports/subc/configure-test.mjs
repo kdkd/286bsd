@@ -22,6 +22,7 @@ const log = execFileSync(process.execPath, [
   ...commands.flatMap(command => ['--command', command]), '--check-status',
 ], { encoding: 'latin1' });
 assert.match(log, /checking whether the C compiler \(subcc +\) works\.\.\. yes/);
+assert.match(log, /checking whether subcc accepts -g\.\.\. no/);
 assert.match(log, /checking size of int\.\.\. 2/);
 assert.match(log, /checking size of char \*\.\.\. 2/);
 assert.equal(log.match(/\r\nConfigured value 286\r\nConfigured C sizes: int 2, char \* 2\r\n/g)?.length, 2, log);
