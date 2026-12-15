@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +10,7 @@
 #define STRING -3
 #define RECORD_SMALL 512
 #define RECORD_MAX 4095
+#define PROGRAM_BYTES 192
 
 #define RECORD 0
 #define BEGIN 1
@@ -36,18 +38,13 @@ static int space(int ch)
 
 static char *skip(char *text)
 {
-    while (space(*text)) text++;
+    while (isspace((unsigned char)*text)) text++;
     return text;
 }
 
 static int emit(char *text, int size)
 {
     return (int)fwrite(text, 1, size, stdout) != size;
-}
-
-static char *find_char(char *text, int ch)
-{
-    return strchr(text, ch);
 }
 
 static int fields(char *record, int selected)
@@ -161,12 +158,12 @@ static int parse_rules(char *program)
             text = skip(text + 3);
         } else if (*text == '/') {
             pattern = text + 1;
-            end = find_char(pattern, '/');
+            end = strchr(pattern, '/');
             if (!end) break;
             *end = 0;
             offset = pattern - program;
             while (*pattern) {
-                if (find_char(".^$[]()|*+?{}\\", *pattern++)) {
+                if (strchr(".^$[]()|*+?{}\\", *pattern++)) {
                     error("awk: use a literal pattern", 2);
                     return 0;
                 }
@@ -243,9 +240,23 @@ static int process(int fd, char *line, char *program)
     return 0;
 }
 
+static int load_rule(char *path, char *text)
+{
+    FILE *file = fopen(path, "r");
+    int n, failed;
+
+    if (!file) return 1;
+    n = fread(text, 1, PROGRAM_BYTES, file);
+    failed = ferror(file);
+    failed |= fclose(file);
+    if (n == PROGRAM_BYTES) return 1;
+    text[n] = 0;
+    return failed | (strlen(text) != n);
+}
+
 int main(int argc, char **argv)
 {
-    char small[RECORD_SMALL];
+    char small[RECORD_SMALL], script[PROGRAM_BYTES];
     int fd, result, form, arg = 1;
     char *program, *end, *line, *file;
 
@@ -257,6 +268,11 @@ int main(int argc, char **argv)
     }
     if (arg >= argc) return 2;
     program = argv[arg++];
+    if (!strcmp(program, "-f")) {
+        if (arg == argc) return 2;
+        if (load_rule(argv[arg++], script)) return error("awk: cannot read program", 1);
+        program = script;
+    }
     form = parse_rules(program);
     if (!form) return 2;
     result = run_rule("", program, BEGIN);

@@ -734,6 +734,15 @@ async function checkAwkHeap(serial) {
   const fixture = join(scratch, 'awk-long.txt');
   writeFileSync(fixture, 'x:'.repeat(1400) + 'tail\nshort:last\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'awk-long', fixture]);
+  for (const [name, text] of [
+    ['awk-rules', 'BEGIN {print "start"}\n/last/ {print NR, $1}\nEND {print "total", NR}\n'],
+    ['awk-big-rules', ' '.repeat(192)],
+    ['awk-bad-rules', 'BEGIN {print "start"}\0{}'],
+  ]) {
+    const path = join(scratch, name);
+    writeFileSync(path, text);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+  }
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -748,6 +757,12 @@ async function checkAwkHeap(serial) {
     await command(`/spool/awk-test 'END {print NR, NF}' /dev/null`, '\r\n0 0\r\n');
     await command('write /spool/awk-short first record', prompt);
     await command('append /spool/awk-short last text', prompt);
+    await command('/spool/awk-test -f /spool/awk-rules /spool/awk-short',
+      '\r\nstart\r\n2 last\r\ntotal 2\r\n');
+    for (const name of ['awk-big-rules', 'awk-bad-rules']) {
+      await command('/spool/awk-test -f /spool/' + name, 'awk: cannot read program');
+      await command('echo $?', '\r\n1\r\n');
+    }
     await command(`/spool/awk-test 'END {print NR, NF, $2}' /spool/awk-short /spool/awk-short /dev/null`,
       '\r\n4 2 text\r\n');
     await command(`/spool/awk-test 'END{print NR, $2}; BEGIN{print "start", NR}; /last/{print NR, $1}' /spool/awk-short`,
@@ -762,10 +777,11 @@ async function checkAwkHeap(serial) {
     await command("/spool/awk-test -F: '{print NF, $1401}' /spool/awk-long", '\r\n1401 tail\r\n2 \r\n');
     await command('echo $?', '\r\n0\r\n');
     await command(`/spool/awk-test -F: 'END {print NR, NF, $2}' /spool/awk-long /spool/awk-long`, '\r\n4 2 last\r\n');
-    await command('rm /spool/awk-test /spool/awk-long /spool/awk-short', prompt);
+    await command('rm /spool/awk-test /spool/awk-long /spool/awk-short /spool/awk-rules /spool/awk-big-rules /spool/awk-bad-rules', prompt);
   }, 10000, '4M');
   console.log('Passed: awk grows long records with extended RAM and preserves its conventional-memory limit.');
   console.log('Passed: awk END reports the total and final fields for pipes, empty input and multiple files.');
+  console.log('Passed: awk reads multiline -f programs and rejects oversized or binary scripts.');
 }
 
 async function checkWhoStamp(serial) {

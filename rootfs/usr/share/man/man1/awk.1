@@ -5,6 +5,7 @@ NAME
 
 SYNOPSIS
      awk [-F separator] program [file ...]
+     awk [-F separator] -f script [file ...]
 
 DESCRIPTION
      This 286BSD awk accepts a record rule such as '{print $1, $3}' or
@@ -19,6 +20,9 @@ DESCRIPTION
      empty when there was no input.
 
      awk 'BEGIN {print "users"} {print $1} END {print "count", NR}' file
+
+     Use -f to read a program of up to 191 bytes from a file. Rules
+     can occupy several lines.
 
      $0 is the whole line. $1 through $4096 select fields. NF counts the
      fields and NR counts input lines across files, up to 655,359,999.
