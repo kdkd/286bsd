@@ -995,10 +995,12 @@ sh /usr/src/ports/install-server.sh
 ```
 
 Both installers also work on a fresh writable CF image with spool
-subdirectories. The server installer builds the workstation tools and its
-own network programs. Pass `-n` to the server installer to build only
-the network programs. The release builder collects each batch before
-starting the next so they can share the writable file slots.
+subdirectories. On a populated disk with limited file slots, rebuild the
+workstation utilities with `sh /usr/src/ports/install-workstation.sh -w`,
+the games with `make -f /usr/src/ports/games/Makefile.cf`, and the server
+utilities with `sh /usr/src/ports/install-server.sh -n`. Copy each group's
+output to another volume and remove the writable copies to reuse the
+slots for the next group.
 Use `export PATH=/spool/bin` to run locally rebuilt tools by name.
 Use `cal` to print the month from the hardware clock, or `cal -y` for
 the current year. `cal YEAR` prints all twelve months in columns, and

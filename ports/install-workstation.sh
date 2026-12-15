@@ -47,9 +47,10 @@ cc -o /spool/bin/ident /usr/src/ports/extra/ident.c || exit 1
 cc -o /spool/bin/whereis /usr/src/ports/extra/whereis.c || exit 1
 cc -o /spool/bin/vis /usr/src/ports/extra/vis.c || exit 1
 cc -o /spool/bin/unvis /usr/src/ports/extra/unvis.c || exit 1
-if make -f /usr/src/ports/Makefile.cf
+make -f /usr/src/ports/Makefile.cf || exit 1
+make -f /usr/src/ports/extra/Makefile.cf all || exit 1
+cc -o /spool/bin/calendar /usr/src/ports/extra/calendar.c || exit 1
+if test "$1" != -w
 then
-    make -f /usr/src/ports/extra/Makefile.cf all && cc -o /spool/bin/calendar /usr/src/ports/extra/calendar.c && make -f /usr/src/ports/games/Makefile.cf
-else
-    false
+    make -f /usr/src/ports/games/Makefile.cf
 fi

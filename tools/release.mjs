@@ -24,9 +24,11 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'expr-match', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'fsck_cf', 'getconf', 'getopt', 'gzip', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'patchbay', 'pathchk', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['ar-write', 'atinfo', 'atinfo-json', 'awk', 'base64', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'from', 'fsck_cf', 'getconf', 'getopt', 'gzip', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'mtree', 'nl', 'npxbench', 'paste', 'patch', 'patch-apply', 'pathchk', 'pax', 'realpath', 'rev', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat'];
+const gamePrograms = ['arithmetic', 'banner', 'bcd', 'caesar', 'factor', 'fish', 'fortune', 'hangman', 'morse', 'number', 'patchbay', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'reversi', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'dig', 'dig-response', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'fetch-range', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'httpfiles', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
-const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
+const workstationTools = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
+const workstationPrograms = [...workstationTools, ...gamePrograms];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
 const releasePath = '/root/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/spool/bin';
@@ -377,15 +379,19 @@ async function installWorkstation(image) {
     await command('cc hello.c', 'bytes of 80286 code');
     await command('./a.out', '\r\nHello from the 80286.\r\n');
     await command('srcmount', 'Mounted read-only /usr/src overlay');
-    const installed = await runInstaller(command, 'sh /usr/src/ports/install-workstation.sh');
+    const tools = await runInstaller(command, 'sh /usr/src/ports/install-workstation.sh -w');
     for (const name of [...ports, ...extraPorts, 'tr']) {
-      assert.ok(installed.includes('cc: wrote /spool/bin/' + name), installed);
+      assert.ok(tools.includes('cc: wrote /spool/bin/' + name), tools);
+    }
+    const games = await runInstaller(command, 'make -f /usr/src/ports/games/Makefile.cf');
+    for (const name of gamePrograms) {
+      assert.ok(games.includes('cc: wrote /spool/bin/' + name), games);
     }
     await command('write /root/rc export PATH=' + releasePath);
     await command('halt', 'System halted', false);
   });
   await bootImage(image, async (command) => {
-    for (const name of [...ports, ...extraPorts]) {
+    for (const name of [...ports, ...extraPorts, ...gamePrograms]) {
       const path = name === 'rev' || name === 'uuencode' ? '/usr/bin/' + name : '/spool/bin/' + name;
       await command('which ' + name, '\r\n' + path + '\r\n');
     }
@@ -726,6 +732,7 @@ async function packagePrograms(image, seed, names, {
     }
     const files = await command('ls -1 /usr/bin');
     assert.equal(files.split('\r\n').filter(line => line === 'uuencode').length, 1, files);
+    await command('which patchbay', '\r\n/usr/bin/patchbay\r\n');
     await command('test ! -e /usr/local && echo clean-site', '\r\nclean-site\r\n');
     await command('mkdir /usr/site-build && cd /usr/site-build');
     await command('write site-port.c int main(void){puts("site program");return 0;}');
@@ -900,8 +907,9 @@ async function packagePrograms(image, seed, names, {
     await command('zrun /usr/share/games/midnight.z3', storySignal);
     const usage = await command('df -i /spool');
     const fields = usage.split('\r\n').find(row => row.startsWith('usrfs '))?.split(/\s+/);
-    // The server builds and exports its workstation and network tools in separate batches.
-    const buildSlots = net ? Math.max(workstationPrograms.length, networkPrograms.length) : names.length;
+    // Each group can be rebuilt using the same available writable file slots.
+    const buildSlots = Math.max(workstationTools.length, gamePrograms.length,
+      net ? networkPrograms.length : 0);
     assert.ok(fields && Number(fields[6]) >= buildSlots, usage);
     await command('halt', 'System halted', false);
   });
