@@ -633,6 +633,9 @@
 +		snprintf(buf, sizeof(buf), "\\x%x", c);
 --- a/expr.c
 +++ b/expr.c
+@@ -104 +104 @@
+-		n = mkleaf(OP_LDLAB, lab);
++		n = mkunop2(OP_LDLAB, lab, k+1, NULL);
 @@ -126,0 +127,7 @@
 +static int matchvalue(int dest, int src, node *value) {
 +	if (typematch(dest, src)) return 1;
@@ -646,10 +649,102 @@
 -				sprintf(msg, "wrong type in argument %d"
 +			if (!matchvalue(*types, lv[LVPRIM], n2)) {
 +				snprintf(msg, sizeof(msg), "wrong type in argument %d"
-@@ -398 +405 @@
+@@ -368 +375,2 @@
+-	int	utype, k = 0, y, lv[LV];
++	int	utype = 0, size, y, lv[LV];
++	node	*n;
+@@ -370,18 +378 @@
+-	utype = 0;
+-	if (	CHAR == Token || INT == Token || VOID == Token ||
+-		STRUCT == Token || UNION == Token ||
+-                (IDENT == Token && (utype = usertype(Text)) != 0)
+-	) {
+-		if (utype) {
+-			k = objsize(Prims[utype], Types[utype], Sizes[utype]);
+-		}
+-		else {
+-			switch (Token) {
+-			case CHAR:	k = CHARSIZE; break;
+-			case INT:	k = INTSIZE; break;
+-			case STRUCT:
+-			case UNION:	k = primtype(Token, NULL);
+-					k = objsize(k, TVARIABLE, 1);
+-					break;
+-			}
+-		}
++	if (LPAREN == Token) {
+@@ -389,4 +380,16 @@
+-		if (STAR == Token) {
+-			k = PTRSIZE;
+-			Token = scan();
+-			if (STAR == Token) Token = scan();
++		if (CHAR == Token || INT == Token || VOID == Token ||
++		    STRUCT == Token || UNION == Token ||
++		    (IDENT == Token && (utype = usertype(Text)) != 0)) {
++			if (utype)
++				size = objsize(Prims[utype], Types[utype], Sizes[utype]);
++			else
++				size = objsize(primtype(Token, NULL), TVARIABLE, 1);
++			Token = scan();
++			if (STAR == Token) {
++				size = PTRSIZE;
++				Token = scan();
++				if (STAR == Token) Token = scan();
++			}
++			rparen();
++			if (!size) error("sizeof(void) is unknown", NULL);
++			return mkleaf(OP_LIT, size);
+@@ -394,2 +397,2 @@
+-		if (0 == k)
+-			error("sizeof(void) is unknown", NULL);
++		reject();
++		Token = LPAREN;
+@@ -397,9 +400,10 @@
+-	else {
 -		prefix(lv);
-+		cast(lv);
-@@ -526,4 +533,4 @@
+-		y = lv[LVSYM]? lv[LVSYM]: 0;
+-		k = y? objsize(Prims[y], Types[y], Sizes[y]):
+-			objsize(lv[LVPRIM], TVARIABLE, 1);
+-		if (0 == k)
+-			error("cannot compute sizeof object", NULL);
+-	}
+-	return mkleaf(OP_LIT, k);
++
++	n = cast(lv);
++	y = lv[LVSYM];
++	size = objsize(lv[LVPRIM], TVARIABLE, 1);
++	if (n && n->op == OP_LDLAB && lv[LVPRIM] == CHARPTR)
++		size = n->args[1];
++	if (n && n->op == OP_ADDR && y)
++		size = objsize(Prims[y], Types[y], Sizes[y]);
++	if (size <= 0) error("cannot compute sizeof object", NULL);
++	return mkleaf(OP_LIT, size);
+@@ -422 +426 @@
+- *	| SIZEOF ( IDENT )
++ *	| SIZEOF prefix
+@@ -468 +472,2 @@
+-		lv[LVADDR] = 0;
++		lv[LVPRIM] = PINT;
++		lv[LVSYM] = lv[LVADDR] = 0;
+@@ -477 +482,2 @@
+-		lv[LVADDR] = 0;
++		lv[LVPRIM] = PINT;
++		lv[LVSYM] = lv[LVADDR] = 0;
+@@ -486 +492,2 @@
+-		lv[LVADDR] = 0;
++		lv[LVPRIM] = PINT;
++		lv[LVSYM] = lv[LVADDR] = 0;
+@@ -508 +515 @@
+-		lv[LVADDR] = 0;
++		lv[LVSYM] = lv[LVADDR] = 0;
+@@ -512 +518,0 @@
+-		lparen();
+@@ -514 +519,0 @@
+-		rparen();
+@@ -516 +521 @@
+-		lv[LVADDR] = 0;
++		lv[LVSYM] = lv[LVADDR] = 0;
+@@ -526,4 +531,4 @@
 - *	| ( type ) prefix
 - *	| ( type * ) prefix
 - *	| ( type * * ) prefix
@@ -658,10 +753,10 @@
 + *	| ( type * ) cast
 + *	| ( type * * ) cast
 + *	| ( INT ( * ) ( ) ) cast
-@@ -533 +540 @@
+@@ -533 +538 @@
 -	int	t;
 +	int	t, utype;
-@@ -538 +545,7 @@
+@@ -538 +543,7 @@
 -		if (	INT == Token || CHAR == Token || VOID == Token ||
 +		if (IDENT == Token && (utype = usertype(Text)) != 0) {
 +			t = Prims[utype];
@@ -670,9 +765,9 @@
 +			Token = scan();
 +		}
 +		else if (INT == Token || CHAR == Token || VOID == Token ||
-@@ -565,0 +579 @@
+@@ -565,0 +577 @@
 +		if (comptype(t)) error("cast requires a scalar or void type", NULL);
-@@ -567 +581,6 @@
+@@ -567 +579,6 @@
 -		n = prefix(lv);
 +		n = cast(lv);
 +		n = rvalue(n, lv);
@@ -680,10 +775,10 @@
 +		if (t == PCHAR && lv[LVPRIM] != PCHAR)
 +			n = mkbinop(OP_BINAND, n, mkleaf(OP_LIT, 255));
 +		lv[LVSYM] = 0;
-@@ -828 +847 @@
+@@ -828 +845 @@
 -			if (!typematch(lv[LVPRIM], lv2[LVPRIM]))
 +			if (!matchvalue(lv[LVPRIM], lv2[LVPRIM], n2))
-@@ -879,0 +899,12 @@
+@@ -879,0 +897,12 @@
 +void returnexpr(int prim) {
 +	int lv[LV];
 +	node *value;
@@ -696,7 +791,7 @@
 +	emittree(value);
 +}
 +
-@@ -885,0 +917,18 @@
+@@ -885,0 +915,18 @@
 +void initauto(int symbol) {
 +	node	*n;
 +	int	lv[LV], prim;

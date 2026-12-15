@@ -55,6 +55,9 @@ Use `unsigned char` for an unsigned byte. Plain `char` uses the
 same representation in SubC. A literal zero can be assigned to a pointer,
 returned from a pointer-valued function, or passed as a pointer argument
 to a function with a prototype.
+`sizeof` accepts unary operands without parentheses, including
+`sizeof buffer` and `sizeof *pointer`. It includes the terminator in
+string literal sizes and does not evaluate the operand at runtime.
 
 Pass build-time definitions with `-DNAME` or `-DNAME=value` and header
 directories with `-I dir` or `-Idir`. Each invocation accepts up to eight

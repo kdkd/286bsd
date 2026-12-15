@@ -142,6 +142,7 @@ subc_memory_return:
     int @syscall@
     jmp $
 
+%ifndef SUBC_NO_DESCRIPTOR_IO
 @descriptorEntries@
 
 @prefix@lseek32:
@@ -156,6 +157,7 @@ subc_memory_return:
     pop bx
     pop bp
     ret
+%endif
 
 @prefix@isalnum:
     push bp

@@ -142,6 +142,28 @@ const optionSources = {
     '}',
   ],
   'options/cast-target.c': ['int main(void) { int x; (int)x = 1; return x; }'],
+  'options/sizes.c': [
+    'typedef unsigned char byte;',
+    'static int calls;',
+    'static int next(void) { ++calls; return 0; }',
+    'int main(void) {',
+    '    byte bytes[5];',
+    '    byte *p = bytes;',
+    '    if (sizeof bytes != 5 || sizeof (bytes) != 5) return 1;',
+    '    if (sizeof *p != 1 || sizeof p[next()] != 1 || calls) return 2;',
+    '    if (sizeof "ABC" != 4 || sizeof("a" "\\n") != 3) return 3;',
+    '    if (sizeof (bytes + 0) != 2 || sizeof &bytes != 2) return 4;',
+    '    if (sizeof (bytes)[0] != 1 || sizeof(p[0] + 1) != 2) return 5;',
+    '    if (sizeof (calls)++ != 2 || sizeof next() != 2 || calls) return 6;',
+    '    if (sizeof(sizeof bytes) != 2 || sizeof +*p != 2) return 7;',
+    '    if (sizeof (unsigned char) != 1 || sizeof (void *) != 2 || sizeof(byte) != 1) return 8;',
+    '    return 42;',
+    '}',
+  ],
+  'options/size-function.c': [
+    'int f(void) { return 0; }',
+    'int main(void) { return sizeof f; }',
+  ],
 };
 const input = join(scratch, 'options-input');
 for (const [path, lines] of Object.entries(optionSources)) {
@@ -179,6 +201,9 @@ const commands = [
   './subc.new options/casts.c > casts.s',
   'as -O -b -o casts casts.s', './casts; test "$?" -eq 42',
   './subc.new options/cast-target.c > rejected.s; test "$?" -eq 1',
+  './subc.new options/sizes.c > sizes.s',
+  'as -O -b -o sizes sizes.s', './sizes; test "$?" -eq 42',
+  './subc.new options/size-function.c > rejected.s; test "$?" -eq 1',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -193,9 +218,11 @@ assert.match(log, /'#elif' after '#else'/);
 assert.match(log, /identifier too long: configured_worker_resource_descriptor_0a/);
 assert.equal(log.match(/\r\nSource locations passed\r\n/g)?.length, 2, log);
 assert.match(log, /lvalue expected in assignment/);
+assert.match(log, /cannot compute sizeof object/);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
 console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');
 console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');
 console.log('Automatic initializers called functions and ran in declaration order.');
 console.log('Source location macros tracked include files, macro invocations and #line directives.');
 console.log('Casts through typedefs load values at their original widths and narrow byte results.');
+console.log('sizeof handles arrays, string literals and unary operands without evaluating them.');
