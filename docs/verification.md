@@ -237,6 +237,11 @@ its 80286 CPU model both compiled and ran the generated calculator.
 QEMU also verified the stack limit. The larger FTP grammar exhausted
 the worker heap.
 
+The FreeBSD 2.2.8 regex library's linked test verifies basic and extended
+expressions, captures, backreferences, 32-bit and larger matcher states,
+binary input, and the error paths for oversized and deeply nested
+patterns. It passed in 4 MiB QEMU and took 2.80 seconds on the IBM AT.
+
 The native server runtime test builds a DOS loader and an edited worker
 runtime, checks recovery for a missing or truncated runtime file, then
 boots and checks the archive and NE2000 HTTP. The XTIDE variant checks

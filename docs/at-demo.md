@@ -936,4 +936,9 @@ then evaluated arithmetic expressions and rejected a syntax error.
 The kernel recorded zero ATA transfer errors and NE2000 overruns
 during the test. [BSD yacc](../ports/yacc/README.md)
 
+The FreeBSD 2.2.8 regular expression library's 25,440-byte test program
+ran from the same CF system in 2.80 seconds over Telnet. It checked
+captures, backreferences, input containing NULs, and errors on out-of-range
+patterns. [BSD regex](../ports/regex/README.md)
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
