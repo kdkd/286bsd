@@ -1037,4 +1037,25 @@ build remains at `/usr/local/bin/ash.crlf`. FreeBSD `head` read the
 first line of a pipeline. Inside Ash, `man -w ash` resolved the manual
 installed at `/usr/man/man1/ash.1`.
 
+The December 15 polling server booted from FreeDOS as
+`ZEMNET.COM /B:9600 /I:ZEMNEW.IMG`. FreeDOS verified the release archive
+and copied the writable files. The earlier `ZEL` boot pair remains on CF
+and its kernel and 16 directory groups passed `fsck_cf -n`. The AT brought
+up the NE2000 at `0x320` with DHCP, set the clock within one second of the
+serial bridge, and served its home page over HTTP. The running base
+source digest matched on the serial console and guest Telnet.
+`357e8eec2c451e039fbaba39ebe24d7cf76d5060c9f32cece376c7511c1d8cad`
+
+The 6 MHz AT ran `ash -c 'man ash | head -n 1'` without a diagnostic
+after `head` closed the pipe. Native `cc` built a program that initialized
+a global array from a string macro and returned the expected status 27.
+The Lua demo file survived the update, the bundled text adventure ran,
+and `vmstat -s` reported zero ATA transfer errors before `sync`.
+
+A guest used `ee` to write and read back a file over Telnet. The new
+interactive `ash` accepted word erase, line erase, and end of file, and
+its `sort -n | uniq -c` pipeline counted repeated numbers. The four tools
+were installed under `/usr/local/bin` without a reboot. The previous Ash
+binary remains at `/usr/local/bin/ash.before-edit`.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
