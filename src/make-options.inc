@@ -1,4 +1,11 @@
 overlay_make_options:
+    test byte [U(make_dry_run)], MAKE_READ_ENV
+    jz .command_line
+    and byte [U(make_dry_run)], ~MAKE_READ_ENV
+    call make_environment_options
+    test ax, ax
+    jnz .return
+.command_line:
     cmp byte [si], '-'
     jne .done
     cmp word [si], '-V'
@@ -14,38 +21,8 @@ overlay_make_options:
     cmp word [si], '-m'
     je .directory
     lea bx, [si+1]
-    xor ax, ax
-.flag:
-    mov dl, [bx]
-    cmp dl, ' '
-    jbe .consume
-    cmp dl, 'n'
-    jne .question
-    or al, 1
-    jmp .next
-.question:
-    cmp dl, 'q'
-    jne .silent
-    or al, MAKE_DRY_QUERY
-    jmp .next
-.silent:
-    cmp dl, 's'
-    jne .ignore
-    or ah, MAKE_RECIPE_SILENT
-    jmp .next
-.ignore:
-    cmp dl, 'i'
-    jne .environment
-    or ah, MAKE_RECIPE_IGNORE
-    jmp .next
-.environment:
-    cmp dl, 'e'
-    jne .done
-    or ah, MAKE_ENV_OVERRIDE
-.next:
-    inc bx
-    jmp .flag
-.consume:
+    call make_simple_flags
+    jc .done
     test ax, ax
     jz .done
     or [U(make_dry_run)], ax
@@ -130,7 +107,85 @@ overlay_make_options:
     jmp .invalid
 .done:
     xor ax, ax
+.return:
     ret
 .invalid:
     mov ax, 1
+    ret
+
+; Read flags that take no operands. Both compact and separate forms work.
+make_environment_options:
+    push si
+    mov word [U(make_variable_name)], U(make_flags_name)
+    mov word [U(make_variable_size)], 9
+    mov word [U(make_value_dest)], U(make_value_buffer)
+    call make_environment_value
+    jnc .done
+    cmp word [U(make_value_size)], -1
+    je .invalid
+    mov si, [U(make_value)]
+.word:
+    call skip_spaces
+    jz .done
+    cmp byte [si], '-'
+    jne .group
+    inc si
+.group:
+    mov bx, si
+    call make_simple_flags
+    jc .invalid
+    test ax, ax
+    jz .invalid
+    or [U(make_dry_run)], ax
+    mov si, bx
+    jmp .word
+.done:
+    pop si
+    xor ax, ax
+    ret
+.invalid:
+    pop si
+    mov ax, 1
+    ret
+
+make_flags_name db "MAKEFLAGS"
+
+; BX is the first flag, AX holds the dry-run and recipe bits together.
+make_simple_flags:
+    xor ax, ax
+.flag:
+    mov dl, [bx]
+    cmp dl, ' '
+    jbe .end
+    cmp dl, 'n'
+    jne .question
+    or al, 1
+    jmp .next
+.question:
+    cmp dl, 'q'
+    jne .silent
+    or al, MAKE_DRY_QUERY
+    jmp .next
+.silent:
+    cmp dl, 's'
+    jne .ignore
+    or ah, MAKE_RECIPE_SILENT
+    jmp .next
+.ignore:
+    cmp dl, 'i'
+    jne .environment
+    or ah, MAKE_RECIPE_IGNORE
+    jmp .next
+.environment:
+    cmp dl, 'e'
+    jne .invalid
+    or ah, MAKE_ENV_OVERRIDE
+.next:
+    inc bx
+    jmp .flag
+.end:
+    clc
+    ret
+.invalid:
+    stc
     ret

@@ -6,6 +6,7 @@
 %define MAKE_QUERY_EXPAND 8
 %define MAKE_MAIN_TARGETS 16
 %define MAKE_DRY_QUERY 2
+%define MAKE_READ_ENV 0x80
 %define ASM_NATIVE_SYMBOL_SPACE 2048
 %define ASM_RAW_SYMBOL_SPACE 4608
 %define ASM_SYMBOL_NAME_BYTES 48
@@ -22,7 +23,7 @@
 cmd_make:
     cmp byte [U(make_recipe_active)], 0
 %ifdef CF_COMMAND_OVERLAYS
-    je .invoke
+    je .new
     call make_save_state
     ; A saved frame includes all three line buffers and the make state.
     test ah, ah
@@ -30,6 +31,8 @@ cmd_make:
     ret
 .saved:
     push ax
+    mov ah, [U(make_mode)]
+    and ah, MAKE_RECIPE_SILENT | MAKE_RECIPE_IGNORE | MAKE_ENV_OVERRIDE
     call .invoke
     pop cx
     push ax
@@ -40,10 +43,13 @@ cmd_make:
 .restored:
     pop ax
     ret
+.new:
+    xor ah, ah
 .invoke:
     mov word [U(make_query_end)], U(make_query_names)
-    xor ax, ax
+    mov al, MAKE_READ_ENV
     mov [U(make_dry_run)], ax
+    xor ax, ax
     mov [U(make_search_count)], ax
     mov [U(make_define_size)], ax
     call make_read_options

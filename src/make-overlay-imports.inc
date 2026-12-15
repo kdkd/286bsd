@@ -4,6 +4,7 @@ shell_import "make_LINE_MAX", LINE_MAX
 shell_import "make_MAKE_MANIFEST_MAX", MAKE_MANIFEST_MAX
 shell_import "make_MAKE_PHONY_BYTES", MAKE_PHONY_BYTES
 shell_import "make_MAKE_DRY_QUERY", MAKE_DRY_QUERY
+shell_import "make_MAKE_READ_ENV", MAKE_READ_ENV
 shell_import "make_MAKE_ENV_OVERRIDE", MAKE_ENV_OVERRIDE
 shell_import "make_MAKE_MAIN_TARGETS", MAKE_MAIN_TARGETS
 shell_import "make_MAKE_QUERY_EXPAND", MAKE_QUERY_EXPAND

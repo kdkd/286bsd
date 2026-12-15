@@ -6878,6 +6878,9 @@ async function checkRecursiveMake(serial) {
       ...Array.from({ length: 6 }, (_, i) => 'PAD' + i + '=' + 'x'.repeat(90)),
       'all:', '\t-@make -f /spool/repeat.mk', '\t@echo recovered', '',
     ]],
+    ['flags.mk', ['all:', '\t@$(MAKE) -C /spool -f flags-child.mk', '\t@echo flags-parent', '']],
+    ['flags-child.mk', ['MODE=child', 'all:', '\techo flags-child [$(MODE)]',
+      '\tfalse', '\techo flags-survived', '']],
     ['outer.in', ['data', '']],
   ];
   try {
@@ -6902,11 +6905,30 @@ async function checkRecursiveMake(serial) {
       await command('echo $?', '\r\n0\r\n');
       await command('rm /spool/outer.out', prompt);
       await command('make -f /spool/outer.mk', '\r\nending [all] [parent]\r\n');
+      await command('export MODE=environment', prompt);
+      const inherited = await command('make -esi -f /spool/flags.mk', '\r\nflags-parent\r\n');
+      assert.match(inherited, /\r\nflags-child \[environment\]\r\n/);
+      assert.match(inherited, /\r\nflags-survived\r\n/);
+      assert.doesNotMatch(inherited, /\r\necho flags-child|\r\nfalse\r\n/);
+      await command('echo $?', '\r\n0\r\n');
+      await command("MAKEFLAGS='-n -s'", prompt);
+      const local = await command('make -f /spool/flags-child.mk', prompt);
+      assert.match(local, /\r\nflags-child \[child\]\r\n/);
+      assert.doesNotMatch(local, /flags-survived/);
+      await command('echo $?', '\r\n1\r\n');
+      await command('export MAKEFLAGS', prompt);
+      const preview = await command('make -C /spool -f flags-child.mk', '\r\necho flags-survived\r\n');
+      assert.doesNotMatch(preview, /\r\nflags-child \[child\]\r\n|\r\nflags-survived\r\n/);
+      await command('echo $?', '\r\n0\r\n');
+      await command('export MAKEFLAGS=ise', prompt);
+      await command('make -f /spool/flags.mk', '\r\nflags-parent\r\n');
+      await command('echo $?', '\r\n0\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
   console.log('Passed: recursive make restores the parent recipe, variables, and directory after success or failure.');
+  console.log('Passed: make reads exported flags and propagates -e, -i and -s to sub-makes.');
 }
 
 async function checkBsdProgMake(serial) {

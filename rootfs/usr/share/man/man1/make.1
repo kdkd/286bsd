@@ -79,7 +79,9 @@ DESCRIPTION
     line continues it. An unescaped # starts a comment on those lines.
     A recipe can invoke $(MAKE) to build another makefile. The nested
     invocation returns its status to the recipe. The parent keeps its
-    own variables, target, and prerequisite list.
+    own variables, target, and prerequisite list. Recursive builds inherit
+    -e, -i, and -s. An exported MAKEFLAGS can supply -e, -i, -n, -q, and -s
+    as separate options or a single group of letters such as ins.
 
 EXAMPLES
     demo: demo.c demo.h
