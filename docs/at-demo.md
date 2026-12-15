@@ -1074,4 +1074,10 @@ were installed under `/usr/local` without a reboot. The preceding compiler
 remains at `/usr/local/bin/subc.single`. `vmstat -s` reported zero ATA
 transfer errors before the final sync.
 
+The buffered SubC build compiled a file I/O and heap test in 4.87 seconds
+and wrote 41 ATA sectors. The native assembler took 16.45 seconds. The
+program filled a 2,300-byte local array, checked its stream state, and
+returned 42. The updated compiler and headers were installed without a
+reboot, and the prior compiler remains at `/usr/local/bin/subc.before-buffer`.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
