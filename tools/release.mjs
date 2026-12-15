@@ -920,9 +920,11 @@ async function buildWorkstation(image, { vtSwap = 0, demos = false, dos = false 
   const disk = buildImage('cf-boot', image, { vtSwap, split: 1 });
   const seed = readDosPartition(disk);
   await installWorkstation(image);
+  // Put the ports in the read-only catalog to free assembler scratch slots.
+  const workstation = await packagePrograms(image, seed, workstationPrograms, { vtSwap });
   if (demos) await buildBootDemos(image);
   if (dos) await buildSpoolExport(image);
-  return packagePrograms(image, seed, workstationPrograms, { vtSwap });
+  return workstation;
 }
 
 try {
