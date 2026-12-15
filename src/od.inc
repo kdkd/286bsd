@@ -1,3 +1,8 @@
+%define OD_VERBOSE 1
+%define OD_PREVIOUS 2
+%define OD_CHANGED 4
+%define OD_REPEAT 8
+
 cmd_od:
 %ifdef CF_COMMAND_OVERLAYS
     xor ax, ax
@@ -7,6 +12,7 @@ cmd_od:
     mov [U(od_skip)], ax
     mov [U(od_skip)+2], ax
     mov [U(od_limited)], al
+    mov [U(od_flags)], al
     mov [U(od_arguments)], si
 .option:
     cmp byte [si], '-'
@@ -24,7 +30,7 @@ cmd_od:
     cmp ax, '-A'
     je .address
     cmp ax, '-t'
-    je .format
+    je short .format
     cmp ax, '-j'
     je .skip
     cmp ax, '-N'
@@ -37,7 +43,10 @@ cmd_od:
     ja .usage
     call skip_spaces
     cmp ax, '-v'
-    je .option
+    jne .end_options
+    or byte [U(od_flags)], OD_VERBOSE
+    jmp .option
+.end_options:
     cmp ax, '--'
     jne .usage
     jmp .operand
@@ -192,6 +201,7 @@ od_offset dd 0
 od_skip dd 0
 od_count dd 0
 od_limited db 0
+od_flags db 0
 
 ; Move the start cursor and cap this block before formatting it.
 od_window:
@@ -268,6 +278,7 @@ dump_bytes:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(od_format)], 0    ; A clock module assembly uses hexadecimal.
     mov byte [U(od_address_base)], 0
+    mov byte [U(od_flags)], OD_VERBOSE
 od_buffer:
     call od_new_line
     call od_chunk
@@ -289,6 +300,14 @@ od_chunk:
     jcxz .done
 .next:
     lodsb
+    test byte [U(od_flags)], OD_VERBOSE
+    jnz .format
+    ; BP counts down through the row, so keep the previous bytes in reverse order.
+    cmp al, [U(od_previous)-1+bp]
+    je .format
+    mov [U(od_previous)-1+bp], al
+    or byte [U(od_flags)], OD_CHANGED
+.format:
     cmp byte [U(od_format)], 2
     jb .numeric
     call od_special_byte
@@ -391,15 +410,28 @@ od_special_byte:
 ; Write one display line in a single span and retain an input block's cursor.
 od_flush:
     push cx
+    test bp, bp
+    jnz .address
+    mov al, [U(od_flags)]
+    and al, OD_VERBOSE | OD_CHANGED | OD_PREVIOUS
+    cmp al, OD_PREVIOUS
+    jne .new_row
+    test byte [U(od_flags)], OD_REPEAT
+    jnz .advance
+    or byte [U(od_flags)], OD_REPEAT
+    mov dx, U(od_repeat_line)
+    mov cx, 3
+    call write_span
+    jmp .advance
+.new_row:
+    and byte [U(od_flags)], ~(OD_CHANGED | OD_REPEAT)
+    or byte [U(od_flags)], OD_PREVIOUS
+.address:
     cmp byte [U(od_address_base)], 0
     je .bytes
     call od_print_address
     call print_space
     call print_space
-    mov ax, 16
-    sub ax, bp
-    add word [U(od_offset)], ax
-    adc word [U(od_offset)+2], 0
 .bytes:
     mov ax, 0x0a0d
     stosw
@@ -407,6 +439,11 @@ od_flush:
     mov cx, di
     sub cx, dx
     call write_span
+.advance:
+    mov ax, 16
+    sub ax, bp
+    add word [U(od_offset)], ax
+    adc word [U(od_offset)+2], 0
     pop cx
 od_new_line:
     mov di, U(od_line)
@@ -455,6 +492,8 @@ od_print_address:
 od_decimal_limits dd 1000000,100000,10000,1000,100,10
 od_octal_limits dd 262144,32768,4096,512,64,8
 od_hex_limits dd 16777216,1048576,65536,4096,256,16
+od_repeat_line db '*',13,10
+od_previous times 16 db 0
 od_zero_padding times 6 db '0'
 od_hex_digits db "0123456789abcdef"
 od_control_letters db "abtnvfr"

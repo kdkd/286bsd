@@ -10961,6 +10961,11 @@ async function checkHexDump(serial) {
     '00000601',
     '',
   ].join('\r\n');
+  const odRow = offset => offset.toString(16).padStart(7, '0') + '  ' +
+    Array.from(bytes.subarray(offset, offset + 16), byte => byte.toString(16).padStart(2, '0')).join(' ') + ' ';
+  const compactOd = [odRow(0), odRow(16), '*', odRow(1008), odRow(1024), '*',
+    odRow(1536), '0000601', ''].join('\r\n');
+  const verboseOd = [odRow(16), odRow(32), odRow(48), '0000040', ''].join('\r\n');
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -10971,6 +10976,12 @@ async function checkHexDump(serial) {
     await command('cat /spool/od-input | od -An -to1', '\r\n' + octal + ' \r\n');
     await command('od -c /spool/od-input', '\r\n' + characters + ' \r\n');
     await command('cat /spool/od-input | od -An -t c', '\r\n' + characters + ' \r\n');
+    await command('od -Ax -tx1 /spool/hd-input', compactOd);
+    await command('cat /spool/hd-input | od -Ax -tx1', compactOd);
+    await command('od -Ax -tx1 -j16 -N48 /spool/hd-input', [odRow(16), '*', '0000040', ''].join('\r\n'));
+    await command('od -v -Ax -tx1 -j16 -N48 /spool/hd-input', verboseOd);
+    await command('od -Ax -tx1 -j16 -N65 /spool/hd-input',
+      [odRow(16), '*', '0000050  00 ', '0000051', ''].join('\r\n'));
     await command('write /spool/od-asm.s mov ax, 4660', prompt);
     await command('append /spool/od-asm.s ret', prompt);
     await command('as /spool/od-asm.s', '\r\n4 bytes assembled\r\nb8 34 12 c3 \r\n');
@@ -11000,6 +11011,7 @@ async function checkHexDump(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: hd and hexdump -C display exact rows, skip regular or piped bytes and validate 32-bit offsets.');
   console.log('Passed: od displays octal and escaped ASCII bytes from a file or pipe.');
+  console.log('Passed: od collapses repeated full rows across reads and preserves offsets, partial rows, and verbose output.');
 }
 
 async function checkCompilerLimits(serial) {

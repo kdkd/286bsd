@@ -12,8 +12,9 @@ DESCRIPTION
     decimal, octal or hex offsets and -An to omit offsets.
 
     Use -j to skip bytes and -N to limit them. Both take decimal counts.
-    Offsets start at the beginning of the input. Repeated rows of up to
-    16 bytes always print, including with -v.
+    Offsets start at the beginning of the input. Each run of repeated
+    16-byte rows shows the first row and an asterisk. Use -v to print
+    every row.
 
     -t x1 selects hex bytes and -t u1 selects unsigned decimal bytes.
     -b and -t o1 select three-digit octal bytes.

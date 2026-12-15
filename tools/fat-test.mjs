@@ -600,7 +600,7 @@ try {
           return bytes.join(' ') + ' \r\n';
         });
         const odChecksum = createHash('md5').update(odRows.join('')).digest('hex');
-        await command('od -An -tx1 "/mnt/dos/DOCS/KEYS.BIN" | md5', '\r\n' + odChecksum + '\r\n');
+        await command('od -v -An -tx1 "/mnt/dos/DOCS/KEYS.BIN" | md5', '\r\n' + odChecksum + '\r\n');
         await command('echo -n AZ | od -A n -t u1 -', '\r\n65 90 \r\n');
         await command('echo -n ABCDEFGHIJKLMNOPQ | od -Ax -tx1',
           '\r\n0000000  41 42 43 44 45 46 47 48 49 4a 4b 4c 4d 4e 4f 50 \r\n0000010  51 \r\n0000011\r\n');
