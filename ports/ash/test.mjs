@@ -29,6 +29,20 @@ for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
   ['ash-case.sh', largeCase],
+  ['ash-assignment.sh', [
+    "seed='" + 'abcdefgh'.repeat(split ? 190 : 24) + "'",
+    'hold="$seed$seed"',
+    'test "$hold" = "$seed$seed" || exit 67',
+    'other="$hold$seed"',
+    'hold="$seed"',
+    'test "$other" = "$seed$seed$seed" && test "$hold" = "$seed" || exit 68',
+    'readonly hold',
+    '(hold="$other") 2>/dev/null && exit 69',
+    'test "$hold" = "$seed" || exit 70',
+    'unset other seed',
+    'echo long assignment passed',
+    '',
+  ].join('\n')],
   ['ash-printf.sh', [
     'command -v printf | grep -x printf || exit 54',
     "text='" + 'abc'.repeat(split ? 341 : 120) + "'",
@@ -244,6 +258,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'cat /usr/ash-sort.txt | sort -n | uniq -c'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', '/usr/ash /usr/ash-assignment.sh',
   '--command', '/usr/ash /usr/ash-printf.sh',
   '--command', '/usr/ash /usr/ash-trap-error.sh; test "$?" -eq 2',
   '--command', '/usr/ash /usr/ash-files.sh',
@@ -284,6 +299,7 @@ assert.match(output, /\r\n\/usr\/bin\/\r\n/);
 assert.match(output, /\r\nstandalone ls passed\r\n/);
 assert.match(output, /\r\nstandalone file commands passed\r\n/);
 assert.match(output, /\r\nbuiltin printf passed\r\n/);
+assert.match(output, /\r\nlong assignment passed\r\n/);
 assert.match(output, /\r\ntrap observed 2\r\n/);
 assert.doesNotMatch(output, /\r\nsurvived fatal redirection\r\n/);
 assert.match(output, /\r\nunchanged-stdout\r\n/);

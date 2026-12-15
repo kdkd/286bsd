@@ -846,3 +846,119 @@
 +++ b/builtins.table
 @@ -82,0 +83 @@
 +printfcmd	printf
+--- a/memalloc.c
++++ b/memalloc.c
+@@ -40,0 +41 @@
++#include <limits.h>
+@@ -207,3 +208,3 @@
+-growstackblock() {
+-	register char *p;
+-	int newlen = stacknleft * 2 + 100;
++growstackblock(void)
++{
++	struct stack_block *old = stackp, *prev, *block;
+@@ -211,2 +212,2 @@
+-	int oldlen = stacknleft;
+-	register struct stack_block *sp;
++	int oldlen = stacknleft, growth, limit, size;
++	int resize = old != &stackbase && oldspace == old->space;
+@@ -214,15 +215,18 @@
+-	if (stackp != &stackbase && stacknxt == stackp->space) {
+-		INTOFF;
+-		sp = stackp;
+-		stackp = sp->prev;
+-		sp = ckrealloc((pointer)sp, sizeof(struct stack_block) + newlen);
+-		sp->prev = stackp;
+-		stackp = sp;
+-		stacknxt = sp->space;
+-		stacknleft = newlen;
+-		INTON;
+-	} else {
+-		p = stalloc(newlen);
+-		bcopy(oldspace, p, oldlen);
+-		stacknxt = p;			/* free the space */
+-		stacknleft += newlen;		/* we just allocated */
++	/* Keep large expansion buffers close to the size they need. */
++	growth = oldlen < 1536 ? oldlen + 100 : 256;
++	limit = INT_MAX - (int)sizeof(*block) - oldlen;
++	if (growth > limit)
++		growth = limit & ~1;
++	if (growth < 4)
++		error("Out of space");
++
++	INTOFF;
++	prev = resize ? old->prev : old;
++	for (;;) {
++		size = sizeof(*block) + oldlen + growth;
++		block = resize ? realloc(old, size) : malloc(size);
++		if (block)
++			break;
++		if (growth < 8)
++			error("Out of space");
++		growth = (growth / 2) & ~1;
+@@ -229,0 +234,7 @@
++	block->prev = prev;
++	if (!resize)
++		bcopy(oldspace, block->space, oldlen);
++	stackp = block;
++	stacknxt = block->space;
++	stacknleft = oldlen + growth;
++	INTON;
+@@ -231,0 +243,7 @@
++/* Keep the string if the expansion owns the newest parser block. */
++char *
++take_stack_string(char *text, struct stackmark *mark)
++{
++	struct stack_block *block = stackp;
++	int length;
++	char *result;
+@@ -232,0 +251,11 @@
++	if (block == mark->stackp || text != block->space)
++		return NULL;
++	length = strlen(text) + 1;
++	INTOFF;
++	stackp = block->prev;
++	bcopy(text, block, length);
++	popstackmark(mark);
++	result = realloc(block, length);
++	INTON;
++	return result ? result : (char *)block;
++}
+@@ -233,0 +263,2 @@
++
++
+--- a/memalloc.h
++++ b/memalloc.h
+@@ -55,0 +56 @@
++char *take_stack_string(char *, struct stackmark *);
+--- a/eval.c
++++ b/eval.c
+@@ -653,0 +654,9 @@
++	if (!argc && !(flags & EV_BACKCMD) && !cmd->ncmd.backgnd &&
++	    !cmd->ncmd.redirect && varlist.list && !varlist.list->next) {
++		p = take_stack_string(varlist.list->text, &smark);
++		if (p) {
++			setvareq(p, 0);
++			goto out;
++		}
++	}
++
+--- a/var.c
++++ b/var.c
+@@ -44,0 +45 @@
++#include <stdlib.h>
+@@ -222,2 +223,4 @@
+-				int len = strchr(s, '=') - s;
+-				error("%.*s: is read only", len, s);
++				int len = strchr(vp->text, '=') - vp->text;
++				if (s != vp->text && !(flags & (VTEXTFIXED | VSTACK)))
++					ckfree(s);
++				error("%.*s: is read only", len, vp->text);
+@@ -242 +245,6 @@
+-	vp = ckmalloc(sizeof (*vp));
++	vp = malloc(sizeof (*vp));
++	if (!vp) {
++		if (!(flags & (VTEXTFIXED | VSTACK)))
++			ckfree(s);
++		error("Out of space");
++	}
