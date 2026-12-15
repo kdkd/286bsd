@@ -229,7 +229,10 @@ group_skip_redirect:
     jmp .ampersand
 .stdout_null:
     cmp byte [si], '>'
+    je .stdout_suffix
+    cmp byte [si], '|'
     jne .stdout_path
+.stdout_suffix:
     inc si
 .stdout_path:
     call skip_spaces
@@ -238,9 +241,16 @@ group_skip_redirect:
 .stderr:
     push si
     add si, 2
+    cmp byte [si], '|'
+    jne .stderr_target
+    inc si
+    call skip_spaces
+    jmp .quiet_path
+.stderr_target:
     call skip_spaces
     cmp byte [si], '&'
     je .stderr_number
+.quiet_path:
     mov dh, GROUP_QUIET
 .null_path:
     mov cl, [si]

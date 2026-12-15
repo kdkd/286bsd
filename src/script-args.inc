@@ -137,23 +137,24 @@ script_command_operand:
     jmp ok
 
 script_option_bit:
-    mov ah, SCRIPT_XTRACE
-    cmp al, 'x'
-    je .done
-    mov ah, SCRIPT_ERREXIT
-    cmp al, 'e'
-    je .done
-    mov ah, SCRIPT_NOUNSET
-    cmp al, 'u'
-    je .done
-    mov ah, SCRIPT_NOGLOB
-    cmp al, 'f'
-    je .done
-    mov ah, SCRIPT_ALLEXPORT
-    cmp al, 'a'
-    je .done
+    push bx
+    test al, al
+    jz .missing
+    mov bx, U(script_named_options)
+.next:
+    cmp word [bx], 0
+    jz .missing
+    cmp al, [bx+3]
+    je .found
+    add bx, 4
+    jmp .next
+.missing:
     stc
+    jmp .done
+.found:
+    mov ah, [bx+2]
 .done:
+    pop bx
     ret
 
 ; AX is a positional parameter index.
@@ -203,9 +204,7 @@ overlay_set:
 .options:
     jmp short script_change_options
 .usage:
-    say set_usage
-    mov ax, 2
-    ret
+    jmp set_usage_error
 
 ; Validate every option before updating the active script's flags.
 script_change_options:
@@ -307,5 +306,4 @@ shell_flags_value:
 %include "script-option-table.inc"
 script_option_table script_named_options
 
-set_usage db "usage: set ARG ... | set -- [ARG ...] | set [-+]aefux | set [-+]o [OPTION]",13,10,0
 script_shell_name db "sh",0

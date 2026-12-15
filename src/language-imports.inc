@@ -157,6 +157,7 @@ shell_import "language_script_results", script_results
 shell_import "language_dot_exit", dot_exit
 shell_import "language_script_stop", script_stop
 shell_import "language_set_list_variables", set_list_variables
+shell_import "language_set_usage_error", set_usage_error
 shell_import "language_script_stream", script_stream
 shell_import "language_script_stream_read", script_stream_read
 shell_import "language_script_test_context", script_test_context

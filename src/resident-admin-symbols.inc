@@ -12,10 +12,13 @@ resident_symbol "overlay_dhclient", overlay_dhclient
 resident_symbol "overlay_eval", overlay_eval
 resident_symbol "overlay_eval_restore", overlay_eval_restore
 resident_symbol "overlay_exec", overlay_exec
+resident_symbol "overlay_open_stdout_redirect", overlay_open_stdout_redirect
+resident_symbol "overlay_open_stderr_redirect", overlay_open_stderr_redirect
 resident_symbol "overlay_find", overlay_find
 resident_symbol "overlay_host", overlay_host
 resident_symbol "overlay_hostname", overlay_hostname
 resident_symbol "overlay_ifconfig", overlay_ifconfig
+resident_symbol "overlay_script_opts", overlay_script_opts
 resident_symbol "overlay_kill", overlay_kill
 resident_symbol "overlay_md5", overlay_md5
 resident_symbol "overlay_meminfo", overlay_meminfo

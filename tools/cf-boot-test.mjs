@@ -8465,8 +8465,8 @@ async function checkNamedScriptOptions(serial) {
   await withGuest(serial, async (_guest, expect, command) => {
     await expect(prompt);
     const types = await command("sh -c 'set -auo errexit ; echo modes=$- ; set -o ; set +o'", prompt);
-    assert.match(types, /\r\nmodes=aeu\r\nallexport on\r\nerrexit on\r\nnoglob off\r\nnounset on\r\npipefail off\r\nxtrace off\r\n/);
-    assert.match(types, /\r\nset -o allexport\r\nset -o errexit\r\nset \+o noglob\r\nset -o nounset\r\nset \+o pipefail\r\nset \+o xtrace\r\n/);
+    assert.match(types, /\r\nmodes=aeu\r\nnoclobber off\r\nallexport on\r\nerrexit on\r\nnoglob off\r\nnounset on\r\npipefail off\r\nxtrace off\r\n/);
+    assert.match(types, /\r\nset \+o noclobber\r\nset -o allexport\r\nset -o errexit\r\nset \+o noglob\r\nset -o nounset\r\nset \+o pipefail\r\nset \+o xtrace\r\n/);
     const valid = await command("sh -c 'set -o nounset ; set +o nounset ; echo modes=[$-]'", prompt);
     assert.match(valid, /\r\nmodes=\[\]\r\n/);
     const rejected = await command("sh -c 'set -u -o unrecognized || echo rejected ; echo modes=[$-]'", prompt);
@@ -8499,6 +8499,41 @@ async function checkNamedScriptOptions(serial) {
     await command('echo $?', '\r\n1\r\n');
   });
   console.log('Passed: named shell options preserve short flags, and pipefail applies to pipelines and command substitutions.');
+}
+
+async function checkNoclobber(serial) {
+  await withGuest(serial, async (_guest, expect, command) => {
+    const file = '/tmp/noclobber';
+    const fresh = '/tmp/noclobber-new';
+    const denied = 'sh: cannot create redirect target (noclobber)';
+    await expect(prompt);
+    await command(`echo original > ${file}`, prompt);
+    await command('set -o noclobber', prompt);
+    await command('echo modes=$-', '\r\nmodes=C\r\n');
+    await command('set +o', '\r\nset -o noclobber\r\n');
+    await command(`touch ${fresh} > ${file}`, denied);
+    await command('echo $?', '\r\n1\r\n');
+    await command(`test ! -e ${fresh} && echo preserved`, '\r\npreserved\r\n');
+    await command(`cat /no-such-file 2>${file}`, denied);
+    await command(`exec 3>${file}`, 'exec: cannot open redirection');
+    await command(`cat ${file}`, '\r\noriginal\r\n');
+    await command(`echo added >>${file}`, prompt);
+    await command(`cat ${file}`, '\r\noriginal\r\nadded\r\n');
+    await command(`cat /no-such-file > ${fresh} 2>&1`, prompt);
+    await command(`cat ${fresh}`, 'No such file');
+    await command(`echo forced | cat >|${fresh}`, prompt);
+    await command(`cat ${fresh}`, '\r\nforced\r\n');
+    await command(`cat /no-such-file 2>| ${file}`, prompt);
+    await command(`cat ${file}`, 'No such file');
+    await command(`exec 3>|${file}; echo numbered >&3; exec 3>&-`, prompt);
+    await command(`cat ${file}`, '\r\nnumbered\r\n');
+    await command('echo ignored >/dev/null 2>/dev/null', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    await command(`set +C; echo unlocked > ${file}`, prompt);
+    await command(`sh -C -c 'echo child > ${file}'`, denied);
+    await command(`cat ${file}`, '\r\nunlocked\r\n');
+  });
+  console.log('Passed: noclobber protects shell output, preserves append and device writes, and supports explicit overwrite.');
 }
 
 async function checkVariableListing(serial) {
@@ -12347,6 +12382,7 @@ try {
     await checkScriptErrexit(serial);
     await checkScriptNounset(serial);
     await checkNamedScriptOptions(serial);
+    await checkNoclobber(serial);
     await checkExitTraps(serial);
     await checkVariableListing(serial);
     await checkExtendedShellVariables(serial);

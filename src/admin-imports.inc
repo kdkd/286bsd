@@ -105,6 +105,9 @@ admin_import "print_number", print_number
 admin_import "print_space", print_space
 admin_import "print_term", print_term
 admin_import "redirect_path", redirect_path
+admin_import "redirect_append", redirect_append
+admin_import "redirect_error_path", redirect_error_path
+admin_import "redirect_error_fd", redirect_error_fd
 admin_import "resolve_path", resolve_path
 admin_import "root_buffer_a", root_buffer_a
 admin_import "same", same

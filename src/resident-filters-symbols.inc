@@ -6,6 +6,7 @@ resident_symbol "overlay_grep", overlay_grep
 resident_symbol "overlay_head", overlay_head
 resident_symbol "overlay_man", overlay_man
 resident_symbol "overlay_group_capture_error", overlay_group_capture_error
+resident_symbol "overlay_set_usage", overlay_set_usage
 resident_symbol "overlay_rev", overlay_rev
 resident_symbol "overlay_script_usage", overlay_script_usage
 resident_symbol "overlay_sed", overlay_sed
@@ -16,5 +17,4 @@ resident_symbol "overlay_tail", overlay_tail
 resident_symbol "overlay_tr", overlay_tr
 resident_symbol "overlay_uniq", overlay_uniq
 resident_symbol "overlay_whatis", overlay_whatis
-resident_symbol "overlay_script_opts", overlay_script_opts
 resident_symbol "overlay_script_here_error", overlay_script_here_error

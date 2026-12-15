@@ -58,51 +58,12 @@ search_found db 0
 %undef cmd_grep
 %undef cmd_strings
 
-%include "script-option-table.inc"
-script_option_table script_report_table
+overlay_set_usage:
+    say set_usage
+    mov ax, 2
+    ret
 
-; SI holds the report format and active flags.
-overlay_script_opts:
-    mov dx, si
-    push bp
-    mov bp, U(script_report_table)
-.next:
-    cmp word [ds:bp], 0
-    je .done
-    push dx
-    cmp dh, '+'
-    jne .name
-    mov si, U(script_option_disable)
-    test dl, [ds:bp+2]
-    jz .prefix
-    mov si, U(script_option_enable)
-.prefix:
-    call print
-.name:
-    mov si, [ds:bp]
-    call print
-    pop dx
-    push dx
-    mov si, U(newline)
-    cmp dh, '+'
-    je .suffix
-    mov si, U(script_option_off)
-    test dl, [ds:bp+2]
-    jz .suffix
-    mov si, U(script_option_on)
-.suffix:
-    call print
-    pop dx
-    add bp, 4
-    jmp .next
-.done:
-    pop bp
-    jmp ok
-
-script_option_on db " on",13,10,0
-script_option_off db " off",13,10,0
-script_option_enable db "set -o ",0
-script_option_disable db "set +o ",0
+set_usage db "usage: set [--] [ARG ...] | set [-+]Caefux | set [-+]o [OPTION]",13,10,0
 
 ; SI zero reports a here-document, one a quote, and two a continuation.
 overlay_script_here_error:

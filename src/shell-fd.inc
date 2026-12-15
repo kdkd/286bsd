@@ -15,12 +15,20 @@ overlay_exec:
     jne .usage
     cmp byte [si], '&'
     je .descriptor
-    mov cx, O_WRONLY | O_CREAT | O_TRUNC
+    xor cx, cx
     cmp byte [si], '>'
-    jne .open
+    jne .force
     inc si
-    mov cx, O_WRONLY | O_CREAT | O_APPEND
-    jmp short .open
+    mov cl, REDIRECT_APPEND
+    jmp .output
+.force:
+    cmp byte [si], '|'
+    jne .output
+    inc si
+    mov cl, REDIRECT_FORCE
+.output:
+    mov ch, 0x80              ; CL carries redirect flags instead of VFS flags.
+    jmp .open
 .input:
     cmp byte [si], '&'
     je .descriptor
@@ -41,7 +49,11 @@ overlay_exec:
     cmp byte [si], 0
     jne .usage
     mov si, dx
-    jmp short .resolve
+    test ch, 0x80
+    jz .resolve
+    mov al, cl
+    call open_redirect_file
+    jmp .open_result
 .stdin:
     ; Keep an inherited descriptor's offset, or pin the current pipe.
     mov si, [U(input_disk_path)]
@@ -68,6 +80,7 @@ overlay_exec:
     mov dx, U(path_buf)
 .open_file:
     sys SYS_FD_OPEN
+.open_result:
     test ax, ax
     js .open_error
     xor ax, ax
@@ -137,7 +150,7 @@ overlay_exec:
     mov ax, 2
     ret
 
-fd_exec_usage db "usage: exec N[<|<>|>|>>]FILE or N[<|>]&[M|-]",13,10,0
+fd_exec_usage db "usage: exec N <FILE, <>FILE, >FILE, >>FILE, >|FILE, or N[<|>]&[M|-]",13,10,0
 exec_open_error db "exec: cannot open redirection",13,10,0
 exec_duplicate_error db "exec: bad file descriptor",13,10,0
 exec_tty_path db "/dev/tty",0

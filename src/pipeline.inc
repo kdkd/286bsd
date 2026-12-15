@@ -627,20 +627,13 @@ run_final_command:
 ; Keep the output descriptor live while an inner pipeline uses capture.
 run_redirected_final:
     push si
-    mov si, [U(redirect_path)]
-    call resolve_path
-    mov dx, si
+    call open_stdout_redirect
     pop si
-    jc write_error
-    mov bx, VFS_FD_INTERNAL
-    mov cx, O_WRONLY | O_CREAT | O_TRUNC
-    test byte [U(redirect_append)], REDIRECT_APPEND
-    jz .open
-    mov cx, O_WRONLY | O_CREAT | O_APPEND
-.open:
-    sys SYS_FD_OPEN
     test ax, ax
-    js write_error
+    jns .opened
+    neg ax
+    ret
+.opened:
     push ax
     push word [U(stderr_to_null)]
     test byte [U(redirect_append)], REDIRECT_STDERR

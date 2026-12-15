@@ -173,9 +173,10 @@ overlay_command cmd_bracket, CF_PAGER_OVERLAY, overlay_bracket
 overlay_command cmd_export, 5, overlay_export
 overlay_command cmd_unset, 5, overlay_unset
 overlay_command cmd_shift, 1, overlay_shift
-overlay_command script_report_options, 2, overlay_script_opts
+overlay_command script_report_options, 3, overlay_script_opts
 overlay_command cmd_set, 5, overlay_set
 overlay_command set_list_variables, 3, overlay_set_variables
+overlay_command set_usage_error, 2, overlay_set_usage
 overlay_command shell_var_init, CF_FILES_OVERLAY, overlay_shell_var_init
 overlay_command shell_prompt_value, 3, overlay_shell_prompt_value
 overlay_command cmd_read, 5, overlay_read
@@ -214,7 +215,8 @@ overlay_command pipeline_overflow, 2, overlay_pipeline_full
 overlay_command group_capture_error, 2, overlay_group_capture_error
 overlay_command disk_input_error, CF_BUILD_OVERLAY, overlay_disk_input_error
 overlay_command expand_redirect_paths, 5, overlay_expand_redirect_paths
-overlay_command open_stderr_redirect, CF_PIPELINE_OVERLAY, overlay_open_stderr_redirect
+overlay_command open_stdout_redirect, 3, overlay_open_stdout_redirect
+overlay_command open_stderr_redirect, 3, overlay_open_stderr_redirect
 overlay_command make_check_current, CF_BUILD_OVERLAY, overlay_make_current
 overlay_command make_declared_phony, CF_BUILD_OVERLAY, overlay_make_declared_phony
 overlay_command make_load_manifest, CF_BUILD_OVERLAY, overlay_make_load_manifest

@@ -79,6 +79,10 @@ Use set +a to stop automatically exporting new variables. Variables
 already exported stay in the environment until unset.
 Use set -o pipefail or sh -o pipefail to propagate the rightmost nonzero
 status in a pipeline. With pipefail off, use the final command's status.
+Use set -C or set -o noclobber to protect existing files from output
+redirection. Use >| or 2>| to overwrite one explicitly. Appending with
+>> or 2>> and writing to devices such as /dev/null still work. Use set
++C to turn protection off. A script can opt in with sh -C.
 The final stage can be a parenthesized list of commands. Its commands
 share the pipeline input position and run with private shell variables.
 For example, cat FILE | (read HEADER; wc -l) counts the remaining lines.

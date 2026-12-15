@@ -206,8 +206,15 @@ parse_operators:
 %endif
 .redirect:
     cmp byte [si+1], '>'
-    jne .target
+    jne .override
     or byte [U(redirect_append)], REDIRECT_APPEND
+    jmp short .target
+.override:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [si+1], '|'
+    jne .target
+    or byte [U(redirect_append)], REDIRECT_FORCE
+%endif
 .target:
     mov [U(redirect_path)], dx
     mov si, dx
@@ -232,6 +239,13 @@ parse_operators:
     jne .error
 .stderr_suffix:
     add si, 2
+    cmp byte [si], '|'
+    jne .stderr_regular
+    inc si
+    mov byte [U(redirect_error_fd)], REDIRECT_ERROR_PATH | REDIRECT_FORCE
+    call skip_spaces
+    jmp .stderr_file
+.stderr_regular:
     call skip_spaces
     cmp byte [si], '&'
     je .stderr_descriptor
@@ -240,7 +254,7 @@ parse_operators:
     jne .stderr_file
     inc si
     call skip_spaces
-    or byte [U(redirect_error_fd)], REDIRECT_ERROR_APPEND
+    or byte [U(redirect_error_fd)], REDIRECT_APPEND
 .stderr_file:
     mov [U(redirect_error_path)], si
     call redirect_path_word
@@ -352,7 +366,7 @@ parse_operators:
     jmp .quoted_word
 .pipe_byte:
     cmp al, '|'
-    je .attached
+    je .pipe_or_force
     cmp al, '<'
     jne .quoted_word
     cmp byte [si], '&'
@@ -367,6 +381,20 @@ parse_operators:
     mov ah, [si-2]
     sub ah, '0'
     cmp ah, 9
+    jbe .quoted_word
+    jmp .attached
+.pipe_or_force:
+    ; Numbered exec output such as 3>|FILE stays in the command.
+    cmp byte [si-2], '>'
+    jne .attached
+    mov di, sp
+    mov di, [ss:di]
+    add di, 3
+    cmp di, si
+    jne .attached
+    mov ah, [si-3]
+    sub ah, '3'
+    cmp ah, VFS_FDS-1
     jbe .quoted_word
 .attached:
     add sp, 2
@@ -394,7 +422,12 @@ parse_operand:
     mov di, si
     inc di
     cmp byte [di], '>'
+%ifdef CF_COMMAND_OVERLAYS
+    je .redirect_suffix
+    cmp byte [di], '|'
+%endif
     jne .terminated
+.redirect_suffix:
     cmp al, '>'
     jne .word
     inc di

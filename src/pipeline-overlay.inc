@@ -273,49 +273,6 @@ line_write_code
 %undef cmd_write
 %undef cmd_append
 
-; Return the packed stderr route in AX and the owned descriptor in DX.
-; A negative AX is the shell status to return when opening a file fails.
-overlay_open_stderr_redirect:
-    xor dx, dx
-    mov al, [U(redirect_append)]
-    mov ah, [U(redirect_error_fd)]
-    test al, REDIRECT_STDERR
-    jnz .duplicate
-    test ah, REDIRECT_ERROR_PATH
-    jnz .open_path
-    xor al, al
-    ret
-.duplicate:
-    mov ah, [U(stdout_descriptor)]
-    shr ah, REDIRECT_FD_SHIFT
-    xor al, al
-    cmp ah, 2
-    jne .done
-    mov ax, [U(stderr_to_null)]
-.done:
-    ret
-.open_path:
-    mov si, [U(redirect_error_path)]
-    call resolve_path
-    jc .open_error
-    mov dx, si
-    mov bx, VFS_FD_INTERNAL
-    mov cx, O_WRONLY | O_CREAT | O_TRUNC
-    test byte [U(redirect_error_fd)], REDIRECT_ERROR_APPEND
-    jz .open
-    mov cx, O_WRONLY | O_CREAT | O_APPEND
-.open:
-    sys SYS_FD_OPEN
-    test ax, ax
-    js .open_error
-    mov dx, ax
-    shl ax, 8
-    ret
-.open_error:
-    call write_error
-    neg ax
-    ret
-
 overlay_list_error:
     say list_error_text
     ret

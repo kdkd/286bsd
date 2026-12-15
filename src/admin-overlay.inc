@@ -7,6 +7,52 @@
 %include "cpp-output.inc"
 %include "completion.inc"
 
+%include "script-option-table.inc"
+script_option_table script_report_table
+
+; SI holds the report format and active flags.
+overlay_script_opts:
+    mov dx, si
+    push bp
+    mov bp, U(script_report_table)
+.next:
+    cmp word [ds:bp], 0
+    je .done
+    push dx
+    cmp dh, '+'
+    jne .name
+    mov si, U(script_option_disable)
+    test dl, [ds:bp+2]
+    jz .prefix
+    mov si, U(script_option_enable)
+.prefix:
+    call print
+.name:
+    mov si, [ds:bp]
+    call print
+    pop dx
+    push dx
+    mov si, U(newline)
+    cmp dh, '+'
+    je .suffix
+    mov si, U(script_option_off)
+    test dl, [ds:bp+2]
+    jz .suffix
+    mov si, U(script_option_on)
+.suffix:
+    call print
+    pop dx
+    add bp, 4
+    jmp .next
+.done:
+    pop bp
+    jmp ok
+
+script_option_on db " on",13,10,0
+script_option_off db " off",13,10,0
+script_option_enable db "set -o ",0
+script_option_disable db "set +o ",0
+
 overlay_make_usage:
     say make_usage
     mov ax, 1
@@ -67,6 +113,7 @@ sleep_data
 %undef cmd_sleep
 %include "subshell-state.inc"
 %include "eval.inc"
+%include "redirect-open.inc"
 %include "shell-fd.inc"
 %define cmd_kill overlay_kill
 %include "kill-user.inc"
