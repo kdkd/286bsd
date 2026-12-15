@@ -125,7 +125,7 @@ script_command_operand:
     jmp .store
 .default_name:
     mov cx, si
-    mov si, U(script_shell_name)
+    mov si, U(script_default_name)
 .store:
     call overlay_script_args
     mov si, U(script_body)
@@ -140,7 +140,7 @@ script_option_bit:
     push bx
     test al, al
     jz .missing
-    mov bx, U(script_named_options)
+    mov bx, U(script_report_table)
 .next:
     cmp word [bx], 0
     jz .missing
@@ -157,26 +157,6 @@ script_option_bit:
     pop bx
     ret
 
-; AX is a positional parameter index.
-script_positional_value:
-    mov si, U(empty_string)
-    cmp word [U(script_arg_bytes)], 0
-    jne .active
-    test ax, ax
-    jnz .done
-    mov si, U(script_shell_name)
-.done:
-    ret
-.active:
-    cmp ax, [U(script_arg_count)]
-    jae .done
-    mov cx, ax
-    call script_first_arg
-    jcxz .done
-    jmp script_skip_args
-
-script_arg_access script_first_arg, script_skip_args
-
 overlay_set:
     cmp byte [si], 0
     je set_list_variables
@@ -190,10 +170,13 @@ overlay_set:
 .arguments:
     cmp byte [U(script_active)], 0
     je .usage
-    push si
-    xor ax, ax
-    call script_positional_value
-    pop cx
+    mov cx, si
+    mov si, U(script_default_name)
+    cmp word [U(script_arg_bytes)], 0
+    je .store
+    mov si, U(shell_vars)+SHELL_VAR_BYTES
+    sub si, [U(script_arg_bytes)]
+.store:
     jmp overlay_script_args
 .operand:
     mov al, [si]
@@ -244,7 +227,7 @@ script_change_options:
 .show:
     mov [U(script_options)], dl
     mov si, dx
-    jmp script_report_options
+    jmp overlay_script_opts
 .apply:
     cmp dh, '-'
     je .enable
@@ -258,7 +241,7 @@ script_change_options:
     jmp overlay_set.usage
 
 script_named_mask:
-    mov di, U(script_named_options)
+    mov di, U(script_report_table)
 .next:
     mov bx, [di]
     test bx, bx
@@ -281,29 +264,4 @@ script_named_mask:
     stc
     ret
 
-shell_flags_value:
-    mov di, U(var_value)
-    mov al, [U(script_options)]
-    mov bx, U(script_named_options)
-.next:
-    cmp word [bx], 0
-    je .done
-    test al, [bx+2]
-    jz .skip
-    mov ah, [bx+3]
-    test ah, ah
-    jz .skip
-    mov [di], ah
-    inc di
-.skip:
-    add bx, 4
-    jmp .next
-.done:
-    mov byte [di], 0
-    mov si, U(var_value)
-    ret
-
-%include "script-option-table.inc"
-script_option_table script_named_options
-
-script_shell_name db "sh",0
+script_default_name db "sh",0

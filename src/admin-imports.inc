@@ -163,3 +163,19 @@ admin_import "tftp_request_area", tftp_request_area
 admin_import "update_file", update_file
 %endif
 admin_import "script_arg_reserved", script_arg_reserved
+admin_import "script_depth", script_depth
+admin_import "script_cr", script_cr
+admin_import "script_loop_next", script_loop_next
+admin_import "script_stream_read", script_stream_read
+admin_import "script_test_context", script_test_context
+admin_import "last_status", last_status
+admin_import "script_parse", script_parse
+admin_import "pipe_index", pipe_index
+admin_import "script_body", script_body
+admin_import "shell_decode_word", shell_decode_word
+admin_import "set_list_variables", set_list_variables
+admin_import "substitution_active", substitution_active
+admin_import "substitute_syntax", substitute_syntax
+admin_import "shell_vars", shell_vars
+admin_import "set_usage_error", set_usage_error
+admin_import "script_arg_count", script_arg_count

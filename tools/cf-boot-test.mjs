@@ -12613,6 +12613,7 @@ try {
   const flowScript = join(scratch, 'flow.sh');
   const hereScript = join(scratch, 'here.sh');
   const hereBad = join(scratch, 'here-bad.sh');
+  const caseBad = join(scratch, 'case-bad.sh');
   const argsScript = join(scratch, 'args.sh');
   const shiftScript = join(scratch, 'shift.sh');
   const wrongScript = join(scratch, 'wrong.sh');
@@ -12687,6 +12688,10 @@ try {
       'unset CC HERE_CHUNK', '',
     ].join('\r\n'));
     writeFileSync(hereBad, 'cat > /spool/here-partial << STOP\nnever complete\n');
+    writeFileSync(caseBad, [
+      'case example in', 'example)', "VALUE='", 'x'.repeat(120), 'y'.repeat(120), "'",
+      'echo unreachable', ';;', 'esac', '',
+    ].join('\n'));
     writeFileSync(argsScript, [
       '#!/bin/sh', ...Array.from({ length: 40 }, () => '# ' + 'comment '.repeat(12)),
       'echo "name=$0 first=[$1] second=[$2] count=$#"',
@@ -12873,6 +12878,7 @@ try {
     const clean = readFileSync(disk);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here.sh', hereScript]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'here-bad.sh', hereBad]);
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'case-bad.sh', caseBad]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'args script', argsScript]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'shift script', shiftScript]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'wrong-script', wrongScript]);
@@ -12889,6 +12895,11 @@ try {
       await command('sh /spool/here-bad.sh', 'sh: invalid, incomplete, or oversized here-document');
       await command('echo $?', '\r\n2\r\n');
       await command('cat /spool/here-partial', 'No such file');
+      await command('CASE_PARENT=preserved', prompt);
+      const malformedCase = await command('sh /spool/case-bad.sh', 'sh: invalid or incomplete if block, case or for');
+      assert.doesNotMatch(malformedCase, /faulted|unreachable/);
+      await command('echo "$?:$CASE_PARENT"', '\r\n2:preserved\r\n');
+      await command('unset CASE_PARENT', prompt);
       for (const prefix of ['', 'sh ']) {
         const script = await command(prefix + '"/spool/args script" "two words" ""', '\r\nempty default\r\n');
         assert.match(script, /\r\nname=\/spool\/args script first=\[two words\] second=\[\] count=2\r\n/);

@@ -9,6 +9,7 @@
 
 %include "script-option-table.inc"
 script_option_table script_report_table
+%include "script-args.inc"
 
 ; SI holds the report format and active flags.
 overlay_script_opts:
@@ -68,13 +69,8 @@ overlay_substitute_report:
 
 substitution_error db "sh: invalid command substitution or long output",13,10,0
 
-overlay_script_conditional_error:
-    mov byte [U(script_stop)], 1
-    say script_conditional_msg
-    mov ax, 2
-    ret
-
-script_conditional_msg db "sh: invalid or incomplete if block, case or for",13,10,0
+%include "script-errors.inc"
+script_conditional_failure overlay_script_conditional_error
 
 overlay_native_arguments_error:
     say exec_usage

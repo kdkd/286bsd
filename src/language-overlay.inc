@@ -6,6 +6,10 @@ case_joined equ cc_source+SCRIPT_JOIN_SCRATCH_OFFSET
 %assign ASSIGNMENT_BYTES 1920
 shell_long_text equ cc_source
 script_brace_text equ case_joined+ASSIGNMENT_BYTES
+%include "script-errors.inc"
+%define script_conditional_error language_conditional_error
+script_conditional_failure language_conditional_error
+%include "script-store-args.inc"
 %include "shell-vars.inc"
 overlay_function_store:
     ; A successful overlay load returns zero in AX.
@@ -28,10 +32,10 @@ overlay_function_store:
 %include "script-case.inc"
 %include "script-for.inc"
 %include "script-here-parse.inc"
-%include "script-args.inc"
 %include "script-trap.inc"
 %include "getopts.inc"
 %include "read.inc"
 %define cmd_env overlay_env
 %include "env.inc"
 %undef cmd_env
+%undef script_conditional_error

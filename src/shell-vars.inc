@@ -880,6 +880,53 @@ shell_number_value:
     mov si, U(var_value)
     ret
 
+; AX is a positional parameter index.
+script_positional_value:
+    mov si, U(empty_string)
+    cmp word [U(script_arg_bytes)], 0
+    jne .active
+    test ax, ax
+    jnz .done
+    mov si, U(script_shell_name)
+.done:
+    ret
+.active:
+    cmp ax, [U(script_arg_count)]
+    jae .done
+    mov cx, ax
+    call script_first_arg
+    jcxz .done
+    jmp script_skip_args
+
+script_arg_access script_first_arg, script_skip_args
+
+shell_flags_value:
+    mov di, U(var_value)
+    mov al, [U(script_options)]
+    mov bx, U(script_named_options)
+.next:
+    cmp word [bx], 0
+    je .done
+    test al, [bx+2]
+    jz .skip
+    mov ah, [bx+3]
+    test ah, ah
+    jz .skip
+    mov [di], ah
+    inc di
+.skip:
+    add bx, 4
+    jmp .next
+.done:
+    mov byte [di], 0
+    mov si, U(var_value)
+    ret
+
+%include "script-option-table.inc"
+script_option_table script_named_options
+
+script_shell_name db "sh",0
+
 %include "shell-arithmetic.inc"
 
 overlay_export:
