@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const [scratch, program] = process.argv.slice(2);
+const disk = join(scratch, 'disk.img');
+
+function put(name, path) {
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+}
+
+put('ash', program);
+for (const [name, content] of [
+  ['ash-test.sh', `for item in first second; do
+    echo "loop $item"
+done
+echo 286 | (read value; echo "pipe $value")
+case "$(echo case-data)" in
+    case-data) echo command substitution passed ;;
+    *) exit 21 ;;
+esac
+export PROOF=child-environment
+/usr/ash-child one
+result=$?
+echo "native exit $result"
+test "$result" = 42 || exit 22
+echo plain >/usr/ash-output
+read value </usr/ash-output
+test "$value" = plain || exit 23
+read value <<EOF
+here document
+EOF
+test "$value" = 'here document' || exit 24
+cd /usr && pwd
+trap 'echo exit trap' 0
+`],
+  ['ash-child.c', `#include <stdio.h>
+#include <stdlib.h>
+int main(int argc, char **argv)
+{
+    if (argc != 2) return 1;
+    puts(argv[1]);
+    puts(getenv("PROOF"));
+    return 42;
+}
+`],
+]) {
+  const path = join(scratch, name);
+  writeFileSync(path, content);
+  put(name, path);
+}
+
+const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image', disk, '--ram', '4M',
+  '--command', 'cc -o /usr/ash-child /usr/ash-child.c',
+  '--command', '/usr/ash -c "echo native Almquist shell"',
+  '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', 'cat /usr/ash-output',
+  '--check-status',
+], { encoding: 'latin1' });
+assert.match(output, /\r\nnative Almquist shell\r\n/);
+assert.match(output, /\r\nloop first\r\nloop second\r\npipe 286\r\ncommand substitution passed\r\n/);
+assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
+assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);
+assert.match(output, /\r\nplain\r\n/);
+console.log('Passed: ash runs loops, pipelines, substitution, external commands, redirection and an exit trap.');

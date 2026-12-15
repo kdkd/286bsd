@@ -1,0 +1,56 @@
+NODE ?= node
+NASM ?= nasm
+HOST_CC ?= cc
+IA16_CC ?= ia16-elf-gcc
+IA16_LD ?= ia16-elf-ld
+
+BUILD ?= build/ia16-ash
+SHELL_IMAGE ?= build/shell-cf-split.bin
+UPSTREAM = vendor/elks-0.9.2/ash
+PORT = ports/ash
+FLAGS = -std=gnu89 -DSHELL -D_MINIX -D_POSIX_SOURCE -Dlint \
+	-march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
+	-Os -ffreestanding -ffunction-sections -fdata-sections
+SOURCES = builtins.c cd.c dirent.c error.c eval.c exec.c expand.c input.c \
+	jobs.c mail.c main.c memalloc.c miscbltin.c mystring.c nodes.c \
+	options.c parser.c redir.c show.c signames.c syntax.c trap.c output.c var.c
+
+.PHONY: all
+all: $(BUILD)/ash $(BUILD)/LICENSE
+
+$(BUILD)/LICENSE: $(UPSTREAM)/bltin/LICENSE
+	@mkdir -p "$(BUILD)"
+	cp "$<" "$@"
+
+$(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compat.c \
+	$(wildcard $(PORT)/include/*.h $(PORT)/include/sys/*.h $(UPSTREAM)/* $(UPSTREAM)/bltin/*) \
+	tools/ia16.mjs $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
+	@mkdir -p "$(BUILD)"
+	@set -e; work=$$(mktemp -d "$(BUILD)/ash.XXXXXX"); \
+	    trap 'rm -rf "$$work"' EXIT; \
+	    cp -R "$(UPSTREAM)/." "$$work/"; \
+	    patch -s -t -p1 -d "$$work" < "$(PORT)/286bsd.patch"; \
+	    (cd "$$work" && \
+	        $(HOST_CC) -std=gnu89 -O2 -o mkinit mkinit.c && \
+	        $(HOST_CC) -std=gnu89 -O2 -o mknodes mknodes.c && \
+	        $(HOST_CC) -std=gnu89 -O2 -fsigned-char -o mksyntax mksyntax.c && \
+	        sh mktokens && sh mkbuiltins shell.h builtins.table && \
+	        ./mknodes nodetypes nodes.c.pat && ./mksyntax && \
+	        ./mkinit true $(SOURCES) && (cd bltin && sh mkexpr)); \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" --large-text --heap-bss --stack=8192; \
+	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/crt.o" "$$work/layout/crt.asm"; \
+	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/setjmp.o" "$$work/layout/setjmp.asm"; \
+	    for source in $(SOURCES) init.c bltin/echo.c bltin/expr.c bltin/regexp.c bltin/operators.c \
+	            layout/environment.c layout/ctype.c layout/assert.c; do \
+	        object=$$(basename "$$source" .c).o; \
+	        $(IA16_CC) $(FLAGS) -I"$$work" -I"$(PORT)/include" -I"$$work/layout/include" \
+	            -Irootfs/usr/include -include "$(PORT)/include/compat.h" \
+	            -c "$$work/$$source" -o "$$work/$$object"; \
+	    done; \
+	    $(IA16_CC) $(FLAGS) -I"$(PORT)/include" -I"$$work/layout/include" -Irootfs/usr/include \
+	        -c "$(PORT)/compat.c" -o "$$work/compat.o"; \
+	    runtime=$$($(IA16_CC) $(FLAGS) -print-libgcc-file-name); \
+	    $(IA16_LD) --gc-sections -u ash_copyright -T "$$work/layout/286bsd.ld" \
+	        -o "$$work/ash.elf" "$$work/"*.o "$$runtime"; \
+	    $(NODE) tools/ia16.mjs pack "$(SHELL_IMAGE)" "$$work/ash.elf" "$$work/ash"; \
+	    mv "$$work/ash" "$@"

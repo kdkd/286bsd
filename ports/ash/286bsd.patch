@@ -1,0 +1,455 @@
+--- a/bltin/expr.c
++++ b/bltin/expr.c
+@@ -273,7 +273,6 @@
+       struct filestat *fs;
+       {
+       int i;
+-      struct stat st1, st2;
+ 
+       switch (op) {
+       case NOT:
+@@ -289,10 +288,7 @@
+       case ISEXEC:
+ 	    i = 01;
+ permission:
+-	    if (fs->stat.st_uid == geteuid())
+-		  i <<= 6;
+-	    else if (fs->stat.st_gid == getegid())
+-		  i <<= 3;
++	    i *= 0111;
+ 	    goto filebit;	/* true if (stat.st_mode & i) != 0 */
+       case ISFILE:
+ 	    i = S_IFREG;
+@@ -340,14 +336,7 @@
+ 	    sp->type = INTEGER;
+ 	    break;
+       case NEWER:
+-	    if (stat(sp->u.string, &st1) != 0) {
+-		  sp->u.num = 0;
+-	    } else if (stat((sp + 1)->u.string, &st2) != 0) {
+-		  sp->u.num = 1;
+-	    } else {
+-		  sp->u.num = st1.st_mtime >= st2.st_mtime;
+-	    }
+-	    sp->type = INTEGER;
++	    error("file time comparison is unavailable");
+ 	    break;
+       case ISTTY:
+ 	    sp->u.num = isatty(sp->u.num);
+--- a/builtins.table
++++ b/builtins.table
+@@ -70,7 +70,7 @@
+ #linecmd 	line
+ localcmd 	local
+ #nlechocmd	nlecho
+-#pwdcmd		pwd
++pwdcmd		pwd
+ readcmd 	read
+ returncmd	return
+ setcmd		set
+@@ -78,6 +78,5 @@
+ shiftcmd	shift
+ trapcmd 	trap
+ truecmd 	: true false
+-umaskcmd	umask
+ unsetcmd	unset
+ waitcmd 	wait
+--- a/cd.c
++++ b/cd.c
+@@ -54,6 +54,7 @@
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #include <errno.h>
++#include <limits.h>
+ #include <unistd.h>
+ 
+ 
+@@ -308,66 +309,14 @@
+ }
+ 
+ 
+-#if NOT_YET
+ int
+-pwdcmd(argc, argv)  char **argv; {
+-	getpwd();
+-	out1str(curdir);
+-	out1c('\n');
+-	return 0;
+-}
+-
+-
+-
+-/*
+- * Run /bin/pwd to find out what the current directory is.  We suppress
+- * interrupts throughout most of this, but the user can still break out
+- * of it by killing the pwd program.  If we already know the current
+- * directory, this routine returns immediately.
+- */
++pwdcmd(int argc, char **argv)
++{
++    char path[PATH_MAX];
+ 
+-STATIC void
+-getpwd() {
+-	char buf[PATH_MAX];
+-	char *p;
+-	int i;
+-	int status;
+-	struct job *jp;
+-	int pip[2];
+-
+-	if (curdir)
+-		return;
+-	INTOFF;
+-	if (pipe(pip) < 0)
+-		error("Pipe call failed");
+-	jp = makejob((union node *)NULL, 1);
+-	if (forkshell(jp, (union node *)NULL, FORK_NOJOB) == 0) {
+-		close(pip[0]);
+-		if (pip[1] != 1) {
+-			close(1);
+-			copyfd(pip[1], 1);
+-			close(pip[1]);
+-		}
+-		execl("/bin/pwd", "pwd", (char *)0);
+-		error("Cannot exec /bin/pwd");
+-	}
+-	close(pip[1]);
+-	pip[1] = -1;
+-	p = buf;
+-	while ((i = read(pip[0], p, buf + PATH_MAX - p)) > 0
+-	     || i == -1 && errno == EINTR) {
+-		if (i > 0)
+-			p += i;
+-	}
+-	close(pip[0]);
+-	pip[0] = -1;
+-	status = waitforjob(jp);
+-	if (status != 0)
+-		error((char *)0);
+-	if (i < 0 || p == buf || p[-1] != '\n')
+-		error("pwd command failed");
+-	p[-1] = '\0';
+-	curdir = savestr(buf);
+-	INTON;
++    if (!getcwd(path, sizeof(path)))
++        error("cannot read the working directory");
++    out1str(path);
++    out1c('\n');
++    return 0;
+ }
+-#endif
+--- a/eval.c
++++ b/eval.c
+@@ -473,14 +473,14 @@
+ 			INTON;
+ 			if (prevfd > 0) {
+ 				close(0);
+-				copyfd(prevfd, 0);
++				dup2(prevfd, 0);
+ 				close(prevfd);
+ 			}
+ 			if (pip[1] >= 0) {
+ 				close(pip[0]);
+ 				if (pip[1] != 1) {
+ 					close(1);
+-					copyfd(pip[1], 1);
++					dup2(pip[1], 1);
+ 					close(pip[1]);
+ 				}
+ 			}
+@@ -537,7 +537,7 @@
+ 			close(pip[0]);
+ 			if (pip[1] != 1) {
+ 				close(1);
+-				copyfd(pip[1], 1);
++				dup2(pip[1], 1);
+ 				close(pip[1]);
+ 			}
+ 			evaltree(n, EV_EXIT);
+@@ -685,7 +685,7 @@
+ 			close(pip[0]);
+ 			if (pip[1] != 1) {
+ 				close(1);
+-				copyfd(pip[1], 1);
++				dup2(pip[1], 1);
+ 				close(pip[1]);
+ 			}
+ 		}
+--- a/exec.c
++++ b/exec.c
+@@ -489,30 +489,8 @@
+ 			stunalloc(fullname);
+ 			goto success;
+ 		}
+-		if (statb.st_uid == geteuid()) {
+-			if ((statb.st_mode & 0100) == 0)
+-				goto loop;
+-		} else if (statb.st_gid == getegid()) {
+-			if ((statb.st_mode & 010) == 0)
+-				goto loop;
+-		} else {
+-#if __minix_vmd || defined(BSD)
+-			gid_t group_list[NGROUPS_MAX];
+-			int ngroups, i;
+-
+-			ngroups = getgroups(NGROUPS_MAX, group_list);
+-
+-			for (i = 0; i < ngroups; i++) {
+-				if (statb.st_gid == group_list[i]) break;
+-			}
+-			if (i < ngroups) {
+-				if ((statb.st_mode & 010) == 0)
+-					goto loop;
+-			} else
+-#endif
+-			if ((statb.st_mode & 01) == 0)
+-				goto loop;
+-		}
++		if ((statb.st_mode & 0777) && !(statb.st_mode & 0111))
++			goto loop;
+ 		TRACE(("searchexec \"%s\" returns \"%s\"\n", name, fullname));
+ 		INTOFF;
+ 		cmdp = cmdlookup(name, 1);
+--- a/input.c
++++ b/input.c
+@@ -51,6 +51,7 @@
+ #include <unistd.h>
+ #include "syntax.h"
+ #include "input.h"
++#include "options.h"
+ #include "output.h"
+ #include "memalloc.h"
+ #include "error.h"
+@@ -244,7 +245,10 @@
+ 	 * This changed p which was kept in SI
+ 	 * Now assigning p *after* the read() call
+ 	 */
+-	i = read(parsefile->fd, parsefile->buf, BUFSIZ);
++	if (iflag && parsefile->fd == STDIN_FILENO && isatty(STDIN_FILENO))
++		i = ash_read_command(parsefile->buf, BUFSIZ);
++	else
++		i = read(parsefile->fd, parsefile->buf, BUFSIZ);
+ 	p = parsenextc = parsefile->buf;
+ 	if (i <= 0) {
+                 if (i < 0) {
+@@ -330,18 +334,10 @@
+ 	register char *fname;
+ 	{
+ 	int fd;
+-	int fd2;
+ 
+ 	INTOFF;
+ 	if ((fd = open(fname, O_RDONLY)) < 0)
+ 		error("Can't open %s", fname);
+-	if (fd < 10) {
+-		fd2 = copyfd(fd, 10);
+-		close(fd);
+-		if (fd2 < 0)
+-			error("Out of file descriptors");
+-		fd = fd2;
+-	}
+ 	setinputfd(fd, push);
+ 	INTON;
+ }
+@@ -354,7 +350,6 @@
+ 
+ void
+ setinputfd(fd, push) {
+-	(void) fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
+ 	if (push) {
+ 		pushfile();
+ 		parsefile->buf = ckmalloc(BUFSIZ);
+--- a/jobs.c
++++ b/jobs.c
+@@ -834,10 +834,7 @@
+ 	}
+ 	return wait(status);
+ #elif POSIX
+-	int flags = WUNTRACED;
+-	if (block == 0)
+-		flags |= WNOHANG;
+-	return waitpid(-1, status, flags);
++	return waitpid(-1, status, block ? 0 : WNOHANG);
+ #else
+ 	if (block == 0)
+ 		return 0;
+--- a/parser.c
++++ b/parser.c
+@@ -42,7 +42,7 @@
+ #include "parser.h"
+ #include "nodes.h"
+ #include "expand.h"	/* defines rmescapes() */
+-#include "redir.h"	/* defines copyfd() */
++#include "redir.h"
+ #include "syntax.h"
+ #include "options.h"
+ #include "input.h"
+--- a/redir.c
++++ b/redir.c
+@@ -54,6 +54,7 @@
+ #include <sys/types.h>
+ #include <signal.h>
+ #include <fcntl.h>
++#include <sys/stat.h>
+ #include <errno.h>
+ #include <limits.h>
+ #include <string.h>
+@@ -96,6 +97,8 @@
+  * stdout, is saved in memory.
+  */
+ 
++static int savefd(int);
++
+ void
+ redirect(redir, flags)
+ 	union node *redir;
+@@ -121,7 +124,7 @@
+ 		fd = n->nfile.fd;
+ 		if ((flags & REDIR_PUSH) && sv->renamed[fd] == EMPTY) {
+ 			INTOFF;
+-			if ((i = copyfd(fd, 10)) != EMPTY) {
++			if ((i = savefd(fd)) != EMPTY) {
+ 				sv->renamed[fd] = i;
+ 				close(fd);
+ 			}
+@@ -168,7 +171,7 @@
+ 			error("cannot open %s: %s", fname, errmsg(errno, E_OPEN));
+ movefd:
+ 		if (f != fd) {
+-			copyfd(f, fd);
++			dup2(f, fd);
+ 			close(f);
+ 		}
+ 		break;
+@@ -200,7 +203,7 @@
+ 			if (memory[redir->ndup.dupfd])
+ 				memory[fd] = 1;
+ 			else
+-				copyfd(redir->ndup.dupfd, fd);
++				dup2(redir->ndup.dupfd, fd);
+ 		}
+ 		break;
+ 	case NHERE:
+@@ -273,7 +276,7 @@
+ 				fd0_redirected--;
+ 			close(i);
+ 			if (rp->renamed[i] >= 0) {
+-				copyfd(rp->renamed[i], i);
++				dup2(rp->renamed[i], i);
+ 				close(rp->renamed[i]);
+ 			}
+ 		}
+@@ -327,42 +330,19 @@
+ 
+ 
+ 
+-/*
+- * Copy a file descriptor, like the F_DUPFD option of fcntl.  Returns -1
+- * if the source file descriptor is closed, EMPTY if there are no unused
+- * file descriptors left.
+- */
++/* Save the current handle for a builtin redirection. */
++static int
++savefd(int from)
++{
++    struct stat status;
++    int saved = dup(from);
+ 
+-int
+-copyfd(from, to) {
+-#ifdef F_DUPFD
+-	int newfd;
+-
+-	newfd = fcntl(from, F_DUPFD, to);
+-	if (newfd < 0 && errno == EMFILE)
+-		return EMPTY;
+-	return newfd;
+-#else
+-	char toclose[32];
+-	int i;
+-	int newfd;
+-	int e;
+-
+-	for (i = 0 ; i < to ; i++)
+-		toclose[i] = 0;
+-	INTOFF;
+-	while ((newfd = dup(from)) >= 0 && newfd < to)
+-		toclose[newfd] = 1;
+-	e = errno;
+-	for (i = 0 ; i < to ; i++) {
+-		if (toclose[i])
+-			close(i);
+-	}
+-	INTON;
+-	if (newfd < 0 && e == EMFILE)
+-		return EMPTY;
+-	return newfd;
+-#endif
++    if (saved >= 0) return saved;
++    if (isatty(from)) {
++        saved = open("/dev/tty", from == 0 ? O_RDONLY : O_WRONLY);
++        return saved < 0 ? EMPTY : saved;
++    }
++    return fstat(from, &status) == 0 ? EMPTY : -1;
+ }
+ 
+ /* Return true if fd 0 has already been redirected at least once.  */
+--- a/redir.h
++++ b/redir.h
+@@ -45,12 +45,10 @@
+ void redirect(union node *, int);
+ void popredir(void);
+ void clearredir(void);
+-int copyfd(int, int);
+ int fd0_redirected_p(void);
+ #else
+ void redirect();
+ void popredir();
+ void clearredir();
+-int copyfd();
+ int fd0_redirected_p();
+ #endif
+--- a/shell.h
++++ b/shell.h
+@@ -59,7 +59,7 @@
+  */
+ 
+ #define JOBS	  0
+-#define JOBSP	  1
++#define JOBSP	  0
+ #define SYMLINKS  0
+ #define DIRENT	  1
+ #define UDIR	  0
+@@ -67,7 +67,7 @@
+ #define USEGETPW  0
+ #define ATTY	  0
+ #define READLINE  0
+-#define LINENOISE 1
++#define LINENOISE 0
+ /* #define BSD */
+ #define POSIX	  1
+ #define MAIL      0
+--- a/var.c
++++ b/var.c
+@@ -112,15 +112,13 @@
+ #ifdef mkinit
+ INCLUDE "var.h"
+ INIT {
+-	char **envp;
+-	extern char **environ;
++	size_t offset = 0;
++	const char *name, *value;
++	extern const char *__ia16_env_next(size_t *, const char **);
+ 
+ 	initvar();
+-	for (envp = environ ; *envp ; envp++) {
+-		if (strchr(*envp, '=')) {
+-			setvareq(*envp, VEXPORT|VTEXTFIXED);
+-		}
+-	}
++	while ((name = __ia16_env_next(&offset, &value)) != NULL)
++		setvar((char *)name, (char *)value, VEXPORT);
+ }
+ #endif
+ 

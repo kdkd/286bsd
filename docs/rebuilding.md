@@ -683,6 +683,9 @@ when run.
 The [GCC IA-16 guide](ia16.md) covers cross-builds, the startup object,
 and the compact and extended executable formats.
 
+The optional [Almquist shell](../ports/ash/README.md) runs on CF systems
+with extended memory.
+
 ## Program network clients and servers
 
 The native networking reference covers sockets, DNS, and polling.
