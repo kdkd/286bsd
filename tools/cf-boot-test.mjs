@@ -13653,6 +13653,7 @@ try {
       await command('cat /spool/renamed-high/payload', 'No such file');
     });
     bytes.writeUInt32LE(partitionSectors, 458);
+    writeFileSync(disk, bytes);
     console.log('Passed: the host and kernel reject the wide spool when the partition is declared too small.');
   }
   if (shell) {
