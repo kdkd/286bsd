@@ -19,6 +19,9 @@ DESCRIPTION
      object name is the source's basename with .o in place of .c.
      Link objects and C sources together by omitting -c.
 
+     Programs using getopt from <unistd.h> can link with
+     /usr/src/ports/subc/getopt.c or a SubC object built from it.
+
      Scratch assembly files go under /usr/tmp and are removed when
      the command finishes. A failed build preserves the previous
      output file.

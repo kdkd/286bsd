@@ -682,6 +682,7 @@ function writeSourceTree(fd, {
       file(join(subcDir, name), source + '/' + name);
     }
     file('ports/subc/example.c', source + '/sample.c');
+    file('ports/subc/getopt.c', source + '/getopt.c');
     file('vendor/subc-20220127/CC0', source + '/CC0');
     tree(join(subcDir, 'include'), source + '/include');
     records.push({ path: '/usr/bin/subc', kind: 7, content: readFileSync(join(subcDir, 'subc')) });

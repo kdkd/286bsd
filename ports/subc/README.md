@@ -122,6 +122,16 @@ Use `subcc -c main.c` to write `main.o` and compile each source
 independently. Link the resulting text-form SubC objects with
 `subcc -o example main.o helper.o`.
 
+For a program that includes `<unistd.h>` and calls `getopt`, build the
+option parser with the program.
+
+```sh
+subcc -o example main.c /usr/src/ports/subc/getopt.c
+```
+
+You can also compile `getopt.c` once with `subcc -c` and link `getopt.o`
+into each program that uses it.
+
 `make test-subcc-configure` runs the bundled GNU Autoconf 2.13 example
 with `CC=subcc`, then builds, runs, and stages the resulting program.
 
