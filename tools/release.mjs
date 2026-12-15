@@ -736,12 +736,12 @@ async function packagePrograms(image, seed, names, {
     await command('make', 'cc: wrote site-port');
     await command('make install', '/usr/local/bin/site-port');
     await command('test -w /usr/local/bin && echo site-directory', '\r\nsite-directory\r\n');
-    await command('site-port', '\r\nsite program\r\n');
+    await command('site-po\t', '\r\nsite program\r\n');
     await command('cd /root && rm -r /usr/site-build /usr/local/bin/site-port');
     await command('rmdir /usr/local/bin /usr/local');
     await command('echo $?', '\r\n0\r\n');
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
-    await command('life -n 4 | cksum', '\r\n1951545130 559\r\n');
+    await command('lif\t-n 4 | cksum', '\r\n1951545130 559\r\n');
     await command('which shutdown', '\r\n/sbin/shutdown\r\n');
     await command("printf 'first\\nold\\nlast\\n' > /usr/patch-old");
     await command("printf '2c2\\n< old\\n---\\n> new\\n' > /usr/patch-delta");

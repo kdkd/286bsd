@@ -9,8 +9,12 @@ admin_import "cc_id_char", cc_id_char
 admin_import "cc_aliases", cc_aliases
 admin_import "cc_macros", cc_macros
 admin_import "COMMAND_ENTRY_BYTES", COMMAND_ENTRY_BYTES
+admin_import "FS_EXECUTABLE", FS_EXECUTABLE
+admin_import "FS_SPOOL_EXECUTABLE", FS_SPOOL_EXECUTABLE
 admin_import "LINE_MAX", LINE_MAX
 admin_import "command_short_name", command_short_name
+admin_import "completion_list_directory", completion_list_directory
+admin_import "completion_simple_name", completion_simple_name
 admin_import "mount_run_script", mount_run_script
 admin_import "commands", commands
 admin_import "ed_buffer", ed_buffer

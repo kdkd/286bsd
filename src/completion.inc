@@ -49,12 +49,48 @@ complete_line:
 .command:
     call command_short_name
     test di, di
+%ifdef CF_COMMAND_OVERLAYS
+    jz .programs
+%else
     jz .append
+%endif
     mov si, di
     xor dx, dx                 ; a command name needs a space before its arguments
     call completion_entry
     add bx, COMMAND_ENTRY_BYTES
     jmp .command
+%ifdef CF_COMMAND_OVERLAYS
+.programs:
+    cmp byte [U(exec_path_set)], 0
+    je .append
+    cmp word [U(completion_length)], 0
+    je .append
+    mov word [U(listing_consumer)], U(completion_executable)
+    call refresh_files
+    mov si, U(exec_path)
+.directory:
+    mov di, si
+.path_byte:
+    mov al, [di]
+    test al, al
+    jz .list_path
+    cmp al, ':'
+    je .list_path
+    inc di
+    jmp .path_byte
+.list_path:
+    mov byte [di], 0
+    push ax
+    push di
+    call completion_list_directory
+    pop di
+    pop ax
+    stosb
+    mov si, di
+    test al, al
+    jnz .directory
+    jmp short .append
+%endif
 .files:
     mov di, U(man_path)
     mov si, bp
@@ -66,20 +102,21 @@ complete_line:
     mov byte [di], 0
     call refresh_files
     mov si, U(man_path)
+%ifdef CF_COMMAND_OVERLAYS
+    mov word [U(listing_consumer)], U(completion_entry)
+    call completion_list_directory
+    jmp short .append
+%else
     call resolve_path
     jc .done
     call lookup_directory
     jc .done
     mov word [U(listing_consumer)], U(completion_entry)
     mov si, U(man_path)
-%ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(ls_directory_only)], 0
-    call ls_list
-%else
     call cmd_ls
 %endif
-    mov word [U(listing_consumer)], 0
 .append:
+    mov word [U(listing_consumer)], 0
     cmp word [U(completion_matches)], 0
     je .done
     mov si, U(completion_suffix)
@@ -120,6 +157,18 @@ complete_line:
 .done:
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; Fixed commands were already considered. Disk entries must be executable.
+completion_executable:
+    cmp dx, FS_EXECUTABLE
+    je .match
+    cmp dx, FS_SPOOL_EXECUTABLE
+    jne ok
+.match:
+    call completion_simple_name
+    jc ok
+    xor dx, dx
+%endif
 ; Keep only the longest common suffix shared by the matching entries.
 completion_entry:
     pusha
@@ -130,9 +179,9 @@ completion_entry:
     jne .done
 .matches:
     mov di, U(completion_suffix)
-    inc word [U(completion_matches)]
-    cmp word [U(completion_matches)], 1
+    cmp word [U(completion_matches)], 0
     jne .common
+    inc word [U(completion_matches)]
     mov [U(completion_kind)], dx
     call copy_string
     jmp .done
@@ -146,6 +195,7 @@ completion_entry:
     jmp .done
 .cut:
     mov byte [di], 0
+    mov word [U(completion_matches)], 2
 .done:
     popa
     xor ax, ax

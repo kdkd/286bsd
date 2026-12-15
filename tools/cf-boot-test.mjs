@@ -13170,6 +13170,24 @@ try {
       await command('write /spool/projects/notes/guide2 second', prompt);
       const completed = await command('ca\t/spool/proj\tno\tgu\t2\t', '\r\nsecond\r\n');
       assert.match(completed, /cat \/spool\/projects\/notes\/guide2\r\n/);
+      if (shell) {
+        await command('mkdir /usr/tab-commands', prompt);
+        await command('write /tmp/tab-command.c int main(void){puts("completed a local command");return 17;}', prompt);
+        await command('cc -o /usr/tab-commands/site-tool /tmp/tab-command.c', 'cc: wrote /usr/tab-commands/site-tool');
+        await command('write /usr/tab-commands/site-topic text file', prompt);
+        await command('cp /usr/tab-commands/site-tool "/usr/tab-commands/site-tool;notes"', prompt);
+        await command('chmod +x "/usr/tab-commands/site-tool;notes"', prompt);
+        await command('TAB_PATH=$PATH; cd /usr', prompt);
+        await command('export PATH=missing:tab-commands:tab-commands:/usr/bin', prompt);
+        await command('site-to\toperand', '\r\ncompleted a local command\r\n');
+        await command('echo $?', '\r\n17\r\n');
+        await command('echo "$PATH"', '\r\nmissing:tab-commands:tab-commands:/usr/bin\r\n');
+        await command('cd tab-commands; export PATH=:/usr/bin', prompt);
+        await command('site-to\toperand', '\r\ncompleted a local command\r\n');
+        await command('cd /root; PATH=$TAB_PATH; unset TAB_PATH', prompt);
+        await command('rm -r /usr/tab-commands /tmp/tab-command.c', prompt);
+        console.log('Passed: Tab completes executable names on PATH, including relative and repeated entries.');
+      }
       await command('rm /spool/projects/notes/guide2', prompt);
       await command('browse /spool/projects', 'Enter Open', false);
       await command('', '\x1b[H/spool/projects/notes\r\n', false);

@@ -501,6 +501,25 @@ command_short_name:
 %endif
 %ifdef CF_COMMAND_OVERLAYS
 %include "script-trace.inc"
+
+; Command completion inserts unquoted text into the interactive line.
+completion_simple_name:
+    push si
+.byte:
+    lodsb
+    test al, al
+    jz .done
+    cmp al, '.'
+    je .byte
+    cmp al, '-'
+    je .byte
+    cmp al, '+'
+    je .byte
+    call cc_id_char
+    jnc .byte
+.done:
+    pop si
+    ret
 %endif
 
 print_char:

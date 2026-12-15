@@ -883,7 +883,9 @@ The root console can set its search path on boot from `/root/rc`.
 Other accounts can set their own startup commands in `.profile` in their
 home directory. It runs after login on VGA or Telnet, once per session.
 At the prompt, Tab completes built-in commands and file or directory names
-at the end of the line. If several names match, it extends the common prefix.
+at the end of the line. The disk-loaded shell also completes executable names
+in PATH, including bundled commands and programs installed in `/usr/local/bin`.
+If several names match, it extends the common prefix.
 Telnet negotiates terminal type and window size. `more` uses the terminal
 height. Press Space to advance a page, Enter to advance one line, or `q`
 to quit. With the disk-loaded shell, press `b` to move back a page.

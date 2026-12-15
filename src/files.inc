@@ -196,6 +196,16 @@ cmd_ls:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
+; Completion has a listing consumer ready and accepts directory operands only.
+completion_list_directory:
+    call resolve_path
+    jc ls_scan_error
+    call lookup_directory
+    jc ls_scan_error
+    mov si, U(path_buf)
+    mov byte [U(ls_directory_only)], 0
+    jmp ls_list
+
 ls_scan_error:
     mov ax, 1
     ret
