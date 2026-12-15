@@ -79,6 +79,7 @@ release-xtide:
 
 .PHONY: ia16-bc ia16-comm ia16-dc ia16-ee ia16-env ia16-gunzip ia16-logger ia16-lua ia16-m4 ia16-pathchk ia16-pr ia16-sort ia16-units ia16-wump test-ia16-ee test-ia16-gunzip test-ia16-lua test-ia16-m4 test-ia16-sort test-ia16-wump
 .PHONY: ia16-indent test-ia16-indent
+.PHONY: ia16-yacc test-ia16-yacc
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
@@ -149,6 +150,14 @@ ia16-units: build/shell-cf-split.bin
 
 ia16-wump: build/shell-cf-split.bin
 	$(MAKE) -f ports/wump/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+ia16-yacc: build/shell-cf-split.bin
+	$(MAKE) -f ports/yacc/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+test-ia16-yacc: ia16-yacc
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
+	    QEMU="$(QEMU)" $(NODE) ports/yacc/test.mjs "$$scratch" build/ia16-yacc/yacc
 
 test-ia16-wump: ia16-wump
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \

@@ -1,0 +1,736 @@
+--- a/defs.h
++++ b/defs.h
+@@ -41,6 +41,7 @@
+ #include <assert.h>
+ #include <ctype.h>
+ #include <err.h>
++#include <limits.h>
+ #include <stdio.h>
+ 
+ 
+@@ -63,10 +64,10 @@
+ #define	MAXSHORT	32767
+ #define MINSHORT	-32768
+ #define MAXTABLE	32500
+-#define BITS_PER_WORD	32
++#define BITS_PER_WORD	(CHAR_BIT * sizeof(unsigned))
+ #define	WORDSIZE(n)	(((n)+(BITS_PER_WORD-1))/BITS_PER_WORD)
+-#define	BIT(r, n)	((((r)[(n)>>5])>>((n)&31))&1)
+-#define	SETBIT(r, n)	((r)[(n)>>5]|=((unsigned)1<<((n)&31)))
++#define	BIT(r, n)	((((r)[(unsigned)(n)/BITS_PER_WORD])>>((unsigned)(n)%BITS_PER_WORD))&1)
++#define	SETBIT(r, n)	((r)[(unsigned)(n)/BITS_PER_WORD]|=((unsigned)1<<((unsigned)(n)%BITS_PER_WORD)))
+ 
+ 
+ /*  character names  */
+@@ -220,6 +221,7 @@
+ /* global variables */
+ 
+ extern char dflag;
++extern char nativeflag;
+ extern char lflag;
+ extern char rflag;
+ extern char tflag;
+@@ -232,19 +234,17 @@
+ extern int lineno;
+ extern int outline;
+ 
+-extern char *banner[];
+-extern char *tables[];
+-extern char *header[];
+-extern char *body[];
+-extern char *trailer[];
+-
+-extern char *action_file_name;
++extern const char *const native_head[], *const native_tail[];
++extern const char *const banner[];
++extern const char *const tables[];
++extern const char *const header[];
++extern const char *const body[];
++extern const char *const trailer[];
++
+ extern char *code_file_name;
+ extern char *defines_file_name;
+ extern char *input_file_name;
+ extern char *output_file_name;
+-extern char *text_file_name;
+-extern char *union_file_name;
+ extern char *verbose_file_name;
+ 
+ extern FILE *action_file;
+@@ -360,4 +360,4 @@
+ void untyped_rhs __P((int, char *));
+ void used_reserved __P((char *));
+ void verbose __P((void));
+-void write_section __P((char **));
++void write_section __P((const char *const *));
+--- a/main.c
++++ b/main.c
+@@ -48,13 +48,13 @@
+ 	"$Id: main.c,v 1.1.1.1.8.2 1998/03/08 14:52:41 jkh Exp $";
+ #endif /* not lint */
+ 
+-#include <signal.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
+ #include "defs.h"
+ 
+ char dflag;
++char nativeflag;
+ char lflag;
+ char rflag;
+ char tflag;
+@@ -62,18 +62,14 @@
+ 
+ char *symbol_prefix;
+ char *file_prefix = "y";
+-char *temp_form = "yacc.XXXXXXX";
+ 
+ int lineno;
+ int outline;
+ 
+-char *action_file_name;
+ char *code_file_name;
+ char *defines_file_name;
+ char *input_file_name = "";
+ char *output_file_name;
+-char *text_file_name;
+-char *union_file_name;
+ char *verbose_file_name;
+ 
+ FILE *action_file;	/*  a temp file, used to save actions associated    */
+@@ -111,9 +107,7 @@
+ 
+ static void create_file_names __P((void));
+ static void getargs __P((int, char **));
+-static void onintr __P((int));
+ static void open_files __P((void));
+-static void set_signals __P((void));
+ static void usage __P((void));
+ 
+ 
+@@ -121,36 +115,15 @@
+ done(k)
+ int k;
+ {
+-    if (action_file) { fclose(action_file); unlink(action_file_name); }
+-    if (text_file) { fclose(text_file); unlink(text_file_name); }
+-    if (union_file) { fclose(union_file); unlink(union_file_name); }
++    if (action_file) fclose(action_file);
++    if (text_file) fclose(text_file);
++    if (union_file) fclose(union_file);
++    if (defines_file && (fflush(defines_file) || ferror(defines_file))) k = 1;
++    if (verbose_file && (fflush(verbose_file) || ferror(verbose_file))) k = 1;
++    if (code_file && (fflush(code_file) || ferror(code_file))) k = 1;
++    if (output_file && output_file != code_file &&
++	(fflush(output_file) || ferror(output_file))) k = 1;
+     exit(k);
+-}
+-
+-
+-static void
+-onintr(signo)
+-	int signo;
+-{
+-    done(1);
+-}
+-
+-
+-static void
+-set_signals()
+-{
+-#ifdef SIGINT
+-    if (signal(SIGINT, SIG_IGN) != SIG_IGN)
+-	signal(SIGINT, onintr);
+-#endif
+-#ifdef SIGTERM
+-    if (signal(SIGTERM, SIG_IGN) != SIG_IGN)
+-	signal(SIGTERM, onintr);
+-#endif
+-#ifdef SIGHUP
+-    if (signal(SIGHUP, SIG_IGN) != SIG_IGN)
+-	signal(SIGHUP, onintr);
+-#endif
+ }
+ 
+ 
+@@ -158,7 +131,7 @@
+ usage()
+ {
+     fprintf(stderr, "%s\n%s\n",
+-		"usage: yacc [-dlrtv] [-b file_prefix] [-o output_filename]",
++		"usage: yacc [-Ndlrtv] [-b file_prefix] [-o output_filename]",
+ 		"            [-p symbol_prefix] filename");
+     exit(1);
+ }
+@@ -226,6 +199,10 @@
+ 	    rflag = 1;
+ 	    break;
+ 
++	case 'N':
++	    nativeflag = 1;
++	    break;
++
+ 	case 't':
+ 	    tflag = 1;
+ 	    break;
+@@ -257,6 +234,10 @@
+ 		rflag = 1;
+ 		break;
+ 
++	    case 'N':
++	        nativeflag = 1;
++	        break;
++
+ 	    case 't':
+ 		tflag = 1;
+ 		break;
+@@ -297,43 +278,7 @@
+ static void
+ create_file_names()
+ {
+-    int i, len;
+-    char *tmpdir;
+-
+-    tmpdir = getenv("TMPDIR");
+-    if (tmpdir == 0) tmpdir = "/tmp";
+-
+-    len = strlen(tmpdir);
+-    i = len + 13;
+-    if (len && tmpdir[len-1] != '/')
+-	++i;
+-
+-    action_file_name = MALLOC(i);
+-    if (action_file_name == 0) no_space();
+-    text_file_name = MALLOC(i);
+-    if (text_file_name == 0) no_space();
+-    union_file_name = MALLOC(i);
+-    if (union_file_name == 0) no_space();
+-
+-    strcpy(action_file_name, tmpdir);
+-    strcpy(text_file_name, tmpdir);
+-    strcpy(union_file_name, tmpdir);
+-
+-    if (len && tmpdir[len - 1] != '/')
+-    {
+-	action_file_name[len] = '/';
+-	text_file_name[len] = '/';
+-	union_file_name[len] = '/';
+-	++len;
+-    }
+-
+-    strcpy(action_file_name + len, temp_form);
+-    strcpy(text_file_name + len, temp_form);
+-    strcpy(union_file_name + len, temp_form);
+-
+-    action_file_name[len + 5] = 'a';
+-    text_file_name[len + 5] = 't';
+-    union_file_name[len + 5] = 'u';
++    int len;
+ 
+     if (output_file_name != 0)
+     {
+@@ -417,8 +362,6 @@
+ static void
+ open_files()
+ {
+-    int fd;
+-
+     create_file_names();
+ 
+     if (input_file == 0)
+@@ -428,28 +371,12 @@
+ 	    open_error(input_file_name);
+     }
+ 
+-    fd = mkstemp(action_file_name);
+-    if (fd < 0 || (action_file = fdopen(fd, "w")) == NULL) {
+-        if (fd >= 0)
+-	    close(fd);
+-	open_error(action_file_name);
+-    }
+-    fd = mkstemp(text_file_name);
+-    if (fd < 0 || (text_file = fdopen(fd, "w")) == NULL) {
+-        if (fd >= 0)
+-	    close(fd);
+-	open_error(text_file_name);
+-    }
+-    fd = mkstemp(union_file_name);
+-    if (fd < 0 || (union_file = fdopen(fd, "w")) == NULL) {
+-        if (fd >= 0)
+-	    close(fd);
+-	open_error(union_file_name);
+-    }
+-
+-    text_file = fopen(text_file_name, "w");
+-    if (text_file == 0)
+-	open_error(text_file_name);
++    action_file = tmpfile();
++    if (action_file == NULL)
++	open_error("temporary action file");
++    text_file = tmpfile();
++    if (text_file == NULL)
++	open_error("temporary text file");
+ 
+     if (vflag)
+     {
+@@ -460,12 +387,9 @@
+ 
+     if (dflag)
+     {
+-	defines_file = fopen(defines_file_name, "w");
+-	if (defines_file == 0)
+-	    open_error(defines_file_name);
+-	union_file = fopen(union_file_name, "w");
++	union_file = tmpfile();
+ 	if (union_file ==  0)
+-	    open_error(union_file_name);
++	    open_error("temporary union file");
+     }
+ 
+     output_file = fopen(output_file_name, "w");
+@@ -488,14 +412,22 @@
+ int argc;
+ char *argv[];
+ {
+-    set_signals();
+     getargs(argc, argv);
++    if (nativeflag && (rflag || tflag || symbol_prefix))
++	fatal("-N uses a single parser file and the default symbol prefix");
+     open_files();
+     reader();
+     lr0();
+     lalr();
+     make_parser();
+     verbose();
++    if (verbose_file) {
++	int failed = ferror(verbose_file);
++	failed |= fclose(verbose_file) != 0;
++	verbose_file = NULL;
++	if (failed)
++	    fatal("could not write state report");
++    }
+     output();
+     done(0);
+     /*NOTREACHED*/
+--- a/output.c
++++ b/output.c
+@@ -55,6 +55,7 @@
+ static void output_base __P((void));
+ static void output_check __P((void));
+ static void output_debug __P((void));
++static void output_native_tables(void);
+ static void output_defines __P((void));
+ static void output_prefix __P((void));
+ static void output_rule_data __P((void));
+@@ -80,6 +81,7 @@
+ static short *order;
+ static short *base;
+ static short *pos;
++static short *native_goto;
+ static int maxtable;
+ static short *table;
+ static short *check;
+@@ -93,13 +95,26 @@
+     free_itemsets();
+     free_shifts();
+     free_reductions();
+-    output_prefix();
+-    output_stored_text();
++    if (nativeflag)
++	symbol_prefix = "yy";
++    else {
++	output_prefix();
++	output_stored_text();
++    }
+     output_defines();
+-    output_rule_data();
+-    output_yydefred();
++    if (!nativeflag) {
++	output_rule_data();
++	output_yydefred();
++    }
+     output_actions();
+     free_parser();
++    if (nativeflag) {
++	write_section(native_head);
++	output_semantic_actions();
++	write_section(native_tail);
++	output_trailing_text();
++	return;
++    }
+     output_debug();
+     output_stype();
+     if (rflag) write_section(tables);
+@@ -271,9 +286,17 @@
+ 
+     sort_actions();
+     pack_table();
+-    output_base();
+-    output_table();
+-    output_check();
++    if (nativeflag) {
++	output_native_tables();
++	FREE(base);
++	FREE(table);
++	FREE(check);
++	FREE(native_goto);
++    } else {
++	output_base();
++	output_table();
++	output_check();
++    }
+ }
+ 
+ 
+@@ -369,6 +392,17 @@
+ 
+     state_count = NEW2(nstates, short);
+ 
++    if (nativeflag) {
++	native_goto = NEW2(nvars - 1, short);
++	for (i = start_symbol + 1; i < nsyms; ++i) {
++	    k = default_goto(i);
++	    native_goto[i - start_symbol - 1] = k;
++	    save_column(i, k);
++	}
++	FREE(state_count);
++	return;
++    }
++
+     k = default_goto(start_symbol + 1);
+     fprintf(output_file, "const short %sdgoto[] = {%40d,", symbol_prefix, k);
+     save_column(start_symbol + 1, k);
+@@ -693,6 +727,61 @@
+ 
+ 
+ 
++/*
++ * The native compiler has a small global initializer area. Emit one
++ * array with row offsets, then share the packed actions and checks as
++ * sorted triples of table index, symbol, and action.
++ */
++static void
++output_native_tables(void)
++{
++    int i, j, output_index = 0, rules = nrules - 2, pairs = 0;
++    int counts[] = {rules, rules, nstates, nvars - 1, nstates, nstates,
++	nvars - 1, 0};
++    unsigned long total = sizeof counts / sizeof counts[0];
++
++    for (i = 0; i <= high; ++i)
++	if (check[i] >= 0)
++	    ++pairs;
++    for (i = 0; i < sizeof counts / sizeof counts[0]; ++i)
++	total += counts[i];
++    total += 3UL * pairs;
++    if (total > MAXSHORT)
++	fatal("native parser tables are too large");
++
++    fprintf(code_file, "#define YYPAIRS %d\n#define YYFINAL %d\n",
++	pairs, final_state);
++    outline += 2;
++    output_stored_text();
++    fprintf(code_file, "int yydata[%lu] = {", total);
++    j = sizeof counts / sizeof counts[0];
++    for (i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
++	fprintf(code_file, "%d,", j);
++	j += counts[i];
++    }
++
++#define NATIVE_WORD(value) do { \
++    if (output_index++ % 12 == 0) { putc('\n', code_file); ++outline; } \
++    fprintf(code_file, "%d,", (int)(value)); \
++} while (0)
++    NATIVE_WORD(symbol_value[start_symbol]);
++    for (i = 3; i < nrules; ++i) NATIVE_WORD(symbol_value[rlhs[i]]);
++    NATIVE_WORD(2);
++    for (i = 3; i < nrules; ++i) NATIVE_WORD(rrhs[i + 1] - rrhs[i] - 1);
++    for (i = 0; i < nstates; ++i) NATIVE_WORD(defred[i] ? defred[i] - 2 : 0);
++    for (i = 0; i < nvars - 1; ++i) NATIVE_WORD(native_goto[i]);
++    for (i = 0; i < nvectors - 1; ++i) NATIVE_WORD(base[i]);
++    for (i = 0; i <= high; ++i)
++	if (check[i] >= 0) {
++	    NATIVE_WORD(i);
++	    NATIVE_WORD(check[i]);
++	    NATIVE_WORD(table[i]);
++	}
++#undef NATIVE_WORD
++    fputs("\n};\n", code_file);
++    outline += 2;
++}
++
+ static void
+ output_base()
+ {
+@@ -862,6 +951,12 @@
+ {
+     register int c, i;
+     register char *s;
++
++    if (dflag) {
++	defines_file = fopen(defines_file_name, "w");
++	if (!defines_file)
++	    open_error(defines_file_name);
++    }
+ 
+     for (i = 2; i < ntokens; ++i)
+     {
+@@ -899,9 +994,8 @@
+ 
+     if (dflag && unionized)
+     {
+-	fclose(union_file);
+-	union_file = fopen(union_file_name, "r");
+-	if (union_file == NULL) open_error(union_file_name);
++	if (fflush(union_file) || fseek(union_file, 0L, SEEK_SET))
++	    open_error("temporary union file");
+ 	while ((c = getc(union_file)) != EOF)
+ 	    putc(c, defines_file);
+ 	fprintf(defines_file, " YYSTYPE;\nextern YYSTYPE %slval;\n",
+@@ -916,10 +1010,8 @@
+     register int c;
+     register FILE *in, *out;
+ 
+-    fclose(text_file);
+-    text_file = fopen(text_file_name, "r");
+-    if (text_file == NULL)
+-	open_error(text_file_name);
++    if (fflush(text_file) || fseek(text_file, 0L, SEEK_SET))
++	    open_error("temporary text file");
+     in = text_file;
+     if ((c = getc(in)) == EOF)
+ 	return;
+@@ -1229,10 +1321,8 @@
+     register int c, last;
+     register FILE *out;
+ 
+-    fclose(action_file);
+-    action_file = fopen(action_file_name, "r");
+-    if (action_file == NULL)
+-	open_error(action_file_name);
++    if (fflush(action_file) || fseek(action_file, 0L, SEEK_SET))
++	    open_error("temporary action file");
+ 
+     if ((c = getc(action_file)) == EOF)
+ 	return;
+--- a/reader.c
++++ b/reader.c
+@@ -1219,7 +1219,7 @@
+     register bucket *bp, **bpp;
+ 
+     assert(cache);
+-    sprintf(cache, "$$%d", ++gensym);
++    snprintf(cache, 8, "$$%d", ++gensym);
+     bp = make_bucket(cache);
+     last_symbol->next = bp;
+     last_symbol = bp;
+@@ -1292,7 +1292,7 @@
+ 	insert_empty_rule();
+     last_was_action = 1;
+ 
+-    fprintf(f, "case %d:\n", nrules - 2);
++    fprintf(f, nativeflag ? "if (rule == %d) {\n" : "case %d:\n", nrules - 2);
+     if (!lflag)
+ 	fprintf(f, line_format, lineno, input_file_name);
+     if (*cptr == '=') ++cptr;
+@@ -1404,7 +1404,7 @@
+ 
+     case ';':
+ 	if (depth > 0) goto loop;
+-	fprintf(f, "\nbreak;\n");
++	fputs(nativeflag ? "\n}\n" : "\nbreak;\n", f);
+ 	return;
+ 
+     case '{':
+@@ -1413,7 +1413,7 @@
+ 
+     case '}':
+ 	if (--depth > 0) goto loop;
+-	fprintf(f, "\nbreak;\n");
++	fputs(nativeflag ? "\n}\n" : "\nbreak;\n", f);
+ 	return;
+ 
+     case '\'':
+@@ -1863,9 +1863,11 @@
+ void
+ reader()
+ {
+-    write_section(banner);
++    if (!nativeflag) write_section(banner);
+     create_symbol_table();
+     read_declarations();
++    if (nativeflag && (unionized || ntags))
++	fatal("-N supports int semantic values");
+     read_grammar();
+     free_symbol_table();
+     free_tags();
+--- a/skeleton.c
++++ b/skeleton.c
+@@ -54,7 +54,7 @@
+ /*  the body either are not useful outside of semantic actions or	*/
+ /*  are conditional.							*/
+ 
+-char *banner[] =
++const char *const banner[] =
+ {
+     "#ifndef lint",
+     "static char const yysccsid[] = \"@(#)yaccpar	1.9 (Berkeley) 02/21/93\";",
+@@ -85,7 +85,7 @@
+ };
+ 
+ 
+-char *tables[] =
++const char *const tables[] =
+ {
+     "extern const short yylhs[];",
+     "extern const short yylen[];",
+@@ -104,7 +104,7 @@
+ };
+ 
+ 
+-char *header[] =
++const char *const header[] =
+ {
+     "#ifdef YYSTACKSIZE",
+     "#undef YYMAXDEPTH",
+@@ -134,7 +134,7 @@
+ };
+ 
+ 
+-char *body[] =
++const char *const body[] =
+ {
+     "/* allocate initial stack or double stack size, up to YYMAXDEPTH */",
+     "static int yygrowstack()",
+@@ -310,7 +310,7 @@
+ };
+ 
+ 
+-char *trailer[] =
++const char *const trailer[] =
+ {
+     "    }",
+     "    yyssp -= yym;",
+@@ -373,23 +373,105 @@
+ 
+ 
+ void
+-write_section(section)
+-char *section[];
+-{
+-    register int c;
+-    register int i;
+-    register char *s;
+-    register FILE *f;
+-
+-    f = code_file;
+-    for (i = 0; (s = section[i]); ++i)
++write_section(const char *const *section)
++{
++    for (; *section; ++section)
+     {
+ 	++outline;
+-	while ((c = *s))
+-	{
+-	    putc(c, f);
+-	    ++s;
+-	}
+-	putc('\n', f);
++	if (fputs(*section, code_file) < 0 || putc('\n', code_file) == EOF)
++	    fatal("could not write parser source");
+     }
+ }
++
++const char *const native_head[] =
++{
++    "int yylex(void);",
++    "void yyerror(const char *);",
++    "int yylval;",
++    "",
++    "static int yynum(int row, int index)",
++    "{",
++    "    return yydata[yydata[row] + index];",
++    "}",
++    "",
++    "static int yyfind(int base, int symbol)",
++    "{",
++    "    int index, slot, left = 0, right = YYPAIRS;",
++    "    if (!base) return -1;",
++    "    index = base + symbol;",
++    "    while (left < right) {",
++    "        slot = (left + right) / 2;",
++    "        if (yynum(7, 3 * slot) < index)",
++    "            left = slot + 1;",
++    "        else",
++    "            right = slot;",
++    "    }",
++    "    slot = 3 * left;",
++    "    if (left == YYPAIRS || yynum(7, slot) != index || yynum(7, slot + 1) != symbol)",
++    "        return -1;",
++    "    return yynum(7, slot + 2);",
++    "}",
++    "",
++    "int yyparse(void)",
++    "{",
++    "    int states[64], values[64], top = 0, token = -1;",
++    "    int state, next, rule, length, lhs, yyval;",
++    "    int *yyvsp;",
++    "",
++    "    states[0] = 0;",
++    "    values[0] = 0;",
++    "    for (;;) {",
++    "        state = states[top];",
++    "        rule = yynum(2, state);",
++    "        if (!rule) {",
++    "            if (token < 0) token = yylex();",
++    "            if (token < 0) token = 0;",
++    "            next = yyfind(yynum(4, state), token);",
++    "            if (next >= 0) {",
++    "                if (top == 63) {",
++    "                    yyerror(\"parser stack overflow\");",
++    "                    return 2;",
++    "                }",
++    "                top++;",
++    "                states[top] = next;",
++    "                values[top] = yylval;",
++    "                token = -1;",
++    "                continue;",
++    "            }",
++    "            rule = yyfind(yynum(5, state), token);",
++    "            if (rule < 0) {",
++    "                yyerror(\"syntax error\");",
++    "                return 1;",
++    "            }",
++    "        }",
++    "        length = yynum(1, rule);",
++    "        yyval = 0;",
++    "        if (length) yyval = values[top + 1 - length];",
++    "        yyvsp = &values[top];",
++    0
++};
++
++const char *const native_tail[] =
++{
++    "        top -= length;",
++    "        lhs = yynum(0, rule);",
++    "        state = states[top];",
++    "        if (state == 0 && lhs == 0) {",
++    "            if (token < 0) token = yylex();",
++    "            if (token <= 0) return 0;",
++    "            next = YYFINAL;",
++    "        } else {",
++    "            next = yyfind(yynum(6, lhs), state);",
++    "            if (next < 0) next = yynum(3, lhs);",
++    "        }",
++    "        if (top == 63) {",
++    "            yyerror(\"parser stack overflow\");",
++    "            return 2;",
++    "        }",
++    "        top++;",
++    "        states[top] = next;",
++    "        values[top] = yyval;",
++    "    }",
++    "}",
++    0
++};

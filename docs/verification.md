@@ -229,6 +229,14 @@ The QEMU test also exercises a long C string, verifies backups and
 execute modes, and checks that broken input leaves the existing output
 intact.
 
+Berkeley `yacc` generates the same C source, token header, and state
+report as FreeBSD 2.2.8 for the calculator fixture. That includes
+separate code and table files with `-r`. The `-N` mode fits the same
+grammar into the native C compiler. QEMU with 4 MiB and DOSBox-X with
+its 80286 CPU model both compiled and ran the generated calculator.
+QEMU also verified the stack limit. The larger FTP grammar exhausted
+the worker heap.
+
 The native server runtime test builds a DOS loader and an edited worker
 runtime, checks recovery for a missing or truncated runtime file, then
 boots and checks the archive and NE2000 HTTP. The XTIDE variant checks
