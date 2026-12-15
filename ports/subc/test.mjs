@@ -21,6 +21,13 @@ writeFileSync(library, `#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
+static int check_stack(FILE *input)
+{
+    char scratch[2300];
+    memset(scratch, 2, sizeof(scratch));
+    return scratch[2299] == 2 && !ferror(input) && !ferror(stdout);
+}
+
 int main(void)
 {
     FILE *input;
@@ -31,6 +38,7 @@ int main(void)
     if (!data) return 1;
     input = fopen("subc-data.txt", "r");
     if (!input) return 2;
+    if (!check_stack(input)) return 18;
     if (fread(data, 1, 4, input) != 4 || feof(input) || fgetc(input) != 10) return 3;
     if (fgetc(input) != EOF || !feof(input) || ferror(input) || fclose(input)) return 3;
     data[4] = 0;

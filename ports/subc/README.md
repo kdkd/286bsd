@@ -45,6 +45,10 @@ memory copies, and ASCII character tests. Call `printf`, `fprintf`, and
 `snprintf` by name so the compiler can pass the number of arguments to
 the formatter.
 
+The startup code allocates a 4 KiB stack for C functions. Define
+`SUBC_STACK_BYTES` before including `subc-286.inc` when a program needs
+a different stack size.
+
 ## Build from several C files
 
 Compile each file with a distinct module number from 1 through 999.

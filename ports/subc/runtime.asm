@@ -2,8 +2,26 @@ bits 16
 cpu 286
 org @origin@
 
+%ifndef SUBC_STACK_BYTES
+%define SUBC_STACK_BYTES 4096
+%endif
+
 dw 0x286c, subc_program_end - subc_entry, 0, @tag@
 subc_entry:
+%if SUBC_STACK_BYTES
+    push word SUBC_STACK_BYTES
+    call Cmalloc
+    pop dx
+    test ax, ax
+    jnz subc_stack_ready
+    mov ax, 71
+    ret
+subc_stack_ready:
+    mov dx, sp
+    add ax, SUBC_STACK_BYTES
+    mov sp, ax
+    push dx
+%endif
     push bp
     mov bp, sp
     sub sp, @argvBytes@
@@ -19,6 +37,10 @@ subc_entry:
     push word [@argc@]
     call Cmain
     leave
+%if SUBC_STACK_BYTES
+    pop dx
+    mov sp, dx
+%endif
     ret
 
 Cputs:
