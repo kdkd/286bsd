@@ -66,6 +66,10 @@ overlay_subshell_save:
     cmp word [U(shell_var_base)], 0
     jne .blocks
     dec byte [U(subshell_bank_depth)]
+    mov ax, [U(shell_vars_used)]
+    add ax, 2
+    add [U(shell_var_top)], ax
+    call subshell_var_limit
 .blocks:
     sub dx, U(root_buffer_a)
     mov cx, dx
@@ -164,18 +168,29 @@ subshell_restore_blocks:
     sys SYS_FAULT
 
 ; Extended shells keep each saved variable table in their private LDT
-; segment. The small script frames still hold the ordinary shell state.
+; segment. The live table grows upward while snapshots grow downward.
+; Wide banks reserve a full table for getopts above the snapshots.
 subshell_save_bank:
     pusha
-    xor ax, ax
-    mov al, [U(subshell_bank_depth)]
-    cmp al, SHELL_VAR_SAVE_SLOTS
+    cmp byte [U(subshell_bank_depth)], SHELL_VAR_SAVE_SLOTS
     jae .full
-    inc ax
-    mov [U(subshell_bank_depth)], al
-    mov cx, [U(shell_var_capacity)]
-    mul cx
-    mov di, ax
+    mov cx, [U(shell_vars_used)]
+    add cx, 2
+    mov di, [U(shell_var_top)]
+    cmp byte [U(subshell_bank_depth)], 0
+    jne .allocate
+    mov di, SHELL_VAR_BANK_BYTES
+    cmp word [U(shell_var_ceiling)], SHELL_VAR_WIDE_BYTES
+    jne .allocate
+    mov di, SHELL_VAR_WIDE_BACKUP
+.allocate:
+    sub di, cx
+    jc .full
+    cmp di, cx
+    jb .full
+    mov [U(shell_var_top)], di
+    inc byte [U(subshell_bank_depth)]
+    call subshell_var_limit
     xor si, si
     call subshell_copy_bank
     popa
@@ -188,17 +203,24 @@ subshell_save_bank:
 
 subshell_restore_bank:
     pusha
-    xor ax, ax
-    mov al, [U(subshell_bank_depth)]
-    test al, al
-    jz subshell_restore_blocks.corrupt
+    cmp byte [U(subshell_bank_depth)], 0
+    je subshell_restore_blocks.corrupt
     dec byte [U(subshell_bank_depth)]
-    mov cx, [U(shell_var_capacity)]
-    mul cx
-    mov si, ax
+    mov si, [U(shell_var_top)]
     xor di, di
     call subshell_copy_bank
+    mov [U(shell_var_top)], si
+    call subshell_var_limit
     popa
+    ret
+
+subshell_var_limit:
+    mov ax, [U(shell_var_ceiling)]
+    cmp ax, [U(shell_var_top)]
+    jbe .set
+    mov ax, [U(shell_var_top)]
+.set:
+    mov [U(shell_var_capacity)], ax
     ret
 
 subshell_copy_bank:

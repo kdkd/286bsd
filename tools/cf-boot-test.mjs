@@ -3624,7 +3624,7 @@ async function checkShellGetopts(serial) {
 
 async function fillShellVariables(command) {
   const names = [];
-  for (let index = 1; index <= 80; index++) {
+  for (let index = 1; index <= 180; index++) {
     const name = 'FILL' + index;
     const assign = async length => {
       const output = await command(name + '=' + 'x'.repeat(length), prompt);
@@ -3709,6 +3709,20 @@ async function checkExpandedShellVars(serial) {
     '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'wide-vars.sh', wide]);
+  const packed = join(scratch, 'packed-vars.sh');
+  const record = Array(15).fill(row + row.slice(0, 10)).join('\n');
+  const variables = Array.from({ length: 12 }, (_, index) => 'P' + index);
+  writeFileSync(packed, [
+    ...variables.map(name => `${name}='${record}'`),
+    'getopts x: PICK -x wide', 'echo "full-option:$PICK:$OPTARG:$OPTIND"',
+    'export PACKED=visible', `sh -c 'echo "child:$PACKED:\${P0-unset}"'`,
+    '(P0=shadow; (echo entered) || echo pressure; echo "inner=$P0")',
+    'echo "restored:${#P0}:${#P11}"',
+    'unset ' + variables.slice(6).join(' '),
+    '(P0=a; (P0=b; echo "second=$P0"); echo "first=$P0")',
+    'echo "finish:${#P0}:${P11-unset}"', '',
+  ].join('\n'));
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'packed-vars.sh', packed]);
   try {
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
@@ -3736,6 +3750,13 @@ async function checkExpandedShellVars(serial) {
           assert.ok(output.includes(`\r\noverflow=2:${payload.length}\r\n`), output);
           await command('./a.out', prompt);
           await command('echo $?', '\r\n42\r\n');
+          const packedOutput = await command('sh /spool/packed-vars.sh', prompt);
+          for (const line of ['full-option:x:wide:3', 'child:visible:unset', 'sh: no room for shell state',
+            'pressure', 'inner=shadow', `restored:${record.length}:${record.length}`, 'second=b',
+            'first=a', `finish:${record.length}:unset`]) {
+            assert.ok(packedOutput.includes(`\r\n${line}\r\n`), packedOutput);
+          }
+          assert.doesNotMatch(packedOutput, /\r\nentered\r\n|protection fault|variable table is full/);
         }
         const name = 'VALUE_' + 'X'.repeat(124);
         const value = 'a'.repeat(122);
@@ -3770,6 +3791,7 @@ async function checkExpandedShellVars(serial) {
   }
   console.log('Passed: scripts keep a larger local variable table, assign several names, and enforce the original export budget.');
   console.log('Passed: the shell keeps and expands 1.8 KiB variables without disturbing a compiled executable.');
+  console.log('Passed: near-full extended variable tables survive getopts, child shells, and failed nested snapshots.');
   console.log('Passed: a 256-byte variable record survives export, nested shells, and native getenv in both variable tables.');
 }
 
@@ -8766,7 +8788,7 @@ async function checkExtendedShellVariables(serial) {
     'vars-wide-pressure.sh': [
       'OPTARG=zz', 'OPTIND=1', '. /spool/vars-wide-left.sh', '. /spool/vars-wide-right.sh',
       '. /spool/vars-wide-upper.sh', 'PAD=$V00', 'R=', 'I=80',
-      'while test "$I" -lt 132; do', '  eval "F$I=$PAD" || break', '  I=$((I+1))', 'done',
+      'while test "$I" -lt 220; do', '  eval "F$I=$PAD" || break', '  I=$((I+1))', 'done',
       'while R=$R.; do', '  :', 'done', 'getopts x: PICK -x y',
       'echo "rollback:$?:$OPTARG:${PICK-unset}:$OPTIND:${#V79}"', '',
     ].join('\n'),

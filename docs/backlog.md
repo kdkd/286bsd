@@ -205,13 +205,13 @@
   earlier shell probes. A normal configure run writes the platform and
   core test headings to `config.log` through a redirected brace group.
   The platform here-document writes embedded backticks as text.
-  A 12 KiB variable table and 2,047-byte function bodies let it define
-  `ac_cache_dump`, `ac_dump_debugging_info`, and `ac_exit_trap`.
-  Quoted assignments can now span 1,919 bytes. The stock script reaches
-  the generated C23 probes and can assign their shorter blocks. Its
-  variable table fills while storing the C23 globals, and the C99
-  declarations exceed the assignment limit. The exit trap's shell
-  probes also need work.
+  A 20 KiB variable table and 2,047-byte function bodies let it define
+  `ac_cache_dump`, `ac_dump_debugging_info`, and `ac_exit_trap` and store
+  the C23 globals. The table shares its existing extended-memory bank
+  with packed subshell snapshots and `getopts` rollback storage.
+  Quoted assignments can span 1,919 bytes. The expanded C23 program
+  and C99 declarations exceed that limit. The exit trap also hits shell
+  syntax limits, and this run produces no Makefile.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

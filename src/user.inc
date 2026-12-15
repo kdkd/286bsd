@@ -77,6 +77,8 @@ user_profile_restart:
 user_restart:
 %ifdef CF_COMMAND_OVERLAYS
     call shell_var_init
+    mov ax, [U(shell_var_capacity)]
+    mov [U(shell_var_ceiling)], ax
     xor ax, ax
     mov [U(stderr_to_null)], ax
     mov [U(stdout_descriptor)], al
@@ -186,6 +188,8 @@ shell_var_segment dw 0x17
 shell_var_base dw U(shell_vars)
 shell_var_capacity dw SHELL_VAR_BYTES
 subshell_bank_depth db 0
+shell_var_top dw 0
+shell_var_ceiling dw SHELL_VAR_BYTES
 
 startup_default_path db "/etc/rc",0
 system_profile_path db "/etc/profile",0

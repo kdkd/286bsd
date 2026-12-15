@@ -223,7 +223,7 @@ overlay_getopts:
 getopts_backup_target:
     mov ax, ds
     mov di, U(getopts_backup)+2
-    cmp word [U(shell_var_capacity)], SHELL_VAR_WIDE_BYTES
+    cmp byte [U(shell_var_ceiling)+1], SHELL_VAR_WIDE_BYTES >> 8
     jne .done
     mov ax, [U(shell_var_segment)]
     mov di, SHELL_VAR_WIDE_BACKUP
