@@ -149,12 +149,12 @@ admin_import "system_payload_size", system_payload_size
 admin_import "wait_refresh", wait_refresh
 admin_import "worker_error", worker_error
 admin_import "write_span", write_span
+admin_import "write_error", write_error
 %ifdef CF_NATIVE_SOCKETS
 admin_import "mark_file_changed", mark_file_changed
 admin_import "spool_target_path", spool_target_path
 admin_import "spool_write_buffer", spool_write_buffer
 admin_import "tftp_request_area", tftp_request_area
 admin_import "update_file", update_file
-admin_import "write_error", write_error
 %endif
 admin_import "script_arg_reserved", script_arg_reserved
