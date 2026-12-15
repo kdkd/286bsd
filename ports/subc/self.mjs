@@ -51,7 +51,7 @@ writeFileSync(join(stage, 'link-subc.s'), [
 writeFileSync(join(stage, 'SubCmakefile'), [
   'rebuild:',
   ...assembly.map((args, index) => `\t./subc ${args.join(' ')} > ${units[index]}-text.s`),
-  '\tas -O -b -o subc.new link-subc.s', '',
+  '\tas -O -p -b -o subc.new link-subc.s', '',
 ].join('\n'));
 
 const seed = join(stage, 'subc');

@@ -127,6 +127,7 @@ make -f SubCmakefile rebuild
 The rebuilt compiler is `subc.new`. For a program that needs separate
 instruction and data segments, use `subc -s module source.c data.s` to
 write data assembly to `data.s` and code assembly to standard output.
+`make rebuild` prints progress during the native assembler passes.
 `link-subc.s` shows how to combine those files and reserve BSS without
 storing zeroes in the executable.
 

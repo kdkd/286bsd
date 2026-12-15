@@ -1080,4 +1080,18 @@ program filled a 2,300-byte local array, checked its stream state, and
 returned 42. The updated compiler and headers were installed without a
 reboot, and the prior compiler remains at `/usr/local/bin/subc.before-buffer`.
 
+The split FreeDOS loader booted the compiler test image as
+`ZENNET.COM /B:9600 /I:ZENNEW.IMG` on the 6 MHz IBM AT with 6,016 KiB of
+extended memory. The compiler had 52,695 bytes of instructions, 6,848
+bytes of initialized data, and 24,884 bytes of BSS. It compiled the
+structure example in 0.96 seconds, and the native assembler produced
+the executable in 6.60 seconds. The program returned 42, and the XTIDE
+driver reported zero transfer errors.
+
+The AT rebuilt SubC from all 13 C source files in 35 minutes and 33
+seconds. The native assembler produced a 59,550-byte compiler that
+matched a QEMU rebuild from the same inputs byte for byte. The AT then
+used the rebuilt compiler and assembler to build the structure example
+again. It returned 42, and the system reported zero ATA transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
