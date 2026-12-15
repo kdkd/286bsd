@@ -1058,4 +1058,11 @@ its `sort -n | uniq -c` pipeline counted repeated numbers. The four tools
 were installed under `/usr/local/bin` without a reboot. The previous Ash
 binary remains at `/usr/local/bin/ash.before-edit`.
 
+SubC compiled the structure example on the 6 MHz AT in 7.27 seconds.
+The native assembler built the executable in 2.80 seconds and the program
+returned 42. The installed compiler then built a second example using the
+include file under `/usr/local/share/subc`. The updated `ee` saved a file
+in the guest home. The older editor on PATH was retained at
+`/spool/bin/ee.previous`. [SubC build and example](../ports/subc/README.md)
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
