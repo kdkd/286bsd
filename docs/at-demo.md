@@ -1015,4 +1015,10 @@ script through `/usr/local/bin/ash`. The interpreter received its
 `-e` option, the program's argument, and the replacement environment.
 The test returned status 37 in 0.33 seconds.
 
+FreeBSD 2.2.8 `basename`, `dirname`, and `sed` passed checksums after
+transfer and are installed in `/usr/local/bin`. Ash's pipeline from
+`printf` to BSD `sed` selected `80286` in 1.46 seconds. The kernel
+recorded zero ATA transfer errors and NE2000 overruns. The installation
+ran over Telnet without restarting the AT.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
