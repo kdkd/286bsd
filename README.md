@@ -87,6 +87,7 @@ locate kernel.asm
 fortune
 quiz purpose command
 reversi
+patchbay
 ```
 
 Try `pico notes.txt` or `vi notes.txt` to edit a file. Use `man sh` for

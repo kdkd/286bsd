@@ -24,7 +24,7 @@ const serverOnly = serverOutput || xtideRelease;
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'expr-match', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'fsck_cf', 'getconf', 'getopt', 'gzip', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'pathchk', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
+const extraPorts = ['ar-write', 'arithmetic', 'atinfo', 'atinfo-json', 'awk', 'banner', 'base64', 'bcd', 'caesar', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'factor', 'fish', 'fortune', 'from', 'fsck_cf', 'getconf', 'getopt', 'gzip', 'hangman', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'morse', 'mtree', 'nl', 'npxbench', 'number', 'paste', 'patch', 'patch-apply', 'patchbay', 'pathchk', 'pax', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'realpath', 'rev', 'reversi', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'dig', 'dig-response', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'fetch-range', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'httpfiles', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
@@ -527,6 +527,9 @@ async function installWorkstation(image) {
     await command('echo -n | reversi -2', 'X move: \r\n');
     await command('man 6 reversi | head -n 1', '\r\nREVERSI(6)');
     await command('man -w reversi', '\r\n/usr/share/man/man6/reversi.6\r\n');
+    await command("printf 'a1\\nr\\nq\\n' | patchbay",
+      'Connected 1/16, open ends 1, moves 1\r\n');
+    await command('man -w 6 patchbay', '\r\n/usr/share/man/man6/patchbay.6\r\n');
     await command('fortune -l', longFortune);
     await command('look CON', '\r\nconsole\r\n');
     await command('morse SOS', '\r\n di di dit\r\n dah dah dah\r\n di di dit\r\n');

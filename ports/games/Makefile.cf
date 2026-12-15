@@ -1,7 +1,7 @@
 S=/usr/src/ports/games
 games: text primes stories /spool/bin/banner /spool/bin/pom /spool/bin/quiz
 .PHONY: games text primes stories
-text: /spool/bin/arithmetic /spool/bin/bcd /spool/bin/caesar /spool/bin/factor /spool/bin/fish /spool/bin/fortune /spool/bin/hangman /spool/bin/morse /spool/bin/number /spool/bin/pig /spool/bin/ppt /spool/bin/random /spool/bin/reversi
+text: /spool/bin/arithmetic /spool/bin/bcd /spool/bin/caesar /spool/bin/factor /spool/bin/fish /spool/bin/fortune /spool/bin/hangman /spool/bin/morse /spool/bin/number /spool/bin/patchbay /spool/bin/pig /spool/bin/ppt /spool/bin/random /spool/bin/reversi
 primes: /spool/bin/primes
 stories: /spool/bin/zinfo /spool/bin/zrun
 /spool/bin/arithmetic: $(S)/arithmetic.c
@@ -14,6 +14,7 @@ stories: /spool/bin/zinfo /spool/bin/zrun
 /spool/bin/hangman: $(S)/hangman.c
 /spool/bin/morse: $(S)/morse.c
 /spool/bin/number: $(S)/number.c
+/spool/bin/patchbay: $(S)/patchbay.c
 /spool/bin/pig: $(S)/pig.c
 /spool/bin/pom: $(S)/pom.c
 /spool/bin/ppt: $(S)/ppt.c

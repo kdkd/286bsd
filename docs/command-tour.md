@@ -674,7 +674,8 @@ setting, and it follows the file on rename.
 The workstation and server images store native ports in the read-only
 `/usr/bin` catalog, leaving writable spool slots for local files.
 Both include `arithmetic`, `banner`, `caesar`, `factor`, `fish`, `fortune`,
-`hangman`, `morse`, `number`, `pom`, `ppt`, `reversi`, `zinfo`, and `zrun`. Try
+`hangman`, `morse`, `number`, `patchbay`, `pom`, `ppt`, `reversi`, `zinfo`,
+and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.
 In `fish`, ask the computer for a rank in your hand. Type `quit` to leave.
 Run `pom` to estimate the Moon's phase from the hardware clock. It uses
@@ -684,6 +685,7 @@ January 6, 2000 as its reference.
 [NASA 2000 phase dates](https://eclipse.gsfc.nasa.gov/phase/phases1901.html)
 In `reversi`, enter a coordinate like `d3`, or type `?` for legal moves.
 Run `reversi -2` for two players sharing a terminal.
+In `patchbay`, rotate tiles by coordinate to connect every tile to A1.
 `ppt '286BSD on paper tape'` prints a roll of punched tape, and adding
 `| ppt -d` decodes it. [OpenBSD ppt(6)](https://man.openbsd.org/ppt.6)
 Build the optional GCC IA-16 interpreter to play version 3 story files
