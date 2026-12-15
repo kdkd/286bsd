@@ -336,6 +336,11 @@ version took 70.33 seconds per run and the updated version took 54.45
 seconds per run. All four digests matched the hash computed on the
 development host.
 
+With 256-byte input reads, `sha256` hashed a 4,097-byte CF file in
+32.63 seconds on each of two runs. The installed build took 33.76
+seconds on each of its two runs. Both builds matched the host digest.
+The buffered build also hashed the same bytes through a pipe.
+
 The AT served seven concurrent Telnet logins on `ttyp0` through
 `ttyp6` while the serial console remained usable. An eighth connection
 did not reach the login prompt. After the last guest logged out, a new
