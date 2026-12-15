@@ -1,0 +1,21 @@
+FSCK_CF(8)  286BSD System Manager's Manual
+
+NAME
+     fsck_cf - check a wide 286BSD disk image
+
+SYNOPSIS
+     fsck_cf [-n] image
+
+DESCRIPTION
+     fsck_cf opens a wide CompactFlash image such as 286NET.IMG or
+     286BSD.IMG read-only. It verifies the embedded kernel and the
+     checksums and names in both directory banks of each group. A new
+     group may have an unused alternate bank. Use an inactive image
+     so directory updates cannot change the results during a scan.
+
+     The -n option selects the default read-only check. An image that
+     passes returns 0. A damaged bank, I/O error, or invalid image
+     returns 1. Invalid arguments return 2.
+
+EXAMPLES
+     fsck_cf -n /mnt/dos/286NET.IMG

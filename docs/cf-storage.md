@@ -500,6 +500,8 @@ node tools/cfspool.mjs get build/cf-boot.img 'result file.txt' './result file.tx
 Run `node tools/cfspool.mjs check build/286NET.IMG` before copying an
 image to CF. The read-only check verifies the embedded kernel checksum
 and validates the writable directory records and their parent paths.
+From 286BSD, run `fsck_cf -n /mnt/dos/286NET.IMG` on an inactive wide
+image to check the embedded kernel and both directory banks in each group.
 
 The CF build also restores the latest valid snapshot of `/tmp`, `/root`,
 and `/home` at boot. In conventional memory it needs about 26 KiB to

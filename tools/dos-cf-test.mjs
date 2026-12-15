@@ -1300,9 +1300,14 @@ async function checkDosCf() {
       writeFileSync(path, bytes);
       return path;
     });
+  const badCf = join(scratch, 'BADCF.IMG');
+  const badCfBytes = readFileSync(image).subarray(0, wideVolumeSectors * sectorBytes);
+  badCfBytes[(bootLba + 1) * sectorBytes] ^= 1;
+  badCfBytes.fill(0, spoolLba * sectorBytes, (spoolLba + 2) * sectorBytes);
+  writeFileSync(badCf, badCfBytes);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, neighbor, longName, negateScript, asmSource, asmHeader, seekData, seekSource,
-    asmRepeat, repeatRef, ...stories, image, '::']);
+    asmRepeat, repeatRef, ...stories, image, badCf, '::']);
   if (!releaseDir) {
     const { values } = shellBinary(readFileSync(shell));
     const program = Buffer.alloc(608, 0x90);
@@ -1387,7 +1392,11 @@ async function checkDosCf() {
     const counts = usage.match(/\r\nusrfs +\d+ +\d+ +\d+ +\d+% +(\d+) +(\d+) +\d+% {2}\/usr\r\n/);
     assert.ok(counts, usage);
     assert.equal(Number(counts[1]) + Number(counts[2]), 112, usage);
-    if (!releaseDir) assert.equal(Number(counts[1]), 0, usage);
+    if (!releaseDir) {
+      assert.equal(Number(counts[1]), 1, usage);
+      await commandLine('test -d /usr/tmp', prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+    }
     await commandLine('write /spool/message ' + pattern, prompt);
     for (let index = 0; index < 23; index++) {
       await commandLine('append /spool/message ' + pattern.repeat(4), prompt);
@@ -1401,6 +1410,15 @@ async function checkDosCf() {
     assert.ok(seekResult.includes('\r\n32-bit seek verified\r\n') &&
       seekStatus.includes('\r\n0\r\n'), seekResult + seekStatus);
     await commandLine('srcmount', 'Mounted read-only /usr/src overlay');
+    await commandLine('cc -o /spool/demo/fsck_cf /usr/src/ports/extra/fsck_cf.c', 'cc: wrote /spool/demo/fsck_cf');
+    const cleanCf = await commandLine('/spool/demo/fsck_cf -n /mnt/dos/' + imageName, 'Directory: 16 groups verified');
+    assert.match(cleanCf, /Kernel: \d+ sectors verified/);
+    await commandLine('echo $?', '\r\n0\r\n');
+    const corruptCf = await commandLine('/spool/demo/fsck_cf /mnt/dos/BADCF.IMG', 'Directory group 1: no valid bank');
+    assert.match(corruptCf, /invalid kernel header or checksum/);
+    await commandLine('echo $?', '\r\n1\r\n');
+    await commandLine('rm /spool/demo/fsck_cf', prompt);
+    console.log('Passed: fsck_cf checks the embedded kernel and identifies damaged directory banks on DOS CF.');
     await commandLine('cc -o /spool/demo/zinfo /usr/src/ports/games/zinfo.c', 'cc: wrote /spool/demo/zinfo');
     const info = await commandLine('/spool/demo/zinfo /mnt/dos/STORY.Z3',
       'Verified ' + storySize / 2 + ' story words, checksum ' + checksum);
