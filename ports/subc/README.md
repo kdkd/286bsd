@@ -77,6 +77,32 @@ Run `as -O -b -o program program.s` to combine the files and resolve
 references between them. Each module has its own static symbols, so
 two files can use the same static variable or function name.
 
+## Rebuild the compiler inside 286BSD
+
+Run `make test-subc-self` to seed a raw CF image, rebuild all 13 compiler
+source files twice in an 8 MiB QEMU guest, and build a sample with the
+result. The second in-guest build must reproduce the first one byte for
+byte.
+The initial seed uses the host C compiler and NASM. The in-guest rebuild
+uses SubC and the 286BSD assembler.
+
+`make subc-self` leaves the seed and its source in `build/subc-self`.
+On a raw CF server with at least 4,672 KiB of extended memory, copy
+`subc`, `SubCmakefile`, `link-subc.s`, both `.inc` files, and the files
+from `src` into a writable working directory. Install the headers from
+`include` under `/usr/local/share/subc/include`. In the working directory,
+run the following command.
+
+```sh
+make -f SubCmakefile rebuild
+```
+
+The rebuilt compiler is `subc.new`. For a program that needs separate
+instruction and data segments, use `subc -s module source.c data.s` to
+write data assembly to `data.s` and code assembly to standard output.
+`link-subc.s` shows how to combine those files and reserve BSS without
+storing zeroes in the executable.
+
 The port includes the front end and 8086 backend from the public domain
 source archive, with the CC0 notice. Archive SHA-256
 `3326d9ddd97a4284c3b978a84ce827f5fb5ad89d173d95f650e6ee5a68248adf`.

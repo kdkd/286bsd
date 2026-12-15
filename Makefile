@@ -84,7 +84,7 @@ release-xtide:
 .PHONY: ia16-grep ia16-sed test-ia16-grep test-ia16-sed
 .PHONY: ia16-ash cf-ash cf-ash-bin cf-ash-server test-ia16-ash
 .PHONY: ia16-cat ia16-head ia16-pathname ia16-uname ia16-uniq ia16-wc test-ia16-head test-ia16-uniq test-ia16-wc
-.PHONY: ia16-subc test-ia16-subc
+.PHONY: ia16-subc test-ia16-subc subc-self test-subc-self
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
@@ -96,6 +96,14 @@ test-ia16-subc: ia16-subc
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/subc.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/subc/test.mjs "$$scratch" build/ia16-subc
+
+subc-self: build/shell-cf-split.bin
+	$(MAKE) -f ports/subc/Makefile self NODE="$(NODE)" NASM="$(NASM)"
+
+test-subc-self: subc-self
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-update DISK="$$scratch/subc.img" && \
+	    QEMU="$(QEMU)" $(NODE) ports/subc/self-test.mjs "$$scratch" build/subc-self
 
 cf-ash-bin: ia16-ash ia16-cat ia16-ee ia16-env ia16-grep ia16-head ia16-pathname ia16-sed ia16-sort ia16-uname ia16-uniq ia16-wc
 	mkdir -p build/ia16-ash-bin

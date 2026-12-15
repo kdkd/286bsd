@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { shellBinary } from '../../tools/cf-layout.mjs';
 
-const [shellImage] = process.argv.slice(2);
+const [shellImage, mode, ...extra] = process.argv.slice(2);
+assert.ok(shellImage && (!mode || mode === '--split') && extra.length === 0,
+  'Usage: node ports/subc/runtime.mjs SHELL.BIN [--split]');
 const { values, imports } = shellBinary(readFileSync(shellImage));
 const definitions = ['abi.inc', 'cc-layout.inc'].flatMap(name =>
   [...readFileSync(new URL('../../src/' + name, import.meta.url), 'ascii')
     .matchAll(/^\s*%define (\w+)\s+(0x[0-9a-f]+|\d+)\s*$/gmi)]);
 const constants = new Map(definitions.reverse().map(([_, name, value]) => [name, Number(value)]));
 const decimal = constants.get('CC_DECIMAL_TARGET');
+const prefix = mode === '--split' ? 'C_' : 'C';
 const entries = [
   ['fopen', 2], ['fclose', 1], ['feof', 1], ['ferror', 1], ['fgetc', 1], ['fputc', 2],
   ['fgets', 3], ['fputs', 2], ['fread', 4], ['fwrite', 4],
@@ -18,7 +21,7 @@ const entries = [
 const libraryEntries = entries.map(([name, count, variadic]) => {
   const offset = 3 * (constants.get(`CC_${name.toUpperCase()}_TARGET`) - decimal);
   assert.ok(Number.isInteger(offset) && offset > 0 && offset <= 0xffff, `Invalid library entry ${name}`);
-  return [`C${name}:`, variadic ? `    mov ax, ${count}` : `    xor ax, ax\n    mov cx, ${count}`,
+  return [`${prefix}${name}:`, variadic ? `    mov ax, ${count}` : `    xor ax, ax\n    mov cx, ${count}`,
     `    mov dx, ${offset}`, '    jmp subc_library_call'].join('\n');
 }).join('\n\n');
 const memorySource = readFileSync(new URL('../../src/worker-memory.inc', import.meta.url), 'ascii');
@@ -30,7 +33,7 @@ const memoryEntries = [
   const body = memorySource.match(new RegExp(`^%macro worker_${name} 0\n([\\s\\S]*?)^%endmacro`, 'm'));
   assert.ok(body, `Missing worker routine ${name}`);
   const args = registers.map((register, i) => `    mov ${register}, [bp+${4 + 2 * i}]\n`).join('');
-  return `C${name}:\n    call subc_memory_setup\n${args}` +
+  return `${prefix}${name}:\n    call subc_memory_setup\n${args}` +
     body[1].replaceAll('%%', `subc_${name}_`) + '    jmp subc_memory_return';
 }).join('\n\n');
 function workerRoutine(name) {
@@ -42,9 +45,14 @@ function workerRoutine(name) {
   return constants.get('WORKER_EXT') + extended;
 }
 const argv = values.get('worker_argv');
+const origin = values.get('native_exec_heap_origin');
+const tag = values.get('native_exec_heap_tag');
+const splitFlag = constants.get('SPLIT_EXEC_DATA_FLAG');
+const header = mode === '--split'
+  ? `%define SUBC_DATA_BASE ${origin}\ndw 0x286c, subc_program_end - subc_entry, ${splitFlag} | (subc_data_end - SUBC_DATA_BASE), ${tag}`
+  : `dw 0x286c, subc_program_end - subc_entry, 0, ${tag}`;
 const fields = {
-  origin: values.get('native_exec_heap_origin') - 8,
-  tag: values.get('native_exec_heap_tag'),
+  origin: origin - 8,
   argv,
   argc: values.get('worker_argc'),
   // Leave room for the NULL terminator and keep the stack word-aligned.
@@ -57,6 +65,8 @@ const fields = {
 
 const template = readFileSync(new URL('runtime.asm', import.meta.url), 'ascii');
 process.stdout.write(template.replace(/@(\w+)@/g, (_, name) => {
+  if (name === 'prefix') return prefix;
+  if (name === 'header') return header;
   if (name === 'libraryEntries') return libraryEntries;
   if (name === 'memoryEntries') return memoryEntries;
   const value = fields[name];

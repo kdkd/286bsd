@@ -6,11 +6,11 @@ org @origin@
 %define SUBC_STACK_BYTES 4096
 %endif
 
-dw 0x286c, subc_program_end - subc_entry, 0, @tag@
+@header@
 subc_entry:
 %if SUBC_STACK_BYTES
     push word SUBC_STACK_BYTES
-    call Cmalloc
+    call @prefix@malloc
     pop dx
     test ax, ax
     jnz subc_stack_ready
@@ -35,7 +35,7 @@ subc_stack_ready:
     mov ax, sp
     push ax
     push word [@argc@]
-    call Cmain
+    call @prefix@main
     leave
 %if SUBC_STACK_BYTES
     pop dx
@@ -43,13 +43,13 @@ subc_stack_ready:
 %endif
     ret
 
-Cputs:
+@prefix@puts:
     mov ax, @puts@
     jmp subc_string_call
-Cstrlen:
+@prefix@strlen:
     mov ax, @strlen@
     jmp subc_string_call
-Catoi:
+@prefix@atoi:
     mov ax, @atoi@
 subc_string_call:
     push bp
@@ -64,7 +64,7 @@ subc_string_call:
     pop bp
     ret
 
-Cstrcmp:
+@prefix@strcmp:
     push bp
     mov bp, sp
     push bx
@@ -101,16 +101,16 @@ subc_memory_return:
     pop bp
     ret
 
-Cputchar:
+@prefix@putchar:
     push bp
     mov bp, sp
     push byte 2
     push word [bp+4]
-    call Cfputc
+    call @prefix@fputc
     leave
     ret
 
-Cabs:
+@prefix@abs:
     push bp
     mov bp, sp
     mov ax, [bp+4]
@@ -120,7 +120,7 @@ Cabs:
     pop bp
     ret
 
-Cexit:
+@prefix@exit:
     push bp
     mov bp, sp
     mov bx, [bp+4]
@@ -128,7 +128,7 @@ Cexit:
     int @syscall@
     jmp $
 
-Cisalnum:
+@prefix@isalnum:
     push bp
     mov bp, sp
     mov ax, [bp+4]
@@ -138,7 +138,7 @@ Cisalnum:
     mov ax, [bp+4]
     jmp subc_isalpha
 
-Cisalpha:
+@prefix@isalpha:
     push bp
     mov bp, sp
     mov ax, [bp+4]
@@ -148,14 +148,14 @@ subc_isalpha:
     cmp ax, 'z'-'a'+1
     jmp subc_ctype_test
 
-Cisdigit:
+@prefix@isdigit:
     push bp
     mov bp, sp
     mov ax, [bp+4]
     call subc_isdigit
     jmp subc_ctype_return
 
-Cisprint:
+@prefix@isprint:
     push bp
     mov bp, sp
     mov ax, [bp+4]
@@ -163,7 +163,7 @@ Cisprint:
     cmp ax, 127-' '
     jmp subc_ctype_test
 
-Cisspace:
+@prefix@isspace:
     push bp
     mov bp, sp
     mov ax, [bp+4]
@@ -173,7 +173,7 @@ Cisspace:
     cmp ax, 5
     jmp subc_ctype_test
 
-Cisxdigit:
+@prefix@isxdigit:
     push bp
     mov bp, sp
     mov ax, [bp+4]
@@ -201,7 +201,7 @@ subc_isdigit:
     neg ax
     ret
 
-Ctolower:
+@prefix@tolower:
     push bp
     mov bp, sp
     mov ax, [bp+4]
@@ -245,17 +245,17 @@ subc_library_return:
     ret
 
 switch:
-    mov cx, [si]
+    mov cx, [cs:si]
     add si, 2
     jcxz subc_default
 subc_next_case:
-    mov dx, [si]
-    mov bx, [si+2]
+    mov dx, [cs:si]
+    mov bx, [cs:si+2]
     add si, 4
     cmp ax, dx
     je subc_jump_case
     loop subc_next_case
 subc_default:
-    mov bx, [si]
+    mov bx, [cs:si]
 subc_jump_case:
     jmp bx
