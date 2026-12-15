@@ -562,7 +562,7 @@ exec_large_window:
     jbe .size_ready
     cmp cx, SPLIT_EXEC_IMAGE_MAX
     ja .bad
-    cmp word [boot_extended], SPLIT_EXEC_RAM_KIB
+    cmp word [boot_extended], SPLIT_EXEC_MIN_KIB
     jb .bad
 .size_ready:
 %else
@@ -571,7 +571,11 @@ exec_large_window:
     cmp word [boot_high], 0
     je .bad
     mov al, EXEC_HEAP_STAGE_BANK
+%ifdef CF_SPLIT_EXEC
+    cmp word [boot_extended], (EXEC_HEAP_STAGE_BANK+1-0x10)*64
+%else
     cmp word [boot_extended], EXEC_HEAP_STAGE_KIB
+%endif
     jae .map
     mov al, SPOOL_WORK_RAM_BANK
     cmp word [boot_extended], EXEC_HEAP_STAGE_MIN_KIB
@@ -647,7 +651,7 @@ exec_validate_large:
 
 %ifdef CF_SPLIT_EXEC
 exec_validate_large.split:
-    cmp word [boot_extended], SPLIT_EXEC_RAM_KIB
+    cmp word [boot_extended], SPLIT_EXEC_MIN_KIB
     jb exec_validate_large.bad
     add ax, EXEC_HEAP_ORIGIN
     jc exec_validate_large.bad

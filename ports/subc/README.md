@@ -147,7 +147,7 @@ SubC reads source and headers in 128-byte blocks. Compiling its
 down from 29,184. The text and data assembly checksums matched.
 
 `make subc-self` leaves the seed and its source in `build/subc-self`.
-On a raw CF server or a split FreeDOS build with at least 4,672 KiB of
+On a raw CF server or a split FreeDOS build with at least 1,920 KiB of
 extended memory, copy
 `subc`, `SubCmakefile`, `link-subc.s`, both `.inc` files, and the files
 from `src` into a writable working directory. Install the headers from

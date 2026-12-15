@@ -337,6 +337,7 @@ async function checkDosSplit() {
   const { values } = shellBinary(readFileSync('build/shell-cf-split.bin'));
   const text = 16 * 1024;
   const data = 1024;
+  const residentKiB = Math.floor((2 * values.get('native_exec_heap_origin') + text + data) / 1024);
   const spin = Buffer.alloc(8 + text);
   spin.writeUInt16LE(0x286c, 0);
   spin.writeUInt16LE(text, 2);
@@ -383,14 +384,7 @@ async function checkDosSplit() {
     await expect(prompt);
     const load = await commandLine('uptime', 'load averages:');
     assert.ok(Number(load.match(/load averages: (\d+\.\d+)/)?.[1]) > 0, load);
-    await commandLine('/usr/split-test &', prompt);
-    const top = await commandLine('top -b', prompt);
-    const job = top.match(/^\s*(\d+)\s+root\s+RUN\s+(\d+)K\s+(\d+)K[^\r\n]*\bsplit-test\r?$/m);
-    assert.ok(job, top);
-    const kib = Math.floor((2 * values.get('native_exec_heap_origin') + text + data) / 1024);
-    assert.equal(Number(job[2]), kib);
-    assert.equal(Number(job[3]), kib);
-    await commandLine('kill -9 ' + job[1], prompt);
+    await checkSplitResident(commandLine, residentKiB);
     await commandLine('file /usr/bin/subc', 'separate instruction and data segments');
     await commandLine('mkdir -p /usr/tmp', prompt);
     await commandLine('cp -R /usr/src/ports/subc /usr/tmp', prompt);
@@ -437,7 +431,30 @@ async function checkDosSplit() {
     assert.doesNotMatch(work, /\r\n\/usr\/tmp\/\.subcc\./);
     await commandLine('vmstat -s', '0 ATA transfer errors');
   }, '8M', disk, false, true);
+  await boot(false, async (expect, commandLine) => {
+    await expect('rootfs: ' + imageName + ' on DOS CF');
+    await expect('CF snapshots mounted on /tmp and homes');
+    const memory = await commandLine('meminfo', 'Extended memory:     2048 KiB');
+    assert.doesNotMatch(memory, /Assembler scratch:/);
+    await checkSplitResident(commandLine, residentKiB);
+    await commandLine('mkdir -p /usr/tmp/subc-compact', prompt);
+    await commandLine('cd /usr/tmp/subc-compact', prompt);
+    await commandLine('cp /usr/src/ports/subc/sample.c /usr/src/ports/subc/subc-286.inc .', prompt);
+    await checkSplitCompiler(commandLine, '/usr/bin/subc');
+    await commandLine('vmstat -s', '0 ATA transfer errors');
+  }, '3M', disk, false, true);
   console.log('Passed: SubC rebuilt from the files shipped on the FreeDOS CF image.');
+  console.log('Passed: SubC compiled and top counted split text with 2 MiB of extended RAM.');
+}
+
+async function checkSplitResident(command, residentKiB) {
+  await command('/usr/split-test &', prompt);
+  const top = await command('top -b', prompt);
+  const job = top.match(/^\s*(\d+)\s+root\s+RUN\s+(\d+)K\s+(\d+)K[^\r\n]*\bsplit-test\r?$/m);
+  assert.ok(job, top);
+  assert.equal(Number(job[2]), residentKiB);
+  assert.equal(Number(job[3]), residentKiB);
+  await command('kill -9 ' + job[1], prompt);
 }
 
 async function checkSplitCompiler(command, compiler) {

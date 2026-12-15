@@ -425,9 +425,11 @@ for XTIDE. Copy `286NET.COM` and `286NET.IMG` from `build/dos-split/`
 or `build/dos-split-xtide/` to the DOS drive. The launcher uses the
 same `/B:9600` and `/I:NAME.IMG` options as the server release.
 
-With at least 4,672 KiB of extended memory, this build can run native
+With at least 1,920 KiB of extended memory, this build can run native
 programs with a separate instruction segment. That includes the SubC
-compiler that rebuilds itself. The companion image carries a standalone
+compiler that rebuilds itself. The assembler uses CF for its temporary
+work extents until 4,672 KiB of extended memory is available.
+The companion image carries a standalone
 CF boot kernel within its 127-sector boot area. Build fresh pairs on
 the host or use the rebuilt DOS repacker after an in-guest `buildworld`.
 `DOS_SPLIT_SUBC=1` adds the compiler, headers, and rebuild sources to
@@ -439,3 +441,4 @@ The archive filename ends in `-subc.zip`.
 
 `make test-dos-cf-split FREEDOS_IMG=/path/to/x86BOOT.img` verifies the
 two-file launch and rebuilds the bundled SubC compiler in QEMU.
+It also compiles a program and checks `top` accounting in a 3 MiB guest.

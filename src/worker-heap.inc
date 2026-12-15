@@ -191,7 +191,11 @@ worker_code_shared:
 worker_code_private:
     mov ax, bx
     shr ax, 1
-    add al, SPLIT_EXEC_BANK-TTY_COUNT
+    add al, SPLIT_EXEC_MIN_BANK-TTY_COUNT
+    cmp word [cs:boot_extended], SPLIT_EXEC_RAM_KIB
+    jb .map
+    add al, SPLIT_EXEC_BANK-SPLIT_EXEC_MIN_BANK
+.map:
     mov [ss:gdt+SPLIT_EXEC_COPY_SEG+4], al
     imul di, bx, PROCESS_LDT_BYTES/2
     mov word [ss:LDT_STORAGE+10+di], 0

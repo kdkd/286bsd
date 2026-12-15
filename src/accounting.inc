@@ -645,7 +645,7 @@ memory_accounting:
     mul dx
     add bp, ax
 %ifdef CF_SPLIT_EXEC
-    cmp word [boot_extended], SPLIT_EXEC_RAM_KIB
+    cmp word [boot_extended], SPLIT_EXEC_MIN_KIB
     jb .reserved
     add bp, (PROC_COUNT-TTY_COUNT)*64
 %endif
@@ -751,7 +751,7 @@ top_size_units:
 %ifdef CF_SPLIT_EXEC
     ; Only private code segments start in the split instruction banks.
     imul si, di, PROCESS_LDT_BYTES/2
-    cmp byte [ss:LDT_STORAGE+12+si], SPLIT_EXEC_BANK
+    cmp byte [ss:LDT_STORAGE+12+si], SPLIT_EXEC_MIN_BANK
     jb .done
     mov si, [ss:LDT_STORAGE+8+si]
     inc si

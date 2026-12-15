@@ -192,6 +192,11 @@ org 0x100
 %ifdef CF_SPLIT_EXEC
     %assign SPLIT_EXEC_BANK 0x10+(SHELL_VAR_WIDE_RAM_KIB+63)/64
     %assign SPLIT_EXEC_RAM_KIB (SPLIT_EXEC_BANK+PROC_COUNT-TTY_COUNT-0x10)*64
+    ; Smaller machines stage the image in the first work bank and keep
+    ; split text in the next banks. The assembler uses CF work extents.
+    %assign SPLIT_EXEC_MIN_BANK SPOOL_WORK_RAM_BANK+1
+    %assign SPLIT_EXEC_MIN_KIB (SPLIT_EXEC_MIN_BANK+PROC_COUNT-TTY_COUNT-0x10)*64
+    %assign SPOOL_WORK_RAM_REQUIRED SPLIT_EXEC_RAM_KIB
     %if SPLIT_EXEC_RAM_KIB > 15*1024
         %error Split executable banks exceed the 286 address space
     %endif

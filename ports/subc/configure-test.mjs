@@ -18,7 +18,7 @@ const commands = [
   '/usr/autoconf-stage/usr/local/bin/buildhello',
 ];
 const log = execFileSync(process.execPath, [
-  'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
+  'tools/at-probe.mjs', '--cf-image', disk, '--ram', '3M', '--command-wait', '240',
   ...commands.flatMap(command => ['--command', command]), '--check-status',
 ], { encoding: 'latin1' });
 assert.match(log, /checking whether the C compiler \(subcc +\) works\.\.\. yes/);

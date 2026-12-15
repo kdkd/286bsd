@@ -71,7 +71,7 @@ once when the network is ready. Use `ifconfig ne0` to see the address or
 `dhclient` to request a new lease. Keep Telnet on a private LAN or QEMU
 loopback.
 
-With at least 4,672 KiB of extended RAM, add `DOS_SPLIT_SUBC=1` to
+With at least 1,920 KiB of extended RAM, add `DOS_SPLIT_SUBC=1` to
 `make release-xtide` to include SubC and its rebuild sources.
 
 See the installation guide and the serial, VGA, and Telnet walkthrough.
