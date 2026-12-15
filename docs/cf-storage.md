@@ -214,8 +214,9 @@ port `0x300`.
 The default kernel checks 16 independent EMS pages and uses the first
 16 KiB window to cache 256 KiB of read-only root and source sectors.
 Use `EMS_KIB=1024` for a 1 MiB cache, or choose a power of two from
-16 to 1024 KiB. The cache keeps four bytes of tags in conventional RAM
-per KiB of EMS capacity. The kernel enables the cache only if all the
+16 to 1024 KiB. From 256 KiB upward, the cache keeps two bytes of tags
+in conventional RAM per KiB of EMS capacity. Smaller caches use four
+bytes per KiB. The kernel enables the cache only if all the
 requested pages pass the independence check.
 `dmesg` reports the board after the check succeeds. Use `diskctl cache`
 to see hits and bank switches, and `diskctl ram off` or `diskctl ram on`
@@ -254,8 +255,10 @@ On the same emulated AT, a repeated checksum of ten source files
 covering 340,672 bytes took 18.92 seconds with the cache disabled,
 14.30 seconds with 256 KiB, and 13.05 seconds with 1 MiB. The runs read
 3,024, 819, and 288 CF sectors respectively. All ten checksums matched.
-The larger cache used 3 KiB more conventional RAM for its tags. A
-single 59 KiB source file took about 2.2 seconds with either cache size.
+A single 59 KiB source file took about 2.2 seconds with either cache size.
+On a later build, the 1 MiB cache used 2 KiB for tags, half the previous
+allocation. Both tag layouts read 307 CF sectors for the same ten-file
+run. With 256 KiB of cache, the tag allocation fell from 1 KiB to 512 bytes.
 
 With 640 KiB conventional and 6,016 KiB extended RAM, the emulated AT
 also accepted the Lo-tech card. The same ten checksums took 18.84 seconds

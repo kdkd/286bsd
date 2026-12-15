@@ -2,6 +2,13 @@
 %ifdef CF_EMS_CACHE
     %define EMS_PAGES (RAM_CACHE_KIB/16)
     %define EMS_SWAP_PAGES (PROC_COUNT-TTY_COUNT)
+    %if RAM_CACHE_KIB = 1024
+        %define EMS_TAG_SHIFT 11
+    %elif RAM_CACHE_KIB = 512
+        %define EMS_TAG_SHIFT 10
+    %elif RAM_CACHE_KIB = 256
+        %define EMS_TAG_SHIFT 9
+    %endif
     %if WORKER_BYTES > 16384
         %error A worker must fit in one EMS page
     %endif
@@ -83,7 +90,8 @@ ram_cache_init:
 %endif
     ret
 
-; DX is a nonzero read-only LBA. DI is the byte offset of its tag.
+; DX is a nonzero read-only LBA. DI is twice its cache slot.
+; The larger EMS caches return their one-byte tag in AL and its slot in BX.
 ram_cache_slot:
     cmp byte [ram_cache_available], 0
     je .missing
@@ -93,6 +101,14 @@ ram_cache_slot:
     shr di, 9
     xor di, dx
     and di, RAM_CACHE_SLOTS-1
+%ifdef EMS_TAG_SHIFT
+    ; The index and the high LBA bits identify the sector together.
+    ; At least nine index bits leave room to reserve zero as empty.
+    mov bx, di
+    mov ax, dx
+    shr ax, EMS_TAG_SHIFT
+    inc ax
+%endif
     shl di, 1
     clc
     ret
@@ -161,7 +177,11 @@ cf_ro_get:
     mov bp, di
     call ram_cache_slot
     jc .missing
+%ifdef EMS_TAG_SHIFT
+    cmp [ram_cache_tags+bx], al
+%else
     cmp [ram_cache_tags+di], dx
+%endif
     jne .missing
     inc word [ram_cache_hits]
     call ram_cache_select
@@ -187,7 +207,11 @@ cf_ro_put:
     mov si, di
     call ram_cache_slot
     jc .done
+%ifdef EMS_TAG_SHIFT
+    mov [ram_cache_tags+bx], al
+%else
     mov [ram_cache_tags+di], dx
+%endif
     call ram_cache_select
     push ds
     push es
@@ -210,7 +234,11 @@ cf_ro_invalidate:
     mov di, ram_cache_tags
     mov cx, RAM_CACHE_SLOTS
     xor ax, ax
+%ifdef EMS_TAG_SHIFT
+    rep stosb
+%else
     rep stosw
+%endif
     pop es
     popa
     ret
@@ -277,5 +305,9 @@ ems_cache_page resb 1
 ems_cache_switches resw 1
 ems_swap_ready resb 1
 %endif
+%ifdef EMS_TAG_SHIFT
+ram_cache_tags resb RAM_CACHE_SLOTS
+%else
 ram_cache_tags resw RAM_CACHE_SLOTS
+%endif
 %endmacro
