@@ -1155,4 +1155,18 @@ The program reported its two-byte integer and pointer sizes. A separate
 program compiled from preprocessed source and verified `stat`, binary
 I/O and 32-bit file seeking. The XTIDE error count stayed at zero.
 
+The `a88433f5` release booted on the AT with
+`ZEQNET.COM /B:9600 /I:ZEQNEW.IMG`. FreeDOS verified the archive and
+the CF image before booting. The previous ZEP pair remains available.
+The clock was within two seconds of the bridge, and the server served
+the demo page over Ethernet.
+
+A 65,535-byte split executable returned 42 from both `/mnt/dos` and
+writable `/usr`. The test read a byte at the end of its code segment
+and another in the final sector of initialized data. `tail -b +2`
+returned the expected 65,023 bytes from the FAT copy. `find -mtime`
+matched a file with a date set in 2001. `subcc` compiled the sample in
+6.64 seconds and linked it in 18.07 seconds. The XTIDE driver reported
+zero transfer errors during the checks.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
