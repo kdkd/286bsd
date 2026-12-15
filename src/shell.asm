@@ -68,6 +68,7 @@ shell_build_overlay:
 %define cmd_cksum overlay_cksum
 %include "cksum.inc"
 %undef cmd_cksum
+%include "md5.inc"
 %include "pipeline-messages.inc"
 shell_build_overlay_end:
 

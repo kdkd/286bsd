@@ -21,6 +21,10 @@ DESCRIPTION
                         Use +n for larger or -n for smaller.
                         Directories have size zero.
      -newer reference   Match entries with a later modification time.
+     -mtime n           Match n days since modification, rounding up
+                        to whole 24-hour periods. Use +n for older
+                        and -n for younger. Entries without a
+                        modification time are skipped.
 
      Quote wildcard patterns. The default -print writes one path per
      line. Use -print0 for NUL separators and xargs -0.
@@ -28,6 +32,7 @@ DESCRIPTION
 EXAMPLES
      find /usr/src -iname '*.C' -type f
      find /mnt/dos -maxdepth 1 -type f -size +128
+     find /usr -type f -mtime +7
 
 SEE ALSO
      du(1), ls(1), stat(1), xargs(1)

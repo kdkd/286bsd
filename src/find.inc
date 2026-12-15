@@ -30,6 +30,7 @@ find_run:
     mov [U(find_name_fold)], ax
     mov [U(find_type)], ax      ; Clear the following print action as well.
     mov [U(find_size_mode)], al
+    mov [U(find_age_mode)], al
     mov [U(find_newer_date)], ax
     mov [U(find_min_depth)], ax
     mov word [U(find_max_depth)], -1
@@ -151,16 +152,7 @@ find_run:
     jc .bad_option
     push si
     mov si, dx
-    mov al, [si]
-    cmp al, '+'
-    je .size_sign
-    cmp al, '-'
-    je .size_sign
-    mov al, '='
-    jmp .size_number
-.size_sign:
-    inc si
-.size_number:
+    call find_number_mode
     mov [U(find_size_mode)], al
     call parse_decimal_count
     jc .bad_depth
@@ -194,6 +186,28 @@ find_run:
 .bad_reference:
     pop si
     say find_ref_error
+    jmp .failed
+.mtime_option:
+    pop si
+    cmp byte [U(find_age_mode)], 0
+    jne .bad_option
+    call shell_path_word
+    jc .bad_option
+    push si
+    mov si, dx
+    call find_number_mode
+    mov [U(find_age_mode)], al
+    call parse_decimal_count
+    jc .bad_depth
+    cmp byte [si], 0
+    jne .bad_depth
+    mov [U(find_age_limit)], ax
+    mov [U(find_age_limit)+2], dx
+    call find_age_snapshot
+    pop si
+    jnc .options
+    pop si
+    say find_clock_error
     jmp .failed
 %else
     mov word [U(find_pattern)], 0
@@ -747,17 +761,27 @@ find_print:
     pop si
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(find_newer_date)], 0
+    jne .read_stamp
+    cmp byte [U(find_age_mode)], 0
     je .output
+.read_stamp:
     ; A FAT pathname lookup updates fat_cluster, which the walk still needs.
     push word [U(fat_cluster)]
     call file_mtime.canonical
     pop word [U(fat_cluster)]
     jc .done
+    cmp word [U(find_newer_date)], 0
+    je .mtime
     cmp dx, [U(find_newer_date)]
-    ja .output
+    ja .mtime
     jb .done
     cmp ax, [U(find_newer_time)]
     jbe .done
+.mtime:
+    cmp byte [U(find_age_mode)], 0
+    je .output
+    call find_age_matches
+    jne .done
 .output:
     cmp byte [U(stdout_descriptor)], 0
     je .direct
@@ -838,15 +862,133 @@ find_size_matches:
     jne .relation
     cmp cx, [U(find_size)]
 .relation:
-    mov al, '='
-    je .result
-    mov al, '+'
-    ja .result
-    mov al, '-'
-.result:
+    call find_relation
     cmp al, [U(find_size_mode)]
     popa
     ret
+
+find_number_mode:
+    mov al, [si]
+    cmp al, '+'
+    je .sign
+    cmp al, '-'
+    je .sign
+    mov al, '='
+    ret
+.sign:
+    inc si
+    ret
+
+find_relation:
+    mov al, '='
+    je .done
+    mov al, '+'
+    ja .done
+    mov al, '-'
+.done:
+    ret
+
+; Keep a single UTC clock sample for the entire walk.
+find_age_snapshot:
+    pusha
+    mov dx, U(find_clock)
+    rtc_read_retry SYS_RTCGET
+    test ax, ax
+    jnz .bad
+    xor ax, ax
+    mov al, [U(find_clock)+6]
+    add ax, 1900
+    mov bp, ax
+    xor ax, ax
+    mov al, [U(find_clock)+4]
+    dec ax
+    mov si, ax
+    xor bx, bx
+    mov bl, [U(find_clock)+3]
+    call find_calendar
+    jc .bad
+    mov [U(find_age_day)], ax
+    xor ax, ax
+    mov al, [U(find_clock)+2]
+    shl ax, 11
+    xor dx, dx
+    mov dl, [U(find_clock)+1]
+    shl dx, 5
+    or ax, dx
+    mov dl, [U(find_clock)]
+    xor dh, dh
+    shr dx, 1
+    or ax, dx
+    mov [U(find_age_time)], ax
+    popa
+    clc
+    ret
+.bad:
+    popa
+    stc
+    ret
+
+; Match BSD's (now - mtime + 86399) / 86400 without a 32-bit multiply.
+; AX and DX hold the file's FAT-format time and date.
+find_age_matches:
+    pusha
+    push ax
+    mov bx, dx
+    and bx, 31
+    mov ax, dx
+    shr ax, 5
+    and ax, 15
+    dec ax
+    mov si, ax
+    mov ax, dx
+    shr ax, 9
+    add ax, 1980
+    mov bp, ax
+    call find_calendar
+    pop dx
+    jc .invalid
+    mov cx, [U(find_age_day)]
+    sub cx, ax
+    jc .future
+    mov ax, [U(find_age_time)]
+    test byte [U(find_clock)], 1
+    jz .same_resolution
+    inc ax
+.same_resolution:
+    cmp dx, ax
+    adc cx, 0
+    jmp .compare
+.future:
+    ; Any time on the next date produces a zero quotient. Two dates
+    ; ahead also give zero if the file's packed time is earlier.
+    cmp cx, -1
+    je .zero
+    cmp cx, -2
+    jne .less
+    cmp dx, [U(find_age_time)]
+    jae .less
+.zero:
+    xor cx, cx
+.compare:
+    cmp word [U(find_age_limit)+2], 0
+    jne .less
+    cmp cx, [U(find_age_limit)]
+    call find_relation
+    jmp .result
+.less:
+    mov al, '-'
+.result:
+    cmp al, [U(find_age_mode)]
+    popa
+    ret
+.invalid:
+    mov ax, 1
+    test ax, ax
+    popa
+    ret
+
+find_calendar:
+%include "calendar.inc"
 %endif
 
 %include "glob.inc"
@@ -869,6 +1011,11 @@ find_pending dw 0
 find_size_mode db 0
 find_size_bytes db 0
 find_size dd 0
+find_age_mode db 0
+find_age_limit dd 0
+find_age_day dw 0
+find_age_time dw 0
+find_clock times 7 db 0
 find_newer_date dw 0
 find_newer_time dw 0
 find_root_length dw 0
@@ -882,6 +1029,7 @@ find_type_option db "-type",0
 find_min_option db "-mindepth",0
 find_max_option db "-maxdepth",0
 find_size_option db "-size",0
+find_mtime_option db "-mtime",0
 find_newer_option db "-newer",0
 find_print_option db "-print",0
 find_print0_option db "-print0",0
@@ -894,12 +1042,14 @@ find_options:
     dw U(find_min_option), U(find_run.min_option)
     dw U(find_max_option), U(find_run.max_option)
     dw U(find_size_option), U(find_run.size_option)
+    dw U(find_mtime_option), U(find_run.mtime_option)
     dw U(find_newer_option), U(find_run.newer_option)
     dw U(find_print_option), U(find_run.text_option)
     dw U(find_print0_option), U(find_run.nul_option)
     dw 0
 find_usage db "usage: find [PATH] [TESTS]",13,10,0
 find_ref_error db "find: missing mtime",13,10,0
+find_clock_error db "find: RTC unavailable",13,10,0
 %else
 find_name_option db "-name ",0
 find_usage db "usage: find [PATH [-name PATTERN]]",13,10,0

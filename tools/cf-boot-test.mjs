@@ -3440,6 +3440,27 @@ async function checkFindDepth(command) {
   await find(`"${root}" -type f -newer "${newer}"`, []);
   await command(`find "${root}" -newer /etc/fstab`, 'find: missing mtime');
   await command('echo $?', '\r\n1\r\n');
+  const time = await command('date -u +%y%m%d%H%M.%S', prompt);
+  const stamp = time.match(/\r\n(\d{10}\.\d{2})\r\n/)?.[1];
+  assert.ok(stamp, time);
+  try {
+    await command('date 2403011200.00', prompt);
+    await command(`touch -t 202402291100.00 "${older}"`, prompt);
+    await command(`touch -t 202402291300.00 "${newer}"`, prompt);
+    await find(`"${root}" -type f -mtime 1`, [newer]);
+    await find(`"${root}" -type f -mtime +1`, [older]);
+    await find(`"${root}" -type f -mtime -2`, [newer]);
+    await find(`"${root}" -type f -mtime +65536`, []);
+    await find('/etc/fstab -mtime 0', []);
+    await command(`touch -t 202403021300.00 "${newer}"`, prompt);
+    await find(`"${root}" -type f -mtime 0`, [newer]);
+    await command(`touch -t 202403031300.00 "${newer}"`, prompt);
+    await find(`"${root}" -type f -mtime -0`, [newer]);
+    await command(`find "${root}" -mtime 1 -mtime 2`, 'usage: find');
+    await command('echo $?', '\r\n1\r\n');
+  } finally {
+    await command('date ' + stamp, prompt);
+  }
   for (const size of ['+', '1k', '4294967296c', '"1 2"', '1 -size 2']) {
     await command(`find "${root}" -size ${size}`, 'usage: find');
     await command('echo $?', '\r\n1\r\n');

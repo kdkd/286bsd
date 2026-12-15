@@ -117,7 +117,7 @@ uuencode_native_name db "uuencode",0
 overlay_command cmd_date, CF_PAGER_OVERLAY, overlay_date
 overlay_command cmd_cksum, CF_BUILD_OVERLAY, overlay_cksum
 overlay_command cmd_sum, CF_BUILD_OVERLAY, overlay_sum
-overlay_command cmd_md5, 3, overlay_md5
+overlay_command cmd_md5, CF_BUILD_OVERLAY, overlay_md5
 overlay_command cmd_uname, 3, overlay_uname
 overlay_command cmd_sysctl, 3, overlay_sysctl
 overlay_command cmd_df, CF_PAGER_OVERLAY, overlay_df

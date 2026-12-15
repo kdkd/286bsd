@@ -22,7 +22,6 @@ resident_symbol "overlay_hostname", overlay_hostname
 resident_symbol "overlay_ifconfig", overlay_ifconfig
 resident_symbol "overlay_script_opts", overlay_script_opts
 resident_symbol "overlay_kill", overlay_kill
-resident_symbol "overlay_md5", overlay_md5
 resident_symbol "overlay_meminfo", overlay_meminfo
 resident_symbol "overlay_mount", overlay_mount
 resident_symbol "overlay_mount_msdos", overlay_mount_msdos

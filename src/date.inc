@@ -310,7 +310,7 @@ date_from_epoch:
     pop ax
     mov bp, 1970
 .year:
-    call date_days_in_year
+    call date_calendar.days_in_year
     cmp ax, cx
     jb .month_start
     sub ax, cx
@@ -321,7 +321,7 @@ date_from_epoch:
     sub dx, 365
     xor bx, bx
 .month:
-    call date_days_in_month
+    call date_calendar.days_in_month
     cmp ax, cx
     jb .calendar
     sub ax, cx
@@ -358,26 +358,8 @@ date_from_epoch:
     popa
     ret
 
-; BP is a year from 1970 through the end of the unsigned epoch range.
-date_days_in_year:
-    mov cx, 365
-    test bp, 3
-    jnz .done
-    cmp bp, 2100                ; The unsigned epoch ends in 2106.
-    je .done
-    inc cx
-.done:
-    ret
-
-; BX is a zero-based month and DX is 1 in a leap year.
-date_days_in_month:
-    xor cx, cx
-    mov cl, [U(date_epoch_months)+bx]
-    cmp bx, 1
-    jne .done
-    add cx, dx
-.done:
-    ret
+date_calendar:
+%include "calendar.inc"
 
 date_epoch_pair:
     aam
@@ -431,42 +413,13 @@ date_file_epoch:
 date_calendar_epoch:
     push bp
     mov bp, [U(date_calendar_year)]
-    cmp bp, 1970
-    jb .invalid
     cmp bp, 2106
     ja .invalid
     mov si, [U(date_calendar_month)]
     dec si
-    cmp si, 11
-    ja .invalid
-    mov ax, bp
-    sub ax, 1970
-    mov cx, ax
-    inc cx
-    shr cx, 2                   ; Count prior leap years since 1970.
-    cmp bp, 2100
-    jbe .year_base
-    dec cx
-.year_base:
-    imul ax, ax, 365
-    add ax, cx
-    call date_days_in_year
-    mov dx, cx
-    sub dx, 365
-    xor bx, bx
-.month:
-    call date_days_in_month
-    cmp bx, si
-    je .day
-    add ax, cx
-    inc bx
-    jmp .month
-.day:
     mov bx, [U(date_calendar_day)]
-    dec bx
-    cmp bx, cx
-    jae .invalid
-    add ax, bx
+    call date_calendar
+    jc .invalid
     mov bx, 24
     mul bx
     mov bx, [U(date_calendar_hour)]
@@ -524,7 +477,6 @@ date_set_error db "date: could not set RTC",13,10,0
 date_mtime_error db "date: no usable modification time",13,10,0
 date_epoch_selected db 0
 date_epoch_template db "0000-00-00 00:00:00",0
-date_epoch_months db 31,28,31,30,31,30,31,31,30,31,30,31
 date_fields db 'Y',0,4, 'y',2,2, 'C',0,2, 'm',5,2, 'd',8,2
             db 'H',11,2, 'M',14,2, 'S',17,2, 'F',0,10, 'R',11,5, 'T',11,8
 %macro date_literal 3

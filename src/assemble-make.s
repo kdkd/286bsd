@@ -15,6 +15,7 @@ org shell_overlay_base
 %define cmd_cksum overlay_cksum
 %include "cksum.inc"
 %undef cmd_cksum
+%include "md5.inc"
 %include "pipeline-messages.inc"
 
 %ifdef RESIDENT_SYMBOLS

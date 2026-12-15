@@ -97,7 +97,6 @@ overlay_console_logout_error:
 
 console_msg db "console login is always available",13,10,0
 
-%include "md5.inc"
 %include "uname.inc"
 %include "sysctl-user.inc"
 %include "meminfo-user.inc"

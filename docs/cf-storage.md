@@ -26,9 +26,9 @@ storage overlay starts at partition sector 1402, followed
 by the filters at sector 1405.
 The split shell loads `ls` and the pager from partition sector 1437.
 The language overlay starts at sector 1478, the assembler at 1510, and
-the source index at 1539. The file commands start at sector 3790 and
-the make overlay at sector 3822, before the extra root banks. Both the
-workstation and server use this layout. Split images with the smaller
+the source index at 1539. The file commands start at sector 3786. The make
+and checksum overlay starts at sector 3818, before the extra root banks.
+Both the workstation and server use this layout. Split images with the smaller
 spool use an 8.5 MiB partition and include the command tour and manuals.
 The release archive also includes the full project documentation.
 The space before the boot image at sector 128 is reserved for worker swap.

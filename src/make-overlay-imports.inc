@@ -61,6 +61,7 @@ shell_import "make_ok", ok
 shell_import "make_open_file", open_file
 shell_import "make_parse_decimal_count", parse_decimal_count
 shell_import "make_print", print
+shell_import "make_print_char", print_char
 shell_import "make_print_dword", print_dword
 shell_import "make_print_dword_width", print_dword_width
 shell_import "make_print_space", print_space
@@ -68,6 +69,7 @@ shell_import "make_read_small_file", read_small_file
 shell_import "make_resolve_path", resolve_path
 shell_import "make_root_buffer_a", root_buffer_a
 shell_import "make_same", same
+shell_import "make_script_stop", script_stop
 shell_import "make_shell_decode_word", shell_decode_word
 shell_import "make_shell_path_quoted", shell_path_quoted
 shell_import "make_shell_overlay_base", shell_overlay_base
@@ -82,3 +84,4 @@ shell_import "make_update_file", update_file
 shell_import "make_world_queue", world_queue
 shell_import "make_worker_error", worker_error
 shell_import "make_write_bytes", write_bytes
+shell_import "make_write_stderr_span", write_stderr_span
