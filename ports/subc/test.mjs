@@ -13,6 +13,39 @@ function put(name, source) {
 put('subc', join(tools, 'subc'));
 put('subc-286.inc', join(tools, 'subc-286.inc'));
 put('subc-example.c', 'ports/subc/example.c');
+put('subc-stdio.h', join(tools, 'include/stdio.h'));
+put('subc-stdlib.h', join(tools, 'include/stdlib.h'));
+const library = join(scratch, 'subc-library.c');
+writeFileSync(library, `#include <stdio.h>
+#include <stdlib.h>
+
+int main(void)
+{
+    FILE *input;
+    char *data, *grown, *zeroes;
+    char message[20];
+
+    data = (char *)malloc(8);
+    if (!data) return 1;
+    input = fopen("subc-data.txt", "r");
+    if (!input) return 2;
+    if (fread(data, 1, 4, input) != 4 || ferror(input) || fclose(input)) return 3;
+    data[4] = 0;
+    grown = (char *)realloc(data, 64);
+    zeroes = (char *)calloc(4, 2);
+    if (!grown || !zeroes || zeroes[7]) return 4;
+    if (snprintf(message, sizeof(message), "%s %04d", grown, 286) != 9) return 5;
+    if (fprintf(stdout, "stdio: %s\\n", message) < 0) return 6;
+    printf("characters: %c %c %%\\n", grown[0], grown[3]);
+    free(grown);
+    free(zeroes);
+    return 0;
+}
+`);
+put('subc-library.c', library);
+const data = join(scratch, 'subc-data.txt');
+writeFileSync(data, 'disk\n');
+put('subc-data.txt', data);
 const larger = Array.from({length: 36}, (_, i) => `
 static int station${i}(int reading)
 {
@@ -44,6 +77,12 @@ const commands = [
   'as -O -b -o subc-large subc-large.s',
   'size subc-large',
   './subc-large; test "$?" -eq 59',
+  'mkdir -p /usr/local/share/subc/include',
+  'mv subc-stdio.h /usr/local/share/subc/include/stdio.h',
+  'mv subc-stdlib.h /usr/local/share/subc/include/stdlib.h',
+  './subc subc-library.c > subc-library.s',
+  'as -O -b -o subc-library subc-library.s',
+  './subc-library',
   './subc subc-invalid.c > subc-invalid.s; test "$?" -eq 1',
 ];
 const result = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image', disk, '--ram', '4M',
@@ -52,5 +91,6 @@ const result = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
 assert.match(result, /\r\nSubC compiled this structure on 286BSD\r\n/);
 const largeText = result.match(/\r\n(\d+) 0 0 +subc-large\r\n/);
 assert.ok(largeText && Number(largeText[1]) > 3392, result);
+assert.match(result, /\r\nstdio: disk 0286\r\ncharacters: d k %\r\n/);
 assert.match(result, /error: subc-invalid\.c: 1: .*undeclared_name/);
-console.log(`Passed: SubC and the native assembler built a structure example and ${largeText[1]} bytes of code from a larger C file.`);
+console.log(`Passed: SubC built a structure example, a ${largeText[1]}-byte executable, and a program that used stdio and the heap.`);

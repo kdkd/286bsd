@@ -34,6 +34,38 @@ Cputs:
     pop bp
     ret
 
+@libraryEntries@
+subc_library_call:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    push di
+    push es
+    mov bx, cx
+    sub bx, ax
+    js subc_library_bad_count
+    shl bx, 1
+    push word @librarySelector@
+    push dx
+    lea si, [bp+4]
+subc_library_arg:
+    push word [si]
+    add si, 2
+    loop subc_library_arg
+    call far [bp-12]
+    jmp subc_library_return
+subc_library_bad_count:
+    mov ax, -1
+subc_library_return:
+    lea sp, [bp-8]
+    pop es
+    pop di
+    pop si
+    pop bx
+    pop bp
+    ret
+
 switch:
     mov cx, [si]
     add si, 2

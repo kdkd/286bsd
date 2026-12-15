@@ -295,20 +295,25 @@
 +void cgstorsw(int n)	{ lgen("%s [%c%d],ax", "mov", n); }
 +void cgstorgb(char *s)	{ sgen("%s [%s],al", "mov", s); }
 +void cgstorgw(char *s)	{ sgen("%s [%s],ax", "mov", s); }
-@@ -289,6 +303,6 @@
+@@ -289,6 +303,11 @@
 -void cgcall(char *s)	{ sgen("%s\t%s", "call", s); }
 -void cgcalr(void)	{ gen("call\tax"); }
 -void cgstack(int n)	{ ngen("%s\tsp,%d", "add", n); }
 -void cgentry(void)	{ gen("push\tbp");
 -			  gen("mov\tbp,sp"); }
 -void cgexit(void)	{ gen("pop\tbp");
-+void cgcall(char *s)	{ sgen("%s %s", "call", s); }
++void cgcall(char *s, int arguments)
++{
++    if (!strcmp(s, "Cprintf") || !strcmp(s, "Cfprintf") || !strcmp(s, "Csnprintf"))
++        ngen("%s cx,%d", "mov", arguments);
++    sgen("%s %s", "call", s);
++}
 +void cgcalr(void)	{ gen("call ax"); }
 +void cgstack(int n)	{ ngen("%s sp,%d", "add", n); }
 +void cgentry(void)	{ gen("push bp");
 +			  gen("mov bp,sp"); }
 +void cgexit(void)	{ gen("pop bp");
-@@ -297,5 +311,5 @@
+@@ -297,5 +316,5 @@
 -void cgdefb(int v)	{ ngen("%s\t%d", "db", v); }
 -void cgdefw(int v)	{ ngen("%s\t%d", "dw", v); }
 -void cgdefp(int v)	{ ngen("%s\t%d", "dw", v); }
@@ -319,9 +324,14 @@
 +void cgdefp(int v)	{ ngen("%s %d", "dw", v); }
 +void cgdefl(int v)	{ lgen("%s %c%d", "dw", v); }
 +void cgdefc(int c)	{ ngen("%s %d", "db", c); }
-@@ -304 +318 @@
+@@ -304 +323 @@
 -				  ngen("%s\t0 dup %d", "db", z); }
 +				  ngen("%s %d db 0", "times", z); }
+--- a/cgen.h
++++ b/cgen.h
+@@ -22 +22 @@
+-void cgcall(char *s);
++void cgcall(char *s, int arguments);
 --- a/defs.h
 +++ b/defs.h
 @@ -45,3 +45,3 @@
@@ -336,6 +346,11 @@
 @@ -83 +83 @@
 -				sprintf(buf, "%d", v);
 +				snprintf(buf, sizeof buf, "%d", v);
+--- a/decl.h
++++ b/decl.h
+@@ -51 +51 @@
+-void	gencall(int y);
++void	gencall(int y, int arguments);
 --- a/error.c
 +++ b/error.c
 @@ -32 +32 @@
@@ -375,8 +390,19 @@
 @@ -99 +99 @@
 -	sprintf(name, "%c%d", LPREFIX, id);
 +	snprintf(name, sizeof name, "%c%d", LPREFIX, id);
+@@ -540 +540 @@
+-void gencall(int y) {
++void gencall(int y, int arguments) {
+@@ -543 +543 @@
+-	cgcall(gsym(Names[y]));
++	cgcall(gsym(Names[y]), arguments);
 --- a/sym.c
 +++ b/sym.c
 @@ -101 +101 @@
 - #define PTR_INT_CAST	(int) (long)
 + #define PTR_INT_CAST	(size_t)
+--- a/tree.c
++++ b/tree.c
+@@ -331 +331 @@
+-			gencall(a->args[0]);
++			gencall(a->args[0], a->args[1]);
