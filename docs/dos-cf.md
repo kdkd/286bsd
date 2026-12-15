@@ -84,10 +84,10 @@ calculated the square root of 15129 as 123 under FreeDOS. The split-shell
 CF kernel reports the BIOS coprocessor flag as `npx0` in `dmesg`.
 
 286BSD keeps its writable filesystem, snapshots, and swap inside
-`286BSD.IMG`. The image has 112 file slots under `/spool`. The DOS
-filesystem mounts read-only at `/mnt/dos` and retains its own files and
-directory structure. For example, use `cp /mnt/dos/DEMO.C /spool/demo.c`
-and then `cc -o /spool/demo /spool/demo.c`.
+`286BSD.IMG`. The image has 112 writable file and directory slots under
+`/usr`. The DOS filesystem mounts read-only at `/mnt/dos` and retains its
+own files and directory structure. For example, use `cp /mnt/dos/DEMO.C /usr/demo.c`
+and then `cc -o /usr/demo /usr/demo.c`.
 The release image includes native tools such as `cal`, `diff`, `patch`,
 and `tar` in read-only `/usr/bin` on the default search path.
 
@@ -328,6 +328,9 @@ or start a daemon such as `syslogd &`.
 A writable CF installation creates `/usr/tmp` at startup. `mktemp` and
 GCC IA-16 `tmpfile()` use it when `TMPDIR` is unset. Set `TMPDIR=/tmp` to
 use the small shared RAM filesystem. Files there hold up to 511 bytes each.
+Home directories also use fixed RAM slots. Run `df -i "$HOME" /usr`
+to check available slots, or `mktemp -dt work` for a scratch directory
+on CF when working with several files.
 
 On the server, the default `rc.local` requests a DHCP lease when it
 finds `ne0`. To set a static address, put `ifconfig_ne0="inet 192.0.2.10

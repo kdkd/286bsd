@@ -2,7 +2,9 @@
 
 Try ls -la to see your files and less README to page through this guide.
 Use q to leave less. This home holds small private files. Use /usr for
-larger projects and files you want to share between sessions.
+larger projects and files you want to share between sessions. Check free
+file slots with df -i "$HOME" /usr. On CF, mktemp -dt work creates a
+scratch directory in /usr/tmp. Remove it when you finish.
 
 Try a game or the local compiler.
 
