@@ -151,7 +151,10 @@ also take one snapshot by default. On CF builds, `-d COUNT` sets the snapshot
 count and `-s SECONDS` sets the interval. The process list shows arena size,
 residency, CPU time, and command names. The memory summary shows resident
 processes, free worker banks, kernel memory, reservations, and unmanaged
-memory. CPU percentages use the last 100 clock interrupts.
+memory. For programs with separate instruction and data segments, size
+and residency include both segments. The summary accounts for unused
+space in their instruction banks as reserved memory. CPU percentages
+use the last 100 clock interrupts.
 [FreeBSD 4.6 top(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+4.6-RELEASE&query=top&sektion=1)
 On disk-loaded images, `uptime`, `w`, and `top` show the UTC clock time,
 elapsed days, hours and minutes, login count, and 1-, 5-, and 15-minute

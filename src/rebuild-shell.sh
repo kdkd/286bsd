@@ -51,7 +51,7 @@ if [ "$world" = yes ] || [ "$part" = kernel ]; then
         if [ -n "$netbase" ]; then
             NET_FLAGS="${NET_FLAGS:-} -DNE2K_BASE=$netbase"
         fi
-        if dmesg | grep -q '^rootfs: .* on DOS CF, separate I&D'; then
+        if dmesg | grep -q '^rootfs: .* on DOS CF, .*I&D'; then
             NET_FLAGS="${NET_FLAGS:-} -DCF_SPLIT_EXEC=1"
         fi
     fi

@@ -638,6 +638,11 @@ memory_accounting:
 .var_bytes:
     mul dx
     add bp, ax
+%ifdef CF_SPLIT_EXEC
+    cmp word [boot_extended], SPLIT_EXEC_RAM_KIB
+    jb .reserved
+    add bp, (PROC_COUNT-TTY_COUNT)*64
+%endif
 .reserved:
     sub bp, bx
     sub bp, di
@@ -703,8 +708,8 @@ show_top_proc:
     shl si, 1
     mov si, [top_state_names+si-2]
     call tty_puts
-    mov ax, [user_sizes+di]
-    shr ax, 10
+    call top_size_units
+    shr ax, 2
     mov cx, 5
     call kdecimal_width
     mov si, top_kib
@@ -723,18 +728,30 @@ show_top_proc:
     call tty_puts
     jmp proc_command_name
 
-; Count resident user arena bytes in 256-byte units, rounding only for display.
+; Count resident user arena bytes in 256-byte units.
 top_resident:
+    mov ax, [active+di]
+    dec ax
+    cmp ax, PROC_STOP-1
+    jbe top_size_units
+    cmp ax, PROC_SLEEP_WAIT-1
+    je top_size_units
     xor ax, ax
-    cmp word [active+di], PROC_RUN
-    je .resident
-    cmp word [active+di], PROC_STOP
-    je .resident
-    cmp word [active+di], PROC_SLEEP_WAIT
-    jne .done
-.resident:
+    ret
+
+top_size_units:
     mov ax, [user_sizes+di]
     shr ax, 8
+%ifdef CF_SPLIT_EXEC
+    ; Only private code segments start in the split instruction banks.
+    imul si, di, PROCESS_LDT_BYTES/2
+    cmp byte [ss:LDT_STORAGE+12+si], SPLIT_EXEC_BANK
+    jb .done
+    mov si, [ss:LDT_STORAGE+8+si]
+    inc si
+    shr si, 8
+    add ax, si
+%endif
 .done:
     ret
 

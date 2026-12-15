@@ -51,7 +51,7 @@ rebuilds the runtime and loader. Start a full build when changing source files.
 
 The build uses the disk controller and NE2000 address from the boot
 report. It also keeps separate instruction and data support when the
-FreeDOS boot report shows `separate I&D`. To target a different machine,
+FreeDOS boot report shows `I&D`. To target a different machine,
 pass `NET_FLAGS`.
 For example, select XTIDE and an NE2000 at `0x320` with this command.
 

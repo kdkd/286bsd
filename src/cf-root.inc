@@ -14,10 +14,16 @@ cf_root_prefix_end:
 %ifdef CF_RAW_INSTALL
     db "CF slot "
 cf_root_slot db "?"
+%elifdef CF_RECLAIM_ROOT_PROBE
+    db "CF"
 %else
     db "CF partition"
 %endif
+%ifdef CF_RECLAIM_ROOT_PROBE
+cf_root_read_only db " (ro)",13,10,0
+%else
 cf_root_read_only db ", read-only files loaded on demand",13,10,0
+%endif
 cf_root_read_only_bytes equ $-cf_root_read_only
 
 cf_root_boot:

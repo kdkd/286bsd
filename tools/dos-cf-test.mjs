@@ -334,6 +334,18 @@ async function checkSourceCache() {
 
 async function checkDosSplit() {
   assert.ok(net && releaseDir, 'Pass the FreeDOS split server build directory');
+  const { values } = shellBinary(readFileSync('build/shell-cf-split.bin'));
+  const text = 16 * 1024;
+  const data = 1024;
+  const spin = Buffer.alloc(8 + text);
+  spin.writeUInt16LE(0x286c, 0);
+  spin.writeUInt16LE(text, 2);
+  spin.writeUInt16LE(0x8000 | data, 4);
+  spin.writeUInt16LE(values.get('native_exec_heap_tag'), 6);
+  spin.set([0xeb, 0xfe], 8); // Remain runnable until the shell kills this job.
+  const fixture = join(scratch, 'split-test');
+  writeFileSync(fixture, spin);
+  run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'split-test', fixture]);
   const startup = textFile('AUTOEXEC.BAT', [
     '@echo off', 'CTTY COM1', 'C:\\' + loaderName + ' /B:9600',
   ]);
@@ -343,6 +355,14 @@ async function checkDosSplit() {
     await expect('rootfs: ' + imageName + ' on DOS CF');
     await expect('CF snapshots mounted on /tmp and homes');
     await commandLine('w', 'root');
+    await commandLine('/usr/split-test &', prompt);
+    const top = await commandLine('top -b', prompt);
+    const job = top.match(/^\s*(\d+)\s+root\s+RUN\s+(\d+)K\s+(\d+)K[^\r\n]*\bsplit-test\r?$/m);
+    assert.ok(job, top);
+    const kib = Math.floor((2 * values.get('native_exec_heap_origin') + text + data) / 1024);
+    assert.equal(Number(job[2]), kib);
+    assert.equal(Number(job[3]), kib);
+    await commandLine('kill -9 ' + job[1], prompt);
     await commandLine('file /usr/bin/subc', 'separate instruction and data segments');
     await commandLine('mkdir -p /usr/tmp', prompt);
     await commandLine('cp -R /usr/src/ports/subc /usr/tmp', prompt);
@@ -1067,6 +1087,13 @@ async function checkNativeServerShell() {
       if (nativeDosSplit) assert.match(build, /-DCF_SPLIT_EXEC=1/);
       assert.match(build, /as: wrote \/usr\/build\/linked-kernel\.com/);
       assert.match(build, /as: wrote \/spool\/spoolget\.com/);
+    }
+    if (nativeDosSplit) {
+      const xtide = await command(
+        'make -f /usr/src/sys/kern/Makefile.net-shell NET_FLAGS="-DCF_XTIDE=1 -DCF_SPLIT_EXEC=1 -DNE2K_BASE=0x320" native-linked-kernel',
+        prompt, true, 900000);
+      assert.match(await command('echo $?', prompt), /\r\n0\r\n/, xtide);
+      assert.match(xtide, /as: wrote \/usr\/build\/linked-kernel\.com/);
     }
     console.log('Native stock server shell rebuilt.');
     await command('cp /usr/build/shell.bin /usr/build/shell.stock', prompt);
