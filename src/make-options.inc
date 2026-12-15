@@ -1,7 +1,7 @@
 overlay_make_options:
     test byte [U(make_dry_run)], MAKE_READ_ENV
     jz .command_line
-    and byte [U(make_dry_run)], ~MAKE_READ_ENV
+    and byte [U(make_dry_run)], 255 ^ MAKE_READ_ENV
     call make_environment_options
     test ax, ax
     jnz .return
