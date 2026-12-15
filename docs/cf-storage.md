@@ -41,7 +41,7 @@ The kernel reads the source index a sector at a time using a 512-byte
 cache in conventional memory. Shell commands and native programs search
 new indexes by pathname order. Directory listings start at the indexed
 prefix and read its matching records. Native directory streams also use
-the index and can list the packaged programs under `/usr/local/bin`.
+the index and can list the packaged programs under `/usr/bin`.
 Selected manuals for optional programs also use the source index.
 They keep their usual paths under `/usr/share/man` and open with `man`.
 The split CF build shares four data cache slots among source files,
@@ -56,12 +56,13 @@ sectors beyond the spool groups when needed.
 The full split-shell partition occupies 14 MiB. It provides about 5 MiB
 beyond the writable `/usr` groups for sources and optional programs.
 A raw CF update image uses a further 2 MiB for its alternate boot slot.
-Release images store native programs under `/usr/local/bin` in this
+Release images store native programs under `/usr/bin` in this
 catalog. Bundled section 1 pages for optional tools use the same catalog
 under `/usr/share/man/man1`. The kernel reads programs and pages on demand,
 and both leave the writable spool slots available for local work. Put
-local builds in `/spool/bin` to find them first on the default search path.
-A fresh stock server reports 95 free slots, each reserving 64 KiB.
+local builds in writable `/usr/local/bin`, which is on the default search
+path. `make install` creates the directory when needed. Use
+`df -i /usr` to see the free slots, each reserving up to 64 KiB.
 Split-shell CF builds use the sorted version 2 index produced by the
 image builder. The embedded and floppy shells still read version 1
 indexes. The kernel enables swap automatically when the partition has

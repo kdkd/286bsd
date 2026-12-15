@@ -1,8 +1,9 @@
 # Build and install a single C translation unit with 286BSD's native cc.
 SRCS?=${PROG}.c
-DESTDIR?=/spool
-BINDIR?=/bin
-MANDIR?=/usr/share/man
+DESTDIR?=
+PREFIX?=/usr/local
+BINDIR?=${PREFIX}/bin
+MANDIR?=/usr/man
 MAN1?=${PROG}.1
 DEPENDFILE?=.depend
 _BSD_CC=${CC} ${CPPFLAGS} ${CFLAGS}

@@ -293,7 +293,7 @@ spool_usr_reserved_name:
     ret
 
 spool_usr_reserved db "bin",0,"sbin",0,"lib",0,"include",0
-                   db "share",0,"src",0,"obj",0,"local",0,0
+                   db "share",0,"src",0,"obj",0,0
 %endif
 
 ; Scan a basename in SI. BX is the relative record address, DI the

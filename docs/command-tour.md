@@ -22,7 +22,7 @@ At the `at286%` prompt, try these commands.
 ```sh
 uname -a
 meminfo -s
-ls -1 /usr/local/bin
+ls -1 /usr/bin
 df -i /spool
 look CON
 zrun /spool/midnight.z3
@@ -30,8 +30,8 @@ zrun /spool/midnight.z3
 
 Run `desk` in the QEMU VGA window to use the desktop. For a remote shell,
 run `telnet 127.0.0.1 2323` in another host terminal and log in as `guest`.
-The login shell finds bundled tools in `/usr/local/bin`. Locally built
-tools in `/spool/bin` take precedence. Set `PORT=2324` on the
+Bundled tools are in `/usr/bin`, and `/usr/local/bin` accepts local
+installs. Set `PORT=2324` on the
 `make run-server` command to choose a different Telnet port.
 
 Use `make release` to build a ZIP with the server, workstation, DOS, and
@@ -605,7 +605,7 @@ Two native executables can stream through a kernel pipe. Use absolute paths,
 relative paths such as `tools/reader`, or names found in `PATH`.
 The first command can read the terminal, a named file, or an open descriptor.
 For example,
-`/usr/local/bin/dd < /mnt/dos/LARGE.BIN | /usr/local/bin/split -b40k - /usr/piece-`
+`/usr/bin/dd < /mnt/dos/LARGE.BIN | /usr/bin/split -b40k - /usr/piece-`
 can handle more data than a single writable CF file holds.
 Use `fetch http://server/file | split -b40k - /usr/piece-` to do the
 same with an HTTP download.
@@ -1011,7 +1011,7 @@ Use `chmod +x FILE` and `chmod -x FILE` to set or clear execute permission
 on a regular file in `/spool`. `ls -l` and `test -x` report the stored
 setting, and it follows the file on rename.
 The workstation and server images store native ports in the read-only
-`/usr/local/bin` catalog, leaving writable spool slots for local files.
+`/usr/bin` catalog, leaving writable spool slots for local files.
 Both include `arithmetic`, `banner`, `caesar`, `factor`, `fish`, `fortune`,
 `hangman`, `morse`, `number`, `pom`, `ppt`, `reversi`, `zinfo`, and `zrun`. Try
 `echo 'SOS 286' | morse -s | morse -r` from a console or Telnet session.

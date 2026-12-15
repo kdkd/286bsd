@@ -125,7 +125,7 @@ static int print_reply(char *reply, int size, int offset, int brief)
     args[1] = start;
     args[2] = brief ? "short" : "full";
     args[3] = 0;
-    execv("/usr/local/bin/dig-response", args);
+    execv("/usr/bin/dig-response", args);
     execv("/spool/bin/dig-response", args);
     execvp(args[0], args);
     return error("cannot start dig-response");

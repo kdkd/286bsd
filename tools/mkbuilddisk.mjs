@@ -639,7 +639,7 @@ function writeSourceTree(fd, {
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
   }
   if (cfPartition && !forDos && portBin) {
-    records.push({ path: '/usr/local', kind: 1 }, { path: '/usr/local/bin', kind: 1 });
+    records.push({ path: '/usr/bin', kind: 1 });
     for (const entry of readdirSync(portBin, { withFileTypes: true })) {
       if (!entry.isFile() || !/^[A-Za-z0-9][\w.+-]*$/.test(entry.name)) {
         throw new Error('Invalid packaged program: ' + entry.name);
@@ -650,9 +650,9 @@ function writeSourceTree(fd, {
       if (!native && !shell) {
         throw new Error('Invalid 286BSD executable: ' + entry.name);
       }
-      records.push({ path: '/usr/local/bin/' + entry.name, kind: 7, content });
+      records.push({ path: '/usr/bin/' + entry.name, kind: 7, content });
     }
-    if (records.some(entry => entry.path === '/usr/local/bin/locate')) {
+    if (records.some(entry => entry.path === '/usr/bin/locate')) {
       const paths = execFileSync(process.execPath, ['tools/rootfs.mjs', network ? '--paths-net' : '--paths'],
         { encoding: 'utf8' }).trimEnd().split('\n');
       const path = '/var/db/locate.database';

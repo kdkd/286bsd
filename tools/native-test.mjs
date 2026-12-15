@@ -675,6 +675,8 @@ export async function checkSourceDirectories(command) {
   const prompt = 'at286% ';
   const source = '/usr/catalog-test.c';
   const program = '/usr/catalog-test';
+  await command('test ! -e /usr/local && mkdir -p /usr/local/bin', prompt);
+  await command('echo $?', '\r\n0\r\n');
   const lines = [
     '#include <sys/dirent.h>',
     'int matches(char *path,char *name){int b[24],base[2];int fd,n,k,i,count=0;',
@@ -685,7 +687,7 @@ export async function checkSourceDirectories(command) {
     'if(close(fd) || n<0) return -1; return count;}',
     'int main(void){',
     'if(matches("/usr","include")!=1 || matches("/usr","www")!=1 || matches("/usr","local")!=1) return 1;',
-    'if(matches("/usr/local/bin","expr")!=1 || matches("/usr/local/bin","tr")!=1) return 2;',
+    'if(matches("/usr/bin","expr")!=1 || matches("/usr/bin","tr")!=1) return 2;',
     'if(matches("/usr/src/examples/autoconf","configure.in")!=1) return 3;',
     'if(matches("/var/db","locate.database")!=1 || matches("/etc","passwd")!=1) return 4;',
     'return 0;}',
@@ -697,6 +699,8 @@ export async function checkSourceDirectories(command) {
   await command(program, prompt);
   await command('echo $?', '\r\n0\r\n');
   await command('rm ' + source + ' ' + program, prompt);
+  await command('rmdir /usr/local/bin /usr/local', prompt);
+  await command('echo $?', '\r\n0\r\n');
   console.log('Verified directory streams across the root, /usr files, and the read-only CF catalog.');
 }
 

@@ -6,7 +6,7 @@ On a VGA console, desk /usr opens the graphical file browser.
 Getting around
 
     ls -la /root             Show sizes, permissions and hidden files.
-    ls /usr/local/bin        List the bundled programs.
+    ls /usr/bin        List the bundled programs.
     fortune                 Read a short message.
     reversi                 Play a game in the terminal.
     less /root/README        Read this file a screen at a time.

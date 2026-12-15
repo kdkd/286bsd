@@ -77,48 +77,48 @@ read_small_file:
     stc
     ret
 
+%ifdef CF_COMMAND_OVERLAYS
+; Append indexed children to a listing that already includes fixed files.
+source_ls_merge:
+    call source_find
+    jc ok
+    mov al, 1
+    jmp short source_ls.begin
+%endif
 source_ls:
 %ifdef CF_COMMAND_OVERLAYS
+    xor al, al
+.begin:
     push bp
-    xor bp, bp
-    mov bx, SRC_INDEX_COUNT
-    call source_entry
-    jc .linear
-    test ax, ax
-    jz .linear
+    xor ah, ah
+    mov bp, ax
     mov si, U(path_buf)
-    mov di, si
-.length:
-    inc di
-    cmp byte [di], 0
-    jne .length
-    mov dx, di
-    sub dx, si
     call source_children_start
-    jc .linear
-    inc bp
-    jmp .next
-.linear:
-%endif
+    jc .done
+%else
     xor bx, bx
+%endif
 .next:
     call source_entry
     jc .done
     mov si, U(src_record)+1
 %ifdef CF_COMMAND_OVERLAYS
-    test bp, bp
-    jz .entry
     push si
     mov di, U(path_buf)
     call match_child
     pop si
     jc .done
-.entry:
+    test bp, bp
+    jz .emit
+    call lookup_system
+    jnc .skip
+.emit:
 %endif
     xor dx, dx
     mov dl, [U(src_record)]
     mov cx, [U(src_record)+SRC_LENGTH]
     call ls_child
+.skip:
     inc bx
     jmp .next
 .done:
@@ -128,54 +128,10 @@ source_ls:
     jmp ok
 
 %ifdef CF_COMMAND_OVERLAYS
-; Find the first sorted record at or after path + '/'. SI and DX give
-; the path and its length, and AX contains the record count.
+; SI is the directory path. Return its first possible child ordinal.
 source_children_start:
-    push bp
-    push si
-    push dx
-    mov bp, sp
-    xor dx, dx
-    mov cx, ax
-.search:
-    cmp dx, cx
-    jae .found
-    mov bx, dx
-    add bx, cx
-    shr bx, 1
-    push dx
-    push cx
-    call source_entry
-    jc .error
-    mov si, U(src_record)+1
-    mov di, [bp+2]
-    mov cx, [bp]
-    repe cmpsb
-    jne .compared
-    cmp word [bp], 1
-    je .compared
-    cmp byte [si], '/'
-.compared:
-    pop cx
-    pop dx
-    jae .lower
-    lea dx, [bx+1]
-    jmp .search
-.lower:
-    mov cx, bx
-    jmp .search
-.found:
-    mov bx, cx
-    clc
-.done:
-    mov sp, bp
-    pop dx
-    pop si
-    pop bp
-    ret
-.error:
-    stc
-    jmp .done
+    mov bx, SRC_CHILDREN
+    jmp source_entry
 %endif
 
 stream_cat:

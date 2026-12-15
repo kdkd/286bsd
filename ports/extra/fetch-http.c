@@ -151,7 +151,7 @@ int main(int argc, char **argv)
                     arguments[3]=argv[3];
                     arguments[4]=0;
                     execv("/spool/bin/fetch",arguments);
-                    execv("/usr/local/bin/fetch",arguments);
+                    execv("/usr/bin/fetch",arguments);
                     return ioerror();
                 }
                 arg=arg==RESP_INFO ? RESP_STATUS : RESP_READY;
@@ -202,6 +202,6 @@ int main(int argc, char **argv)
         arguments[4]=0;
     }
     execv("/spool/bin/fetch-data",arguments);
-    execv("/usr/local/bin/fetch-data",arguments);
+    execv("/usr/bin/fetch-data",arguments);
     return ioerror();
 }

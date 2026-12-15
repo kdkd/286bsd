@@ -1,15 +1,15 @@
 # Visit each directory in order and run the requested make target.
-DESTDIR?=/spool
+DESTDIR?=
 SUBDIR?=
 
 .MAIN: all
 .PHONY: all clean install
 
 all:
-	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" ${DESTDIR:Q} ${SUBDIR:Q}
+	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" DESTDIR=${DESTDIR:Q} ${SUBDIR:Q}
 
 clean:
-	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" ${DESTDIR:Q} ${SUBDIR:Q}
+	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" DESTDIR=${DESTDIR:Q} ${SUBDIR:Q}
 
 install:
-	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" ${DESTDIR:Q} ${SUBDIR:Q}
+	@sh /usr/share/mk/subdir.sh ${MAKE:Q} "$@" DESTDIR=${DESTDIR:Q} ${SUBDIR:Q}

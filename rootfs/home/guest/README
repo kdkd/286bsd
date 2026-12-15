@@ -23,7 +23,7 @@ such as d3, or type ? for legal moves. Change
 the C example with vi hello.c and run make again to rebuild it. Use
 make clean to remove the executable.
 
-Use help and ls /usr/local/bin to see available programs. Try
+Use help and ls /usr/bin to see available programs. Try
 apropos wireframe to find the cube demo's manual entry. man cc
 covers the native compiler. For a larger build, read
 /usr/src/examples/autoconf/README. On the server image, try man fetch,

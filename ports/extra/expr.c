@@ -59,7 +59,7 @@ static int regex(char *text, char *pattern, int *result)
         args[2] = pattern;
         args[3] = 0;
         execvp(args[0], args);
-        execv("/usr/local/bin/expr-match", args);
+        execv("/usr/bin/expr-match", args);
         execv("/spool/bin/expr-match", args);
         exit(2);
     }

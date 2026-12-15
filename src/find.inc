@@ -343,23 +343,12 @@ find_run:
     add bx, FILE_SIZE
     cmp bx, U(files_end)
     jb .ram
-    xor bx, bx
 %ifdef CF_COMMAND_OVERLAYS
-    mov byte [U(find_indexed)], 0
-    mov bx, SRC_INDEX_COUNT
-    call source_entry
-    jc .linear
-    test ax, ax
-    jnz .indexed
-.linear:
-    xor bx, bx
-    jmp .disk
-.indexed:
-    mov byte [U(find_indexed)], 1
     mov si, [U(find_root)]
-    mov dx, [U(find_root_length)]
     call source_children_start
     jc .source_done
+%else
+    xor bx, bx
 %endif
 .disk:
     call source_entry
@@ -370,11 +359,7 @@ find_run:
     mov di, [U(find_root)]
     call match_child
     pop si
-    jnc .source_entry_ready
-    cmp byte [U(find_indexed)], 0
-    jne .source_done
-    jmp .next_source
-.source_entry_ready:
+    jc .source_done
     call find_stock_bit
     test [di], al
     jz .source_visible
@@ -886,7 +871,6 @@ find_size_bytes db 0
 find_size dd 0
 find_newer_date dw 0
 find_newer_time dw 0
-find_indexed db 0
 find_root_length dw 0
 find_min_depth dw 0
 find_max_depth dw 0

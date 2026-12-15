@@ -149,7 +149,7 @@ int main(int argc, char **argv)
             arguments[4]=filename;
             arguments[5]=0;
             execv("/spool/bin/ftpget",arguments);
-            execv("/usr/local/bin/ftpget",arguments);
+            execv("/usr/bin/ftpget",arguments);
         } else {
             arguments[0]="fetch-ftp";
             arguments[1]=host;
@@ -158,7 +158,7 @@ int main(int argc, char **argv)
             arguments[4]=output;
             arguments[5]=0;
             execv("/spool/bin/fetch-data",arguments);
-            execv("/usr/local/bin/fetch-data",arguments);
+            execv("/usr/bin/fetch-data",arguments);
         }
         return ioerror();
     }
@@ -222,7 +222,7 @@ int main(int argc, char **argv)
     arguments[4]=addr;
     arguments[5]=0;
     execv("/spool/bin/fetch-http", arguments);
-    execv("/usr/local/bin/fetch-http", arguments);
+    execv("/usr/bin/fetch-http", arguments);
     fputs("fetch: cannot start HTTP client\r\n", stderr);
     return 1;
 }

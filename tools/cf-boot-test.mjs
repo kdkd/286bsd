@@ -1286,7 +1286,7 @@ async function checkCatalogTextSwap(serial, diskLayout) {
   const raw = join(scratch, 'catalog-swap-volume.img');
   const packed = join(scratch, 'catalog-swap.img');
   const compiled = join(programs, 'swap-probe');
-  const executable = '/usr/local/bin/swap-probe';
+  const executable = '/usr/bin/swap-probe';
   const script = Buffer.from('#!/bin/sh\necho sector-spanning interpreter\n');
   const scriptStorage = Buffer.concat([script, Buffer.alloc(2 * sectorBytes, 32)]);
   mkdirSync(programs);
@@ -1319,7 +1319,7 @@ async function checkCatalogTextSwap(serial, diskLayout) {
     const partition = image.readUInt32LE(454);
     const index = (partition + sourceLba + 1) * sectorBytes;
     function packedFile(name) {
-      const record = image.indexOf(Buffer.from(`/usr/local/bin/${name}\0`), index) - 1;
+      const record = image.indexOf(Buffer.from(`/usr/bin/${name}\0`), index) - 1;
       assert.ok(record >= index && (record - index) % 64 === 0);
       const lba = image.readUInt16LE(record + 62);
       const start = (partition + (lba & 0x7fff)) * sectorBytes
@@ -1346,9 +1346,9 @@ async function checkCatalogTextSwap(serial, diskLayout) {
     writeFileSync(disk, image);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
-      await command('which split-script', '\r\n/usr/local/bin/split-script\r\n');
+      await command('which split-script', '\r\n/usr/bin/split-script\r\n');
       await command('split-script', '\r\nsector-spanning interpreter\r\n');
-      await command('file -b /usr/local/bin/split-native', '\r\n286BSD native i286 executable\r\n');
+      await command('file -b /usr/bin/split-native', '\r\n286BSD native i286 executable\r\n');
       await command('write /spool/relay.c int main(void){return execl("' + executable + '","swap-probe",0);}', prompt);
       await command('cc -o /spool/relay /spool/relay.c', 'cc: wrote /spool/relay');
       const wideRelay = [
@@ -6922,15 +6922,16 @@ async function checkBsdProgMake(serial) {
       await command('echo $?', '\r\n0\r\n');
       await command('make', 'true is up to date.');
       await command('make install', prompt);
-      await command('/spool/bin/true', prompt);
+      await command('/usr/local/bin/true', prompt);
       await command('echo $?', '\r\n0\r\n');
-      await command('cmp true.1 /spool/usr/share/man/man1/true.1', prompt);
+      await command('cmp true.1 /usr/man/man1/true.1', prompt);
       await command('echo $?', '\r\n0\r\n');
+      await command('man -w 1 true', '\r\n/usr/man/man1/true.1\r\n');
       await command('make DESTDIR=/spool/stage BINDIR=/sbin NOMAN=1 install', prompt);
-      await command('test -x /spool/stage/sbin/true && test ! -e /spool/stage/usr/share/man/man1/true.1', prompt);
+      await command('test -x /spool/stage/sbin/true && test ! -e /spool/stage/usr/man/man1/true.1', prompt);
       await command('echo $?', '\r\n0\r\n');
       await command('make clean', prompt);
-      await command('test ! -e /spool/true && test -e /spool/bin/true', prompt);
+      await command('test ! -e /spool/true && test -e /usr/local/bin/true', prompt);
       await command('echo $?', '\r\n0\r\n');
       await command('touch -t 202402291200.00 flag.c local.h', prompt);
       await command('cc -M -DFLAG=23 -UFLAG flag.c', '\r\nflag.o: flag.c /usr/include/unistd.h\r\n');
@@ -6938,7 +6939,7 @@ async function checkBsdProgMake(serial) {
       const dependency = '_BSD_HEADERS=flag.c /spool/local.h /usr/include/unistd.h\r\n';
       await command('cat .depend', dependency);
       await command('make -f flags.mk install', 'cc: wrote flagtest');
-      await command('/spool/bin/flagtest', prompt);
+      await command('/usr/local/bin/flagtest', prompt);
       await command('echo $?', '\r\n42\r\n');
       await command('make -f flags.mk -q flagtest', prompt);
       await command('echo $?', '\r\n0\r\n');
@@ -6989,11 +6990,11 @@ async function checkBsdSubdirMake(serial) {
       assert.match(output, /===> one\r\n[\s\S]*cc: wrote first\r\n===> two\r\n/);
       await command('echo $?', '\r\n0\r\n');
       await command('pwd', '\r\n/spool\r\n');
-      await command('make -C tree MAKE=/usr/bin/make DESTDIR=/spool/stage install', 'chmod +x "/spool/stage/bin/second"');
+      await command('make -C tree MAKE=/usr/bin/make DESTDIR=/spool/stage install', 'chmod +x "/spool/stage/usr/local/bin/second"');
       await command('echo $?', '\r\n0\r\n');
-      await command('/spool/stage/bin/first', prompt);
+      await command('/spool/stage/usr/local/bin/first', prompt);
       await command('echo $?', '\r\n41\r\n');
-      await command('/spool/stage/bin/second', prompt);
+      await command('/spool/stage/usr/local/bin/second', prompt);
       await command('echo $?', '\r\n42\r\n');
       await command('make -C tree clean', 'rm -f second');
       await command('test ! -e tree/one/first && test ! -e tree/two/second', prompt);

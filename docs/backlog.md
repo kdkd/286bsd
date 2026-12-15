@@ -22,8 +22,10 @@
   as the normal location for user files and installed tools.
   Split-shell CF builds mount writable files under `/usr` and check
   that the volume is available before enabling network services.
-  Shipped system directories retain their contents. Native build scripts
-  still use the `/spool` path for the same writable allocation.
+  Bundled executables load on demand from `/usr/bin`. The native
+  `bsd.prog.mk` rules install custom programs into writable
+  `/usr/local/bin` and their pages into `/usr/man`. Some distribution
+  build scripts still use `/spool` to stage the same writable files.
 - The DOS partition mounts at `/mnt/dos`. Add mount points for more disks
   and floppies as drivers are available. Leave cd9660 for later hardware
   testing.

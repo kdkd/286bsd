@@ -89,7 +89,7 @@ filesystem mounts read-only at `/mnt/dos` and retains its own files and
 directory structure. For example, use `cp /mnt/dos/DEMO.C /spool/demo.c`
 and then `cc -o /spool/demo /spool/demo.c`.
 The release image includes native tools such as `cal`, `diff`, `patch`,
-and `tar` in read-only `/usr/local/bin` on the default search path.
+and `tar` in read-only `/usr/bin` on the default search path.
 
 For a short standalone demo, copy the release's `build/PMDEMO.COM` to
 the DOS drive and run `PMDEMO`. 286BSD assembles this program in the
@@ -170,10 +170,10 @@ SPOOLGET /U C:\286NET.IMG C:\RELEASE.IMG C:\NEXTNET.IMG
 Both images must use the wide CF spool format. The new image can have
 a different size because it supplies the read-only ranges and sets the
 output size. The command keeps both input images and uses the new image's
-read-only `/usr/local/bin` catalog. It adds writable files under `/spool/bin` and
+read-only `/usr/bin` catalog. It adds writable files under `/spool/bin` and
 `/usr/man/man1` through `/usr/man/man9` whose names are absent from
-the current image. It keeps current entries with matching names and
-their precedence on the search path. The three-image form checks
+the current image. It keeps the current entries when names match.
+The three-image form checks
 for enough spool slots before creating the destination. Run `df -ki /spool`
 in 286BSD to see the available slots before rebooting to FreeDOS.
 Allow space for one additional image on the DOS drive. `SPOOLGET`
@@ -262,7 +262,7 @@ It accepts GET and HEAD at `/cgi-bin/status`, passes `-g`, the method,
 and the query string as arguments, and reads the CGI response on stdout.
 
 To start the bundled example at boot, set `httpd_enable=YES` and
-`httpd_program=/usr/local/bin/atinfo` in `/root/rc.conf`. Set `httpd_port`
+`httpd_program=/usr/bin/atinfo` in `/root/rc.conf`. Set `httpd_port`
 there to use a port other than 8080.
 
 For a restart from the shell that started it, run `kill PID` followed

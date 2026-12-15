@@ -185,23 +185,9 @@ vfs_directory_plain:
     jne .source_volume
     cmp byte [si+4], 0
     jne .source_volume
-    cmp bx, DIR_SPOOL_START+1
-    ja .usr_entry
-    ; Reserve a cursor for the catalog's /usr/local before spool files.
-    mov word [vfs_dir_cursor], DIR_SPOOL_START+1
-    mov si, dir_local_path
-    call src_lookup_record
-    jc .usr_spool
-    cmp byte [es:di], FS_DIR
-    jne .usr_spool
-    lea si, [di+6]             ; Skip the record type and /usr/.
-    mov ax, DIR_SPOOL_START+2
-    mov cx, 6
-    mov bl, DIR_TYPE_DIR
-    clc
-    ret
-.usr_spool:
-    inc word [vfs_dir_cursor]
+    cmp bx, DIR_SPOOL_START+2
+    jae .usr_entry
+    mov word [vfs_dir_cursor], DIR_SPOOL_START+2
 .usr_entry:
     cmp byte [spool_ready], 0
     je vfs_directory_end
@@ -369,6 +355,5 @@ vfs_directory_fixed_exists:
     popa
     ret
 
-dir_local_path db "/usr/local",0
 dir_dos_path db FAT_MOUNT_PATH,0
 dir_spool_path db "/spool",0

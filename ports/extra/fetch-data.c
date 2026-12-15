@@ -64,7 +64,7 @@ static int ftp_output(char *host, char *port, char *path, char *destination)
         if (dup2(fd,1)!=1) return ioerror();
         close(fd);
         execl("/spool/bin/ftpget","ftpget","get",host,port,path,0);
-        execl("/usr/local/bin/ftpget","ftpget","get",host,port,path,0);
+        execl("/usr/bin/ftpget","ftpget","get",host,port,path,0);
         return ioerror();
     }
     closed=close(fd);
@@ -169,7 +169,7 @@ int main(int argc, char **argv)
     if (!chunked && argv[3][0]) {
         if (argv[3][0]=='r') {
             execv("/spool/bin/fetch-range",argv);
-            execv("/usr/local/bin/fetch-range",argv);
+            execv("/usr/bin/fetch-range",argv);
             return ioerror();
         }
         separator=strchr(argv[3],':');

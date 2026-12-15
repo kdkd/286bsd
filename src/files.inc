@@ -97,11 +97,15 @@ cmd_ls:
 %ifdef CF_COMMAND_OVERLAYS
     call ls_directory_mode
     jnz ls_report_directory
+    call lookup_system
+    jnc .static_children
 %endif
     call source_find
     jnc source_ls
+%ifndef CF_COMMAND_OVERLAYS
     call lookup_system
     jnc .static_children
+%endif
     call lookup_ram
     jc source_ls
 .static_children:
@@ -183,7 +187,7 @@ cmd_ls:
 %ifdef CF_COMMAND_OVERLAYS
     mov si, U(path_buf)
     call spool_is_usr_root
-    jne ok
+    jne source_ls_merge
     call spool_stat
     jc ok
     jmp spool_ls.directory

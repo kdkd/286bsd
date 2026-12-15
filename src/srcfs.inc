@@ -200,6 +200,8 @@ proc_src_entry:
 %ifdef CF_COMMAND_OVERLAYS
     cmp si, SRC_INDEX_COUNT
     je .indexed_count
+    cmp si, SRC_CHILDREN
+    je .lookup
 %endif
     cmp si, [src_count]
     jae .invalid
@@ -223,6 +225,10 @@ proc_src_entry:
     call copy_user_path
     jc .invalid
     mov si, vfs_input
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [bp+F_BX], SRC_CHILDREN
+    je .children
+%endif
     call src_lookup_record
     jc .invalid
     mov [bp+F_BX], bx
@@ -232,6 +238,27 @@ proc_src_entry:
     jmp .copy
 
 %ifdef CF_COMMAND_OVERLAYS
+.children:
+    ; Find the insertion point for the directory prefix with its slash.
+    mov bx, [src_count]
+    test bx, bx
+    jz .ordinal
+    cmp byte [si], '/'
+    jne .invalid
+    cmp word [si], '/'
+    je .search
+    cmp di, vfs_input+FILE_NAME-1
+    jae .ordinal
+    mov word [di], '/'
+.search:
+    call src_lookup_record
+    jnc .ordinal
+    test di, di
+    jz .invalid
+    mov bx, cx
+.ordinal:
+    mov [bp+F_BX], bx
+    jmp vfs_empty
 .indexed_count:
     mov ax, [src_count]
     jmp sys_return

@@ -65,7 +65,7 @@ int main(int argc, char **argv)
         }
         /* Forward the operands with argv[0] in front of them. */
         execv("/spool/bin/patch-apply", argv + (arg - 1));
-        execv("/usr/local/bin/patch-apply", argv + (arg - 1));
+        execv("/usr/bin/patch-apply", argv + (arg - 1));
         write(2, "patch: patch-apply unavailable\r\n", 32);
         return 1;
     }

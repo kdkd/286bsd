@@ -131,7 +131,7 @@ void child(int client, int *pipefd, char *path, char *method, char *query)
     close(nullfd);
 #ifdef GUEST_CGI
     if (!strcmp(&path[strlen(path)-3], ".m4")) {
-        execl("/usr/local/bin/m4", "m4", path, 0);
+        execl("/usr/bin/m4", "m4", path, 0);
         execl("/spool/bin/m4", "m4", path, 0);
         exit(1);
     }

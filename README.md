@@ -82,7 +82,7 @@ See the installation guide and the serial, VGA, and Telnet walkthrough.
 help
 uname -a
 meminfo -s
-ls -1 /usr/local/bin
+ls -1 /usr/bin
 locate kernel.asm
 fortune
 quiz purpose command
@@ -100,7 +100,8 @@ Run `life -n 24` to watch a glider move across the terminal.
 
 The guest home contains a README and a small C program. In a guest
 session, run `cc -o hello hello.c` and then `./hello`. Bundled tools are
-in `/usr/local/bin`. Create a project directory under `/usr` to keep
+in `/usr/bin`. Use `/usr/local/bin` for programs you install. Create a
+project directory under `/usr` to keep
 larger files on CF. The server includes a sample website at `/usr/www`.
 Open the server's IP address in a browser or run `fetch http://127.0.0.1/`
 inside 286BSD to see it.

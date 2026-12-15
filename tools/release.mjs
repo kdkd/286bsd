@@ -29,7 +29,7 @@ const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesa
 const workstationPrograms = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
 const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
-const releasePath = '/root/bin:/spool/bin:/usr/local/bin:/bin:/sbin:/usr/bin:/usr/sbin';
+const releasePath = '/root/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/spool/bin';
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
 const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
   '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
@@ -715,9 +715,9 @@ async function packagePrograms(image, seed, names, {
   await bootImage(image, async (command) => {
     if (net) {
       await command('netstat', 'udp   *.514');
-      await command('which irc', '\r\n/usr/local/bin/irc\r\n');
+      await command('which irc', '\r\n/usr/bin/irc\r\n');
       await command('man irc | head -n 4', '\r\nIRC(1)');
-      await command('which dig', '\r\n/usr/local/bin/dig\r\n');
+      await command('which dig', '\r\n/usr/bin/dig\r\n');
       await command('man dig | head -n 4', '\r\nDIG(1)');
       await command('gopher', '\r\nusage: gopher ');
       await command('man 1 gopher | head -n 4', '\r\nGOPHER(1)');
@@ -726,7 +726,20 @@ async function packagePrograms(image, seed, names, {
       await command('man 8 fingerd | head -n 4', '\r\nFINGERD(8)');
       await command('man 8 timeserver | head -n 4', '\r\nTIMESERVER(8)');
     }
-    const files = await command('ls -1 /usr/local/bin');
+    const files = await command('ls -1 /usr/bin');
+    assert.equal(files.split('\r\n').filter(line => line === 'uuencode').length, 1, files);
+    await command('test ! -e /usr/local && echo clean-site', '\r\nclean-site\r\n');
+    await command('mkdir /usr/site-build && cd /usr/site-build');
+    await command('write site-port.c int main(void){puts("site program");return 0;}');
+    await command('write Makefile PROG=site-port');
+    await command('append Makefile .include <bsd.prog.mk>');
+    await command('make', 'cc: wrote site-port');
+    await command('make install', '/usr/local/bin/site-port');
+    await command('test -w /usr/local/bin && echo site-directory', '\r\nsite-directory\r\n');
+    await command('site-port', '\r\nsite program\r\n');
+    await command('cd /root && rm -r /usr/site-build /usr/local/bin/site-port');
+    await command('rmdir /usr/local/bin /usr/local');
+    await command('echo $?', '\r\n0\r\n');
     for (const name of names) assert.ok(files.includes('\r\n' + name + '\r\n'), files);
     await command('life -n 4 | cksum', '\r\n1951545130 559\r\n');
     await command('which shutdown', '\r\n/sbin/shutdown\r\n');
@@ -740,8 +753,8 @@ async function packagePrograms(image, seed, names, {
     await command('man -w as', '\r\n/usr/share/man/man1/as.1\r\n');
     await command('man -w 6 quiz', '\r\n/usr/share/man/man6/quiz.6\r\n');
     await command("printf '\\nquit\\n' | quiz purpose command", '0 correct, 1 revealed');
-    await command('which column', '\r\n/usr/local/bin/column\r\n');
-    await command('which nl', '\r\n/usr/local/bin/nl\r\n');
+    await command('which column', '\r\n/usr/bin/column\r\n');
+    await command('which nl', '\r\n/usr/bin/nl\r\n');
     await command('whatis nl', '\r\nnl(1) - number lines\r\n');
     await command('man leave | head -n 4', '\r\nLEAVE(1)');
     const reminder = await command('leave +0000; sleep 2', 'Time to leave!');
@@ -786,7 +799,7 @@ async function packagePrograms(image, seed, names, {
     await command('man -w locate', '\r\n/usr/share/man/man1/locate.1\r\n');
     await command('locate /bin/sh', '\r\n/bin/sh\r\n');
     await command('locate -i kernel.asm', '\r\n/usr/src/sys/kern/kernel.asm\r\n');
-    await command("locate -c '/usr/local/bin/locate*'", '\r\n3\r\n');
+    await command("locate -c '/usr/bin/locate*'", '\r\n3\r\n');
     await command("printf '%s\\n' /etc/hosts /usr/src/clock.s | locate.code > /usr/locate-test.db");
     await command('echo $?', '\r\n0\r\n');
     await command('locate -d /usr/locate-test.db clock', '\r\n/usr/src/clock.s\r\n');
@@ -809,7 +822,7 @@ async function packagePrograms(image, seed, names, {
     assert.doesNotMatch(paths, /realpath:.*No such file/);
     await command('echo $?', '\r\n1\r\n');
     await command('cd /root');
-    await command('which pico', '\r\n/usr/local/bin/pico\r\n');
+    await command('which pico', '\r\n/usr/bin/pico\r\n');
     await command('whatis pico', '\r\npico(1) - edit a file with Pico-style shortcuts\r\n');
     await command('pico', '\r\nusage: pico file\r\n');
     await command('echo $?', '\r\n1\r\n');
@@ -841,17 +854,17 @@ async function packagePrograms(image, seed, names, {
     assert.ok(fish.endsWith('Rank to request: \r\nat286% '), fish);
     await command('echo $?', '\r\n0\r\n');
     await command('man 6 fish | head -n 1', '\r\nFISH(6)');
-    await command('test -x /usr/local/bin/column && test ! -w /usr/local/bin/column && echo packaged', '\r\npackaged\r\n');
-    await command('ls -lF /usr/local/bin/column', '\r\n-r-xr-xr-x ');
+    await command('test -x /usr/bin/column && test ! -w /usr/bin/column && echo packaged', '\r\npackaged\r\n');
+    await command('ls -lF /usr/bin/column', '\r\n-r-xr-xr-x ');
     await command("printf 'name:port\\nat:23\\n' | column -t -s :", 'name  port\r\nat    23\r\n');
     await command('mkdir /usr/shar-source');
     await command('cd /usr/shar-source');
     await command('mkdir project');
     await command("printf 'int main(void) {return 0;}\\n' > project/main.c");
-    await command('which shar', '\r\n/usr/local/bin/shar\r\n');
-    await command('test -x /usr/local/bin/shar && echo executable', '\r\nexecutable\r\n');
-    await command('file -b /usr/local/bin/shar', '\r\ntext\r\n');
-    await command('file -b /usr/local/bin/column', '\r\n286BSD native i286 executable\r\n');
+    await command('which shar', '\r\n/usr/bin/shar\r\n');
+    await command('test -x /usr/bin/shar && echo executable', '\r\nexecutable\r\n');
+    await command('file -b /usr/bin/shar', '\r\ntext\r\n');
+    await command('file -b /usr/bin/column', '\r\n286BSD native i286 executable\r\n');
     await command('man shar | head -n 3', 'SHAR(1)');
     await command('shar ../project', '\r\nshar: invalid relative path ../project\r\n');
     await command('echo $?', '\r\n66\r\n');
