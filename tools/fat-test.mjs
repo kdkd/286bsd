@@ -1057,7 +1057,7 @@ try {
         await command('/spool/stat /mnt/dos/BIG.BIN', '/mnt/dos/BIG.BIN: regular file, 70000 bytes');
         await command('/spool/stat /mnt/dos/DOCS', '/mnt/dos/DOCS: directory, 0 bytes');
         await command("/spool/stat -f '%N %z %HT%T %%' /mnt/dos/BIG.BIN /mnt/dos/DOCS",
-          '\r\n/mnt/dos/BIG.BIN 70000 Regular File %\r\n/mnt/dos/DOCS 0 Directory/ %\r\n');
+          '\r\n/mnt/dos/BIG.BIN 70000 Regular File* %\r\n/mnt/dos/DOCS 0 Directory/ %\r\n');
         await command("/spool/stat -nf '%n%N%t%z' /mnt/dos/BIG.BIN", '\r\n/mnt/dos/BIG.BIN\t70000at286% ');
         await command('/spool/stat -f %z /mnt/dos/MISSING /mnt/dos/BIG.BIN', '\r\nstat: cannot read /mnt/dos/MISSING\r\n70000\r\n');
         await command('echo $?', '\r\n1\r\n');
