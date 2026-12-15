@@ -11,7 +11,10 @@ function put(name, path) {
 }
 
 put('ash', program);
+const variableStress = Array.from({ length: 320 }, (_, index) =>
+  `demo${index}=a_value_of_twenty_chars`).join('\n') + '\n';
 for (const [name, content] of [
+  ['ash-heap.sh', variableStress],
   ['ash-test.sh', `for item in first second; do
     echo "loop $item"
 done
@@ -114,6 +117,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'env -i PATH=/usr/bin uname -s'",
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', '/usr/ash -c "cat /usr/ash-output"',
+  '--command', '/usr/ash /usr/ash-heap.sh; test "$?" -eq 2',
   '--check-status',
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nnative Almquist shell\r\n/);
@@ -127,4 +131,5 @@ assert.match(output, /\r\nloop first\r\nloop second\r\necho\r\ncommand lookup pa
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);
 assert.match(output, /\r\nplain\r\n/);
+assert.match(output, /Out of space\r\n/);
 console.log('Passed: ash runs loops, pipelines, substitution, external commands, redirection and an exit trap.');
