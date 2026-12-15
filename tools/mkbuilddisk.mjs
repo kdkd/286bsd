@@ -618,7 +618,7 @@ function writeSourceTree(fd, {
       // The release archive carries the host Node.js tools.
       tree('tools', '/usr/src/tools', (path) => !path.endsWith('.mjs'));
     }
-    tree('manuals', man, path => path !== man + '/cf');
+    tree('manuals', man, path => path !== man + '/cf' && !sourceBackedRootFiles.includes(path));
     if (cfPartition) {
       for (const entry of readdirSync('manuals/cf', { withFileTypes: true })) {
         const section = entry.name.match(/\.([1-9])$/)?.[1];

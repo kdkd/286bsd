@@ -42,6 +42,8 @@ cache in conventional memory. Shell commands and native programs search
 new indexes by pathname order. Directory listings start at the indexed
 prefix and read its matching records. Native directory streams also use
 the index and can list the packaged programs under `/usr/local/bin`.
+Selected manuals for optional programs also use the source index.
+They keep their usual paths under `/usr/share/man` and open with `man`.
 The split CF build shares four data cache slots among source files,
 root files, and writable storage.
 FAT16 keeps a separate 512-byte sector of cluster links so that reading

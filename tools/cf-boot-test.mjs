@@ -5207,6 +5207,13 @@ async function checkMd5(serial, fixture) {
     await command('man cat | head -n 5', 'cat [-benstuv] [--] [FILE ...]');
     await command('whatis cat', 'cat(1) - copy, number or squeeze lines from a file');
     console.log('Passed: shell and native reads agree on the extra root extent, and man finds the new cat page.');
+    for (const name of ['awk', 'cron', 'fetch', 'jot']) {
+      const path = '/usr/share/man/man1/' + name + '.1';
+      await command('md5 -q ' + path, '\r\n' + hash(readFileSync('rootfs' + path)) + '\r\n');
+      await command('man ' + name + ' | head -n 1', '\r\n' + name.toUpperCase() + '(1)');
+    }
+    await command('ls -1 /usr/share/man/man1 | grep -Fx jot.1 | wc -l', '\r\n1\r\n');
+    console.log('Passed: source-index manuals retain their bytes, headers, and unique directory entries.');
   });
   writeFileSync(disk, clean);
   console.log('Passed: md5 agrees with the host for padding boundaries, piped text, and a 32,767-byte CF file.');

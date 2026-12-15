@@ -148,17 +148,6 @@ cmd_man:
 %ifdef CF_COMMAND_OVERLAYS
     jc .next_section
     mov si, U(man_path)
-    cmp byte [U(man_where)], 0
-    jne .print_path
-%else
-    jc .missing
-%endif
-    say man_reference
-    mov si, U(man_path)
-%ifndef CF_COMMAND_OVERLAYS
-    jmp cmd_more
-%else
-    jmp .page_text
 .show_page:
     cmp byte [U(man_where)], 0
     je .page_text
@@ -211,6 +200,11 @@ cmd_man:
     say man_query_usage
     mov ax, 2
     ret
+%else
+    jc .missing
+    say man_reference
+    mov si, U(man_path)
+    jmp cmd_more
 %endif
 .missing:
     say man_missing
@@ -261,7 +255,9 @@ man_intro db "INTRO(1)  286BSD General Commands",13,10
           db "Browse /bin, /sbin, /usr/bin and /etc. See also man sh and man cc.",13,10,0
 %endif
 man_missing db "No manual entry",13,10,0
+%ifndef CF_COMMAND_OVERLAYS
 man_reference db "Reference manual page",13,10,13,10,0
+%endif
 man_directory db "/usr/share"
 man_base_size equ $-man_directory
               db "/man/man"
