@@ -1,6 +1,8 @@
 cmd_date:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(date_epoch_selected)], 0
+    mov byte [U(date_preview)], 0
+    mov word [U(date_input_format)], 0
     xor bx, bx
 .argument:
     cmp byte [si], 0
@@ -10,6 +12,10 @@ cmd_date:
     mov bx, dx
     cmp word [bx], '-r'
     je .epoch_option
+    cmp word [bx], '-j'
+    je .preview_option
+    cmp word [bx], '-f'
+    je .input_option
     cmp word [bx], '-u'
     jne .operand
     cmp byte [bx+2], 0
@@ -17,11 +23,15 @@ cmd_date:
     xor bx, bx
     jmp .argument
 .operand:
-    cmp byte [si], 0
-    jne .usage
     cmp byte [bx], '+'
     je .format_option
     cmp byte [U(date_epoch_selected)], 0
+    jne .usage
+    cmp byte [U(date_preview)], 0
+    jne .preview_operand
+    cmp word [U(date_input_format)], 0
+    jne .usage
+    cmp byte [si], 0
     jne .usage
     mov dx, bx
     rtc_read_retry SYS_SETCLOCK
@@ -30,12 +40,43 @@ cmd_date:
     xor bx, bx
     jmp .read
 .format_option:
+    cmp byte [si], 0
+    jne .usage
     inc bx
-    jmp short .read
+    jmp .read
+.preview_option:
+    cmp byte [bx+2], 0
+    jne .usage
+    mov byte [U(date_preview)], 1
+    xor bx, bx
+    jmp .argument
+.input_option:
+    cmp byte [bx+2], 0
+    jne .usage
+    cmp byte [U(date_epoch_selected)], 0
+    jne .usage
+    cmp word [U(date_input_format)], 0
+    jne .usage
+    call shell_path_word
+    jc .usage
+    mov [U(date_input_format)], dx
+    xor bx, bx
+    jmp .argument
+.preview_operand:
+    push si
+    mov si, bx
+    call date_parse_preview
+    jnc .save_epoch
+    pop si
+    say date_input_error
+    mov ax, 1
+    ret
 .epoch_option:
     cmp byte [bx+2], 0
     jne .usage
     cmp byte [U(date_epoch_selected)], 0
+    jne .usage
+    cmp word [U(date_input_format)], 0
     jne .usage
     call shell_path_word
     jc .usage
@@ -79,6 +120,8 @@ cmd_date:
     call date_from_epoch
     jmp short .ready
 .clock:
+    cmp word [U(date_input_format)], 0
+    jne .usage
 %else
     cmp byte [si], 0
     jne .usage
@@ -357,26 +400,45 @@ date_divide:
 
 ; Convert a packed FAT or spool modification timestamp to the UTC epoch.
 date_file_epoch:
-    push bp
     call file_mtime
     jc .invalid
-    push ax                     ; Packed hours, minutes and seconds.
+    mov cx, ax                  ; Packed hours, minutes and seconds.
     mov ax, dx
     and ax, 31
-    jz .bad_time
-    dec ax
-    push ax                     ; Zero-based day within its month.
-    mov si, dx
-    shr si, 5
-    and si, 15
+    mov [U(date_calendar_day)], ax
+    mov ax, dx
+    shr ax, 5
+    and ax, 15
+    mov [U(date_calendar_month)], ax
+    shr dx, 9
+    add dx, 1980
+    mov [U(date_calendar_year)], dx
+    mov ax, cx
+    shr ax, 11
+    mov [U(date_calendar_hour)], ax
+    mov ax, cx
+    shr ax, 5
+    and ax, 63
+    mov [U(date_calendar_minute)], ax
+    and cx, 31
+    shl cx, 1
+    mov [U(date_calendar_second)], cx
+    jmp date_calendar_epoch
+.invalid:
+    stc
+    ret
+
+date_calendar_epoch:
+    push bp
+    mov bp, [U(date_calendar_year)]
+    cmp bp, 1970
+    jb .invalid
+    cmp bp, 2106
+    ja .invalid
+    mov si, [U(date_calendar_month)]
     dec si
     cmp si, 11
-    ja .bad_day
-    mov bp, dx
-    shr bp, 9
-    add bp, 1980
-    cmp bp, 2106
-    ja .bad_day
+    ja .invalid
     mov ax, bp
     sub ax, 1970
     mov cx, ax
@@ -400,43 +462,34 @@ date_file_epoch:
     inc bx
     jmp .month
 .day:
-    pop bx
+    mov bx, [U(date_calendar_day)]
+    dec bx
     cmp bx, cx
-    jae .bad_time
+    jae .invalid
     add ax, bx
-    pop si
     mov bx, 24
     mul bx
-    mov bx, si
-    shr bx, 11
+    mov bx, [U(date_calendar_hour)]
     cmp bx, 23
     ja .invalid
     add ax, bx
     adc dx, 0
     call date_times_60
     jc .invalid
-    mov bx, si
-    shr bx, 5
-    and bx, 63
+    mov bx, [U(date_calendar_minute)]
     cmp bx, 59
     ja .invalid
     add ax, bx
     adc dx, 0
     call date_times_60
     jc .invalid
-    mov bx, si
-    and bx, 31
-    cmp bx, 29
+    mov bx, [U(date_calendar_second)]
+    cmp bx, 59
     ja .invalid
-    shl bx, 1
     add ax, bx
     adc dx, 0
     pop bp
     ret
-.bad_day:
-    pop ax
-.bad_time:
-    pop ax
 .invalid:
     pop bp
     stc
@@ -459,11 +512,14 @@ date_times_60:
     pop ax
     stc
     ret
+
+%include "date-input.inc"
 %endif
 
 date_error db "date: RTC unavailable",13,10,0
 %ifdef CF_COMMAND_OVERLAYS
-date_usage db "usage: date [-u] [-r SECONDS|FILE] [+FORMAT] or date [-u] YYMMDDHHMM[.SS]",13,10,0
+date_usage db "usage: date [-u] [-r SECONDS|FILE] [+FORMAT] or date [-u] YYMMDDHHMM[.SS]",13,10
+           db "       date [-u] -j [-f INPUT_FORMAT] TIME [+FORMAT]",13,10,0
 date_set_error db "date: could not set RTC",13,10,0
 date_mtime_error db "date: no usable modification time",13,10,0
 date_epoch_selected db 0

@@ -6,6 +6,7 @@ NAME
 SYNOPSIS
      date [-u] [-r seconds | file] [+format]
      date [-u] YYMMDDHHMM[.SS]
+     date [-u] -j [-f input_format] time [+format]
 
 DESCRIPTION
      Display the hardware clock. Time is in UTC with or without -u.
@@ -18,6 +19,17 @@ DESCRIPTION
      Use -r file to display the modification time of a dated CF or DOS
      file. These files store times with two-second resolution. Prefix
      an all-digit filename with ./ to distinguish it from a timestamp.
+
+     Use -j to interpret and display a UTC calendar time without setting
+     the clock. The numeric time is [CC]YYMMDDHHMM[.SS]. The range covers
+     January 1, 1970 through February 7, 2106 at 06:28:15. Two-digit years
+     use the same rule as the clock-setting operand.
+
+     With -j, use -f to specify an input format. The supported fields
+     are %Y, %y, %m, %d, %H, %M, %S, %F, %T, and %%. The format must
+     specify the year, month, and day. Omitted time fields are zero.
+     For example, date -j -f '%F %T' '2000-02-29 16:31:29' '+%s'
+     prints 951841889.
 
      A format starts with + and may contain the following conversions.
 

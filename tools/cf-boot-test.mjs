@@ -8887,6 +8887,15 @@ async function checkDateFormatting(serial) {
     await command(`touch -t 210602070628.16 ${stamp}`, prompt);
     await command(`date -r ${stamp}`, 'date: no usable modification time');
     await command('echo $?', '\r\n1\r\n');
+    await command("date -j 0002291631.29 '+%F %T %s'", '\r\n2000-02-29 16:31:29 951841889\r\n');
+    await command("date -j -f '%F %T' '2106-02-07 06:28:15' '+%s'", '\r\n4294967295\r\n');
+    await command("date -j -f '%F' '1970-01-01' '+%T %s'", '\r\n00:00:00 0\r\n');
+    for (const invalid of ['210002290000', '210602070628.16', '196901010000']) {
+      await command('date -j ' + invalid, 'date: invalid calendar time');
+      await command('echo $?', '\r\n1\r\n');
+    }
+    await command("date -f '%F' '2024-02-09'", 'usage: date');
+    await command('echo $?', '\r\n1\r\n');
     await command(`rm ${stamp}`, prompt);
     await command(`date -r ${stamp}`, 'date: no usable modification time');
     await command('echo $?', '\r\n1\r\n');
@@ -8902,7 +8911,7 @@ async function checkDateFormatting(serial) {
     assert.ok(seconds > 0x7fffffff, stamped);
     assert.equal(seconds, Date.parse(`${fields[1]}T${fields[2]}Z`) / 1000);
   });
-  console.log('Passed: date formats the RTC, unsigned UTC timestamps, and CF modification times through the 2106 limit.');
+  console.log('Passed: date formats RTC, calendar, epoch, and CF modification times and preserves the clock under -j.');
 }
 
 async function checkArMembers(serial) {
