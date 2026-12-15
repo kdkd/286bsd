@@ -135,11 +135,12 @@ test-subcc-configure: subc-self
 	    BSD286_SUBC_DIR=build/subc-self $(MAKE) cf-update DISK="$$scratch/configure.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/subc/configure-test.mjs "$$scratch/configure.img"
 
-cf-ash-bin: ia16-ash ia16-cat ia16-ee ia16-env ia16-grep ia16-head ia16-ls ia16-pathname ia16-sed ia16-sort ia16-uname ia16-uniq ia16-wc
+cf-ash-bin: ia16-ash ia16-cat ia16-ee ia16-env ia16-fscommands ia16-grep ia16-head ia16-ls ia16-pathname ia16-sed ia16-sort ia16-uname ia16-uniq ia16-wc
 	mkdir -p build/ia16-ash-bin
 	cp build/ia16-ash/ash build/ia16-cat/cat build/ia16-env/env build/ia16-uname/uname build/ia16-ash-bin/
 	cp build/ia16-grep/grep build/ia16-head/head build/ia16-wc/wc build/ia16-ash-bin/
 	cp build/ia16-ls/ls build/ia16-ash-bin/
+	cp build/ia16-fscommands/mkdir build/ia16-fscommands/rm build/ia16-fscommands/rmdir build/ia16-ash-bin/
 	cp build/ia16-pathname/basename build/ia16-pathname/dirname build/ia16-ash-bin/
 	cp build/ia16-sed/bsdsed build/ia16-ash-bin/sed
 	cp build/ia16-ee/ee build/ia16-sort/sort build/ia16-uniq/uniq build/ia16-ash-bin/
@@ -186,6 +187,10 @@ ia16-head: build/shell-cf-split.bin
 .PHONY: ia16-ls
 ia16-ls: build/shell-cf-split.bin
 	$(MAKE) -f ports/ls/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+.PHONY: ia16-fscommands
+ia16-fscommands: build/shell-cf-split.bin
+	$(MAKE) -f ports/fscommands/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
 test-ia16-head: ia16-head
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \

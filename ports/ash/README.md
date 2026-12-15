@@ -35,7 +35,8 @@ Use `make cf-ash` to build `build/cf-ash.img` with an executable at
 `/bin/sh` and the FreeBSD 2.2.8 `basename`, `cat`, `dirname`, `env`, `head`,
 `sed`, `sort`, `uname`, `uniq`, and `wc` in `/usr/bin`. It also includes a native
 `grep` using the FreeBSD 2.2.8 regex library and a one-column `ls` with
-`-a`, `-A`, `-d`, `-i`, `-p`, and `-r`.
+`-a`, `-A`, `-d`, `-i`, `-p`, and `-r`. Scripts can use
+`mkdir -p`, `rm -rf`, and `rmdir` on writable filesystems.
 Run `ee file` to use the Easy Editor in an ANSI terminal. `man ee`
 lists the keyboard commands and how to save.
 Run `ash -i` for an interactive shell or `man ash` for its command
