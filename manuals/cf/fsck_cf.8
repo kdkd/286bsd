@@ -9,13 +9,15 @@ SYNOPSIS
 DESCRIPTION
      fsck_cf opens a wide CompactFlash image such as 286NET.IMG or
      286BSD.IMG read-only. It verifies the embedded kernel and the
-     checksums and names in both directory banks of each group. A new
-     group may have an unused alternate bank. Use an inactive image
-     so directory updates cannot change the results during a scan.
+     checksums and name fields in both directory banks of each group.
+     A new group may have an unused alternate bank. The checker uses
+     the newest valid bank in each group to verify that every parent
+     directory chain reaches the root. Use an inactive image so
+     directory updates cannot change the results during a scan.
 
      The -n option selects the default read-only check. An image that
-     passes returns 0. A damaged bank, I/O error, or invalid image
-     returns 1. Invalid arguments return 2.
+     passes returns 0. A damaged bank, broken parent chain, I/O error,
+     or invalid image returns 1. Invalid arguments return 2.
 
 EXAMPLES
      fsck_cf -n /mnt/dos/286NET.IMG

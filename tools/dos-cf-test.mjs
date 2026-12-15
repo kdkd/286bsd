@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
-  bootLba, bootMax, checksumOffset, checksumWords, directoryFlag, groupFiles, groupSectors, idOffset,
+  bootLba, bootMax, checksumOffset, checksumWords, directoryFlag, generationOffset, groupFiles, groupSectors, idOffset,
   minSpoolSectors, moveChecksumOffset, moveLba, moveMagic, netCatalogLba, netRuntimeLba,
-  parentSlotOffset, parentIdOffset, recordBytes, sectorBytes, spoolDirectoryMagic,
+  parentSlotOffset, parentIdOffset, recordBytes, sectorBytes, spoolDirectoryMagic, spoolWideMagic,
   priorMaxVolumeSectors, rootLba, shellBinary, shellEnd, shellLba, spoolLba, wideGroupCount, wideVolumeSectors,
 } from './cf-layout.mjs';
 import { overlayFiles } from './cf-repack.mjs';
@@ -1302,12 +1302,31 @@ async function checkDosCf() {
     });
   const badCf = join(scratch, 'BADCF.IMG');
   const badCfBytes = readFileSync(image).subarray(0, wideVolumeSectors * sectorBytes);
+  const loopCf = join(scratch, 'LOOPCF.IMG');
+  const loopCfBytes = Buffer.from(badCfBytes);
+  const firstBank = loopCfBytes.subarray(spoolLba * sectorBytes, (spoolLba + 1) * sectorBytes);
+  const secondBank = loopCfBytes.subarray((spoolLba + 1) * sectorBytes, (spoolLba + 2) * sectorBytes);
+  assert.ok(firstBank.subarray(0, spoolWideMagic.length).equals(spoolWideMagic));
+  firstBank.copy(secondBank);
+  firstBank.writeUInt16LE(0xffff, generationOffset);
+  secondBank.writeUInt16LE(0, generationOffset);
+  const loopSlot = secondBank.subarray(recordBytes, 2 * recordBytes);
+  loopSlot.fill(0);
+  loopSlot.write('loop', 'ascii');
+  loopSlot[parentSlotOffset] = directoryFlag | 1;
+  loopSlot.writeUInt16LE(2, idOffset);
+  loopSlot.writeUInt16LE(2, parentIdOffset);
+  for (const bank of [firstBank, secondBank]) {
+    bank.writeUInt16LE(0, checksumOffset);
+    bank.writeUInt16LE(checksumWords(bank), checksumOffset);
+  }
+  writeFileSync(loopCf, loopCfBytes);
   badCfBytes[(bootLba + 1) * sectorBytes] ^= 1;
   badCfBytes.fill(0, spoolLba * sectorBytes, (spoolLba + 2) * sectorBytes);
   writeFileSync(badCf, badCfBytes);
   run('mcopy', ['-i', fatImage, loader, '::' + loaderName]);
   run('mcopy', ['-i', fatImage, startup, neighbor, longName, negateScript, asmSource, asmHeader, seekData, seekSource,
-    asmRepeat, repeatRef, ...stories, image, badCf, '::']);
+    asmRepeat, repeatRef, ...stories, image, badCf, loopCf, '::']);
   if (!releaseDir) {
     const { values } = shellBinary(readFileSync(shell));
     const program = Buffer.alloc(608, 0x90);
@@ -1417,8 +1436,12 @@ async function checkDosCf() {
     const corruptCf = await commandLine('/spool/demo/fsck_cf /mnt/dos/BADCF.IMG', 'Directory group 1: no valid bank');
     assert.match(corruptCf, /invalid kernel header or checksum/);
     await commandLine('echo $?', '\r\n1\r\n');
+    const loopedCf = await commandLine('/spool/demo/fsck_cf /mnt/dos/LOOPCF.IMG', 'Directory slot 1: invalid parent chain');
+    assert.match(loopedCf, /Kernel: \d+ sectors verified/);
+    assert.doesNotMatch(loopedCf, /damaged bank|no valid bank/);
+    await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('rm /spool/demo/fsck_cf', prompt);
-    console.log('Passed: fsck_cf checks the embedded kernel and identifies damaged directory banks on DOS CF.');
+    console.log('Passed: fsck_cf checks the kernel, damaged directory banks, and a parent loop across generation rollover.');
     await commandLine('cc -o /spool/demo/zinfo /usr/src/ports/games/zinfo.c', 'cc: wrote /spool/demo/zinfo');
     const info = await commandLine('/spool/demo/zinfo /mnt/dos/STORY.Z3',
       'Verified ' + storySize / 2 + ' story words, checksum ' + checksum);
