@@ -838,3 +838,7 @@
 @@ -143 +143 @@
 -			fprintf(fp, "%d", np->ndup.dupfd);
 +			sharg(np->ndup.target, fp);
+--- a/trap.c
++++ b/trap.c
+@@ -332,0 +333 @@
++		exitstatus = status;

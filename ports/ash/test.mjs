@@ -29,6 +29,12 @@ for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
   ['ash-case.sh', largeCase],
+  ['ash-trap-error.sh', [
+    'trap \'echo "trap observed $?"\' 0',
+    'echo cannot-run >&99',
+    'echo survived fatal redirection',
+    '',
+  ].join('\n')],
   ['ash-files.sh', [
     'mkdir -p /usr/ash-files/a/b || exit 41',
     'mkdir -p /usr/ash-files/a/b || exit 42',
@@ -210,6 +216,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'cat /usr/ash-sort.txt | sort -n | uniq -c'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', '/usr/ash /usr/ash-trap-error.sh; test "$?" -eq 2',
   '--command', '/usr/ash /usr/ash-files.sh',
   '--command', '/usr/ash /usr/ash-ls.sh',
   '--command', '/usr/ash /usr/ash-fd.sh',
@@ -247,6 +254,8 @@ assert.match(output, /\r\nlarge case passed\r\n/);
 assert.match(output, /\r\n\/usr\/bin\/\r\n/);
 assert.match(output, /\r\nstandalone ls passed\r\n/);
 assert.match(output, /\r\nstandalone file commands passed\r\n/);
+assert.match(output, /\r\ntrap observed 2\r\n/);
+assert.doesNotMatch(output, /\r\nsurvived fatal redirection\r\n/);
 assert.match(output, /\r\nunchanged-stdout\r\n/);
 assert.match(output, /\r\ndescriptor operands passed\r\n/);
 assert.doesNotMatch(output, /\r\n(?:discarded|invalid-target|closed-target)\r\n/);
