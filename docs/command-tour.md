@@ -908,6 +908,8 @@ commands to stderr before running them.
 Quote names containing spaces when removing them with `rm` or `rmdir`.
 Both commands accept several paths on disk-loaded systems. Use
 `rm -f` to ignore missing files.
+`rmdir -p a/b` removes `b` and then tries to remove `a` when it is empty.
+[FreeBSD rmdir(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+1.1.5.1-RELEASE&query=rmdir&sektion=1)
 Use spaces around pipe and redirection operators. The pathname can follow
 `>` directly on a here-document line. A stage holds up to
 1,024 bytes in RAM on the floppy shell or 512 bytes on the split CF

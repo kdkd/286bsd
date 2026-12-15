@@ -24,11 +24,16 @@ remove_arguments:
     cmp byte [si+2], ' '
     jbe .end_options
 .flags:
-    test bl, bl
-    jz .usage
     inc si
 .flag:
     lodsb
+    test bl, bl
+    jnz .rm_flag
+    cmp al, 'p'
+    jne .usage
+    mov word [U(remove_action)], U(remove_parents)
+    jmp .more_flags
+.rm_flag:
     cmp al, 'f'
     jne .verbose
     or byte [U(remove_flags)], REMOVE_FORCE
@@ -128,40 +133,84 @@ remove_action dw 0
 remove_name dw 0
 remove_result dw 0
 remove_flags db 0
-remove_usage db "usage: rm [-fRrv] FILE ... or rmdir DIR ...",13,10,0
+remove_usage db "usage: rm [-fRrv] FILE ... or rmdir [-p] DIR ...",13,10,0
 
 ; Keep the traversal path separate from the canonical lookup scratch.
 remove_tree_path equ root_buffer_a
 remove_tree_record equ root_buffer_a+FILE_NAME
 
-remove_tree:
-    ; The path resolver folds dots, so reject a final . or .. first.
+; The path resolver folds dots. Reject a final . or .. before resolving.
+; DI returns the end of the final component, excluding trailing slashes.
+remove_leaf_end:
     mov di, si
     xor al, al
     mov cx, FILE_NAME
     repne scasb
-    jne write_error
+    jne .invalid
     dec di
 .trailing_slash:
     cmp di, si
-    jbe write_error
-    dec di
-    cmp byte [di], '/'
-    je .trailing_slash
-    cmp byte [di], '.'
-    jne .resolve
-    cmp di, si
-    je write_error
+    jbe .invalid
     cmp byte [di-1], '/'
-    je write_error
+    jne .leaf
+    dec di
+    jmp .trailing_slash
+.leaf:
     cmp byte [di-1], '.'
-    jne .resolve
+    jne .ready
+    lea bx, [di-1]
+    cmp bx, si
+    je .invalid
+    cmp byte [bx-1], '/'
+    je .invalid
+    cmp byte [bx-1], '.'
+    jne .ready
+    dec bx
+    cmp bx, si
+    je .invalid
+    cmp byte [bx-1], '/'
+    je .invalid
+.ready:
+    clc
+    ret
+.invalid:
+    stc
+    ret
+
+remove_parents:
+    call remove_leaf_end
+    jc write_error
+    mov cx, di
+    sub cx, si
+    mov di, U(remove_tree_path)
+    rep movsb
+.remove:
+    mov byte [di], 0
+    push di
+    mov si, U(remove_tree_path)
+    call remove_directory
+    pop di
+    test ax, ax
+    jnz .done
+.parent:
     dec di
-    cmp di, si
-    je write_error
+    cmp di, U(remove_tree_path)
+    jbe ok
+    cmp byte [di], '/'
+    jne .parent
+.collapse:
     cmp byte [di-1], '/'
-    je write_error
-.resolve:
+    jne .remove
+    dec di
+    cmp di, U(remove_tree_path)
+    ja .collapse
+    jmp ok
+.done:
+    ret
+
+remove_tree:
+    call remove_leaf_end
+    jc write_error
     push si
     call resolve_path
     jc .bad_path
@@ -351,6 +400,8 @@ remove_success:
 remove_directory:
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(remove_name)], si
+    call remove_leaf_end
+    jc write_error
 %endif
     call resolve_path
     jc write_error
