@@ -40,6 +40,8 @@ const paths = [
   'usr.bin/expand/expand.c',
   'usr.bin/file2c/file2c.c',
   'usr.bin/fmt/fmt.c',
+  'usr.bin/head/head.1',
+  'usr.bin/head/head.c',
   'usr.bin/jot/jot.c',
   'usr.bin/locate/code/locate.code.c',
   'usr.bin/locate/locate/fastfind.c',

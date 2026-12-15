@@ -1,0 +1,143 @@
+--- a/head.c
++++ b/head.c
+@@ -49,0 +50 @@
++#include <errno.h>
+@@ -53,0 +55 @@
++#include <unistd.h>
+@@ -61,3 +63,2 @@
+-void head __P((FILE *, int));
+-void head_bytes __P((FILE *, int));
+-void obsolete __P((char *[]));
++void head __P((FILE *, long, long));
++static long count __P((const char *));
+@@ -75,2 +76,2 @@
+-	int first, linecnt = -1, bytecnt = -1;
+-	char *ep;
++	int first;
++	long linecnt = -1, bytecnt = -1;
+@@ -78 +79,3 @@
+-	obsolete(argv);
++	while (optind < argc && argv[optind][0] == '-' &&
++	    isdigit((unsigned char)argv[optind][1]))
++		linecnt = count(argv[optind++] + 1);
+@@ -82,3 +85 @@
+-			bytecnt = strtol(optarg, &ep, 10);
+-			if (*ep || bytecnt <= 0)
+-				errx(1, "illegal byte count -- %s", optarg);
++			bytecnt = count(optarg);
+@@ -87,3 +88 @@
+-			linecnt = strtol(optarg, &ep, 10);
+-			if (*ep || linecnt <= 0)
+-				errx(1, "illegal line count -- %s", optarg);
++			linecnt = count(optarg);
+@@ -104 +103,2 @@
+-			if ((fp = fopen(*argv, "r")) == NULL) {
++			fp = strcmp(*argv, "-") ? fopen(*argv, "r") : stdin;
++			if (fp == NULL) {
+@@ -114,5 +114,2 @@
+-			if (bytecnt == -1)
+-				head(fp, linecnt);
+-			else
+-				head_bytes(fp, bytecnt);
+-			(void)fclose(fp);
++			head(fp, linecnt, bytecnt);
++			if (fp != stdin) (void)fclose(fp);
+@@ -120,5 +117,2 @@
+-	}
+-	else if (bytecnt == -1)
+-		head(stdin, linecnt);
+-	else
+-		head_bytes(stdin, bytecnt);
++	} else
++		head(stdin, linecnt, bytecnt);
+@@ -130,3 +124 @@
+-head(fp, cnt)
+-	FILE *fp;
+-	register int cnt;
++head(FILE *fp, long lines, long bytes)
+@@ -134 +126,5 @@
+-	register int ch;
++	unsigned char buffer[512];
++	long remain = bytes < 0 ? lines : bytes;
++	int fd = fileno(fp);
++	ssize_t got = 0;
++	size_t want, used, i;
+@@ -136,23 +132,6 @@
+-	while (cnt && (ch = getc(fp)) != EOF) {
+-			if (putchar(ch) == EOF)
+-				err(1, "stdout");
+-			if (ch == '\n')
+-				cnt--;
+-		}
+-}
+-
+-void
+-head_bytes(fp, cnt)
+-	 FILE *fp;
+-	 register int cnt;
+-{
+-	char buf[4096];
+-	register int readlen;
+-
+-	while (cnt) {
+-		if (cnt < sizeof(buf))
+-			readlen = cnt;
+-		else
+-			readlen = sizeof(buf);
+-		readlen = fread(buf, sizeof(char), readlen, fp);
+-		if (readlen == 0)
++	while (remain) {
++		want = sizeof(buffer);
++		if (bytes >= 0 && remain < (long)want)
++			want = (size_t)remain;
++		got = read(fd, buffer, want);
++		if (got <= 0)
+@@ -160 +139,13 @@
+-		if (fwrite(buf, sizeof(char), readlen, stdout) != readlen)
++		used = (size_t)got;
++		if (bytes >= 0) {
++			remain -= got;
++		} else {
++			for (i = 0; i < used; ++i)
++				if (buffer[i] == '\n' && !--remain) {
++					used = i + 1;
++					break;
++				}
++			if (used < (size_t)got)
++				(void)lseek(fd, (off_t)used - got, SEEK_CUR);
++		}
++		if (fwrite(buffer, 1, used, stdout) != used)
+@@ -162 +152,0 @@
+-		cnt -= readlen;
+@@ -163,0 +154,4 @@
++	if (got < 0) {
++		warn("read");
++		eval = 1;
++	}
+@@ -166,3 +160,2 @@
+-void
+-obsolete(argv)
+-	char *argv[];
++static long
++count(const char *text)
+@@ -170 +163,2 @@
+-	char *ap;
++	char *end;
++	long value;
+@@ -172,11 +166,5 @@
+-	while ((ap = *++argv)) {
+-		/* Return if "--" or not "-[0-9]*". */
+-		if (ap[0] != '-' || ap[1] == '-' || !isdigit(ap[1]))
+-			return;
+-		if ((ap = malloc(strlen(*argv) + 2)) == NULL)
+-			err(1, NULL);
+-		ap[0] = '-';
+-		ap[1] = 'n';
+-		(void)strcpy(ap + 2, *argv + 1);
+-		*argv = ap;
+-	}
++	errno = 0;
++	value = strtol(text, &end, 10);
++	if (errno || end == text || *end || value < 0)
++		errx(1, "invalid count: %s", text);
++	return value;

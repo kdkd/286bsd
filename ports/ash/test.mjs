@@ -122,6 +122,10 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', '/usr/ash-api',
   '--command', 'ash -c "echo native Almquist shell"',
   '--command', 'ash -c "man -w ash"',
+  '--command', 'mkdir -p /usr/man/man1',
+  '--command', 'write /usr/man/man1/ash-site.1 Local Ash manual',
+  '--command', 'ash -c "man -w ash-site"',
+  '--command', 'ash -c "man ash-site"',
   '--command', "/usr/ash -c 'case ash in *[!a-z]*) exit 1;; esac; case ash- in *[!a-z]*) echo bracket-match;; *) exit 2;; esac'",
   '--command', "/usr/ash -c 'test -w = -w && [ -w != -r ] && echo option-shaped strings'",
   '--command', "/usr/ash -c 'test -e /bin/sh && [ -e /usr ] && test ! -e /no-such-ash-file && echo existence tests'",
@@ -131,6 +135,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'echo unit286 | sed \"s/[0-9][0-9]*/[&]/\"'",
   '--command', "/usr/ash -c 'echo grep286 | grep -Ex \"grep[0-9]+\"'",
   '--command', "/usr/ash -c 'echo one two three | wc -w'",
+  '--command', "/usr/ash -c 'echo head-line | head -n 1'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', '/usr/ash /usr/ash-case.sh',
@@ -142,6 +147,8 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nnative Almquist shell\r\n/);
 assert.match(output, /\r\n\/usr\/share\/man\/man1\/ash[.]1\r\n/);
+assert.match(output, /\r\n\/usr\/man\/man1\/ash-site[.]1\r\n/);
+assert.match(output, /\r\nLocal Ash manual\r\n/);
 assert.match(output, /\r\nbracket-match\r\n/);
 assert.match(output, /\r\noption-shaped strings\r\n/);
 assert.match(output, /\r\nexistence tests\r\n/);
@@ -155,6 +162,7 @@ assert.match(output, /\r\n286BSD\r\n/);
 assert.match(output, /\r\nunit\[286\]\r\n/);
 assert.match(output, /\r\ngrep286\r\n/);
 assert.match(output, /\r\n +3\r\n/);
+assert.match(output, /\r\nhead-line\r\n/);
 assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
 assert.match(output, /\r\nlarge case passed\r\n/);
 assert.match(output, /wc -l'\r\n +1\r\n/);

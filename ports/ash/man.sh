@@ -19,14 +19,16 @@ if test -z "$sections"; then
 fi
 
 for section in $sections; do
-    page=/usr/share/man/man$section/$1.$section
-    if test -f "$page"; then
-        if test "$where" = yes; then
-            echo "$page"
-            exit 0
+    for directory in /usr/share/man /usr/man; do
+        page=$directory/man$section/$1.$section
+        if test -f "$page"; then
+            if test "$where" = yes; then
+                echo "$page"
+                exit 0
+            fi
+            exec cat "$page"
         fi
-        exec cat "$page"
-    fi
+    done
 done
 
 echo "man: no entry for $1" >&2

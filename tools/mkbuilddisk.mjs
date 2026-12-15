@@ -559,7 +559,7 @@ function writeSourceTree(fd, {
     '/usr/src/ports/Makefile.cf', '/usr/src/ports/install-cf.sh',
     '/usr/src/ports/install-server.sh', '/usr/src/ports/install-workstation.sh']);
   const hostPorts = new Set(['/usr/src/ports/ash', '/usr/src/ports/bc', '/usr/src/ports/cat', '/usr/src/ports/comm',
-    '/usr/src/ports/dc', '/usr/src/ports/ee', '/usr/src/ports/env', '/usr/src/ports/grep', '/usr/src/ports/gunzip',
+    '/usr/src/ports/dc', '/usr/src/ports/ee', '/usr/src/ports/env', '/usr/src/ports/grep', '/usr/src/ports/gunzip', '/usr/src/ports/head',
     '/usr/src/ports/indent',
     '/usr/src/ports/logger', '/usr/src/ports/lua10', '/usr/src/ports/m4', '/usr/src/ports/pathchk', '/usr/src/ports/pathname',
     '/usr/src/ports/pr', '/usr/src/ports/regex', '/usr/src/ports/sed', '/usr/src/ports/sort',
@@ -656,7 +656,10 @@ function writeSourceTree(fd, {
       '/usr/src/freebsd-2.2.8/usr.bin/locate', '/usr/src/freebsd-2.2.8/usr.bin/logger', '/usr/src/freebsd-2.2.8/usr.bin/pr',
       '/usr/src/freebsd-2.2.8/usr.bin/m4', '/usr/src/freebsd-2.2.8/usr.bin/sed', '/usr/src/freebsd-2.2.8/usr.bin/shar',
       '/usr/src/freebsd-2.2.8/usr.bin/units', '/usr/src/freebsd-2.2.8/usr.bin/yacc']);
-    if (!cfWide) hostSources.add('/usr/src/freebsd-2.2.8/usr.bin/wc');
+    if (!cfWide) {
+      hostSources.add('/usr/src/freebsd-2.2.8/usr.bin/head');
+      hostSources.add('/usr/src/freebsd-2.2.8/usr.bin/wc');
+    }
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
   }
   if (cfPartition && !forDos && execShell) {

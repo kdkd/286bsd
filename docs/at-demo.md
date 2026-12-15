@@ -1031,4 +1031,10 @@ With FreeBSD 2.2.8 `wc` installed, Ash ran a three-stage pipeline from
 The `wc -c` fast path reported all 36,466 bytes in the installed BSD
 `sed` executable.
 
+The updated Ash ran a 105-branch `case` in 0.63 seconds and passed the
+file existence and string comparison tests over Telnet. The previous
+build remains at `/usr/local/bin/ash.crlf`. FreeBSD `head` read the
+first line of a pipeline. Inside Ash, `man -w ash` resolved the manual
+installed at `/usr/man/man1/ash.1`.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
