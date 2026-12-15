@@ -33,8 +33,8 @@ The kernel has no user signal handlers or terminal process groups.
 
 Use `make cf-ash` to build `build/cf-ash.img` with an executable at
 `/bin/sh` and the FreeBSD 2.2.8 `basename`, `cat`, `dirname`, `env`, `head`,
-`sed`, `uname`, and `wc` in `/usr/bin`. It also includes a native `grep`
-using the FreeBSD 2.2.8 regex library.
+`sed`, `sort`, `uname`, `uniq`, and `wc` in `/usr/bin`. It also includes a native
+`grep` using the FreeBSD 2.2.8 regex library.
 Run `ash -i` for an interactive shell or `man ash` for its command
 reference. The image includes a `man` command that works inside Ash and
 searches both the packaged pages and the writable `/usr/man` tree.

@@ -22,6 +22,10 @@ FreeBSD 2.2.8 `head` uses 512-byte reads for both line and byte counts.
 It ran in QEMU with 639 KiB of conventional memory and no extended RAM.
 [FreeBSD 2.2.8 head source](https://cgit.freebsd.org/src/tree/usr.bin/head/head.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)
 
+The optional Ash images bundle the GNU `sort` and BSD `uniq` from
+FreeBSD 2.2.8. The `uniq` port grows its line buffers on demand and
+uses a 32-bit repeat count. [GNU sort port](../ports/sort/README.md)
+
 The optional [Wumpus port](../ports/wump/README.md) runs the FreeBSD 2.2.8
 cave game from a split CF image with extended memory.
 The packaged `pig` adapts the original text filter for the native compiler.

@@ -1,0 +1,65 @@
+--- a/uniq.c
++++ b/uniq.c
+@@ -52,0 +53,2 @@
++#include <errno.h>
++#include <limits.h>
+@@ -56,0 +59 @@
++#include <strings.h>
+@@ -59,2 +61,0 @@
+-#define	MAXLINELEN	(8 * 1024)
+-
+@@ -62 +63,2 @@
+-int numchars, numfields, repeats;
++int numchars, numfields;
++unsigned long repeats;
+@@ -78 +80,3 @@
+-	char *prevline, *thisline, *p;
++	char *prevline = NULL, *thisline = NULL, *p;
++	size_t previous = 0, current = 0, capacity;
++	long value;
+@@ -99,2 +103,3 @@
+-			numfields = strtol(optarg, &p, 10);
+-			if (numfields < 0 || *p)
++			errno = 0;
++			value = strtol(optarg, &p, 10);
++			if (errno || p == optarg || *p || value < 0 || value > INT_MAX)
+@@ -101,0 +107 @@
++			numfields = value;
+@@ -104,2 +110,3 @@
+-			numchars = strtol(optarg, &p, 10);
+-			if (numchars < 0 || *p)
++			errno = 0;
++			value = strtol(optarg, &p, 10);
++			if (errno || p == optarg || *p || value < 0 || value > INT_MAX)
+@@ -106,0 +114 @@
++			numchars = value;
+@@ -143,6 +151,2 @@
+-	prevline = malloc(MAXLINELEN);
+-	thisline = malloc(MAXLINELEN);
+-	if (prevline == NULL || thisline == NULL)
+-		errx(1, "malloc");
+-
+-	if (fgets(prevline, MAXLINELEN, ifp) == NULL)
++	if (getline(&prevline, &previous, ifp) < 0) {
++		if (ferror(ifp)) err(1, "input");
+@@ -149,0 +154 @@
++	}
+@@ -151 +156 @@
+-	while (fgets(thisline, MAXLINELEN, ifp)) {
++	while (getline(&thisline, &current, ifp) >= 0) {
+@@ -171,0 +177,3 @@
++			capacity = previous;
++			previous = current;
++			current = capacity;
+@@ -175,0 +184 @@
++	if (ferror(ifp)) err(1, "input");
+@@ -176,0 +186 @@
++	if (ferror(ofp) || (ofp != stdout && fclose(ofp))) err(1, "output");
+@@ -192 +202 @@
+-		(void)fprintf(ofp, "%4d %s", repeats + 1, str);
++		(void)fprintf(ofp, "%4lu %s", repeats + 1, str);
+@@ -194 +204 @@
+-		(void)fprintf(ofp, "%s", str);
++		(void)fputs(str, ofp);
+@@ -220,0 +231 @@
++	if (!strcmp(name, "-")) return *mode == 'r' ? stdin : stdout;

@@ -107,6 +107,10 @@ larger files on CF. The server includes a sample website at `/usr/www`.
 Open the server's IP address in a browser or run `fetch http://127.0.0.1/`
 inside 286BSD to see it.
 
+The optional Almquist shell image includes a standalone `/bin/sh` and
+executable BSD text tools for scripts and pipelines.
+[Build and run the Ash server image](ports/ash/README.md)
+
 ## Rebuild on the 286
 
 On the CF server, mount the source volume and build the base system

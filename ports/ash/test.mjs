@@ -24,6 +24,7 @@ for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
   ['ash-case.sh', largeCase],
+  ['ash-sort.txt', '20\n3\n10\n3\n'],
   ['ash-test.sh', `for item in first second; do
     echo "loop $item"
 done
@@ -137,6 +138,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'echo grep286 | grep -Ex \"grep[0-9]+\"'",
   '--command', "/usr/ash -c 'echo one two three | wc -w'",
   '--command', "/usr/ash -c 'echo head-line | head -n 1'",
+  '--command', "/usr/ash -c 'cat /usr/ash-sort.txt | sort -n | uniq -c'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', '/usr/ash /usr/ash-case.sh',
@@ -165,6 +167,7 @@ assert.match(output, /\r\nunit\[286\]\r\n/);
 assert.match(output, /\r\ngrep286\r\n/);
 assert.match(output, /\r\n +3\r\n/);
 assert.match(output, /\r\nhead-line\r\n/);
+assert.match(output, /\r\n +2 3\r\n +1 10\r\n +1 20\r\n/);
 assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
 assert.match(output, /\r\nlarge case passed\r\n/);
 assert.match(output, /\r\ncase target in\r\n/);
