@@ -398,13 +398,12 @@ execute_line:
 %endif
 .unknown:
 %ifdef CF_COMMAND_OVERLAYS
-    mov si, U(unknown_msg)
-    call print_stderr
+    jmp command_missing
 %else
     say unknown_msg
-%endif
     mov ax, 127
     ret
+%endif
 
 ; Return the matching built-in in BX and leave SI at its arguments.
 command_match:
@@ -1508,7 +1507,9 @@ bye db "logout",13,10,0
 %ifndef CF_COMMAND_OVERLAYS
 console_msg db "console login is always available",13,10,0
 %endif
+%ifndef CF_COMMAND_OVERLAYS
 unknown_msg db "sh: command not found",13,10,0
+%endif
 newline db 13,10,0
 erased db 8,32,8,0
 %ifndef CF_COMMAND_OVERLAYS

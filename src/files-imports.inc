@@ -159,7 +159,6 @@ shell_import "files_stream_read_prefix", stream_read_prefix
 shell_import "files_syslog_path", syslog_path
 shell_import "files_tmp_dir", tmp_dir
 shell_import "files_tmp_files", tmp_files
-shell_import "files_unknown_msg", unknown_msg
 shell_import "files_update_file", update_file
 shell_import "files_worker_image", worker_image
 shell_import "files_worker_text", worker_text

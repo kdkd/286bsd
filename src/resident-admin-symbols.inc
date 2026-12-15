@@ -12,6 +12,7 @@ resident_symbol "overlay_dirname", overlay_dirname
 resident_symbol "overlay_dhclient", overlay_dhclient
 resident_symbol "overlay_eval", overlay_eval
 resident_symbol "overlay_eval_restore", overlay_eval_restore
+resident_symbol "overlay_eval_stream_error", overlay_eval_stream_error
 resident_symbol "overlay_exec", overlay_exec
 resident_symbol "overlay_open_stdout_redirect", overlay_open_stdout_redirect
 resident_symbol "overlay_open_stderr_redirect", overlay_open_stderr_redirect

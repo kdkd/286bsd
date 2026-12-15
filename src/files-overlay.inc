@@ -35,6 +35,14 @@ binary_tool_data
 %define cmd_which overlay_which
 %include "which.inc"
 %undef cmd_which
+overlay_command_missing:
+    mov si, U(command_missing_text)
+    call print_stderr
+    mov ax, 127
+    ret
+
+command_missing_text db "sh: command not found",13,10,0
+
 %define cmd_logger overlay_logger
 %define cmd_wall overlay_wall
 %include "log-user.inc"

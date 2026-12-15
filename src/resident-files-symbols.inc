@@ -27,6 +27,7 @@ resident_symbol "overlay_wc", overlay_wc
 resident_symbol "overlay_wall", overlay_wall
 resident_symbol "overlay_logger", overlay_logger
 resident_symbol "overlay_which", overlay_which
+resident_symbol "overlay_command_missing", overlay_command_missing
 resident_symbol "overlay_function_collect", overlay_function_collect
 resident_symbol "overlay_function_prepare", overlay_function_prepare
 resident_symbol "overlay_return", overlay_return

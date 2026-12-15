@@ -194,13 +194,10 @@ eval_stream_run:
     call script_dot_finish
     jmp .close
 .no_space:
-    say eval_stream_space
-    mov ax, 1
-    ret
+    jmp eval_stream_error
 
 eval_source_depth db 0
 eval_return_pending db 0
-eval_stream_space db "eval: no space",13,10,0
 
 ; AX is the exit status. Carry denotes invalid pipeline syntax.
 ; Keep the samples on the stack so timed shell code can itself use time.
@@ -504,6 +501,7 @@ run_pipeline:
     push si
     call open_stderr_redirect
     pop si
+    jc .stderr_unavailable
     test ax, ax
     js .stderr_failed
     xchg ax, [U(stderr_to_null)]
@@ -519,6 +517,7 @@ run_pipeline:
     jmp wait_refresh
 .stderr_failed:
     neg ax
+.stderr_unavailable:
     ret
 .last_command:
     cmp byte [U(substitution_active)], 0
@@ -627,13 +626,37 @@ run_final_command:
 ; Keep the output descriptor live while an inner pipeline uses capture.
 run_redirected_final:
     push si
-    call open_stdout_redirect
-    pop si
+    ; The resident open path also works during recovery from overlay errors.
+    test byte [U(script_options)], SCRIPT_NOCLOBBER
+    jnz .guarded
+    mov si, [U(redirect_path)]
+    call resolve_path
+    jc .bad_path
+    mov dx, si
+    mov bx, VFS_FD_INTERNAL
+    mov cx, O_WRONLY | O_CREAT | O_TRUNC
+    test byte [U(redirect_append)], REDIRECT_APPEND
+    jz .open
+    mov cx, O_WRONLY | O_CREAT | O_APPEND
+.open:
+    sys SYS_FD_OPEN
     test ax, ax
     jns .opened
+.bad_path:
+    pop si
+    jmp write_error
+.guarded:
+    call open_stdout_redirect
+    pop si
+    jc .open_failed
+    test ax, ax
+    jns .bind
     neg ax
+.open_failed:
     ret
 .opened:
+    pop si
+.bind:
     push ax
     push word [U(stderr_to_null)]
     test byte [U(redirect_append)], REDIRECT_STDERR

@@ -137,6 +137,7 @@ overlay_command script_dot_finish, CF_FILES_OVERLAY, overlay_dot_finish
 overlay_command script_read_error, CF_FILES_OVERLAY, overlay_script_read_error
 overlay_command cmd_return, CF_FILES_OVERLAY, overlay_return
 overlay_command cmd_eval, 3, overlay_eval
+overlay_command eval_stream_error, 3, overlay_eval_stream_error
 overlay_command cmd_exec, 3, overlay_exec
 overlay_command cmd_trap, 5, overlay_trap
 overlay_command cmd_file, CF_FILES_OVERLAY, overlay_file
@@ -195,6 +196,7 @@ overlay_command shell_begin_group_substitution, 5, overlay_begin_group_substitut
 overlay_command shell_end_group_substitution, CF_FILES_OVERLAY, overlay_end_group_substitution
 overlay_command substitute_report, 3, overlay_substitute_report
 overlay_command cmd_echo, CF_FILES_OVERLAY, overlay_echo_words
+overlay_command command_missing, CF_FILES_OVERLAY, overlay_command_missing
 overlay_command script_prepare_control, 5, overlay_script_control
 overlay_command script_group_end, 5, overlay_group_end
 overlay_command prepare_group, 5, overlay_prepare_group
@@ -316,6 +318,9 @@ overlay_execute:
 .unavailable:
     say overlay_failure
     mov ax, 1
+    call .clear
+    stc
+    ret
 .clear:
     ; Leave no unused command code in an idle console's swap image.
     push ax
@@ -333,6 +338,7 @@ overlay_execute:
     rep stosw
     mov byte [U(overlay_current)], 0
     pop ax
+    clc
     ret
 
 overlay_failure db "Cannot load CF command",13,10,0

@@ -68,6 +68,11 @@ overlay_eval_restore:
 .done:
     ret
 
+overlay_eval_stream_error:
+    say eval_stream_space
+    mov ax, 1
+    ret
+
 ; Save small evaluated lists in the same per-console frame stack as scripts.
 eval_frame:
     mov dx, U(eval_buffer)
@@ -77,4 +82,5 @@ eval_frame:
 
 eval_usage db "usage: eval [WORD ...]",13,10,0
 eval_stack_full db "eval: nesting too deep",13,10,0
+eval_stream_space db "eval: no space",13,10,0
 eval_context db "eval: place pipelines and redirections inside one evaluation",13,10,0

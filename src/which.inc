@@ -67,9 +67,7 @@ overlay_command_builtin:
     pop si
     jmp execute_line.invoke_resolved
 .missing:
-    say unknown_msg
-    mov ax, 127
-    ret
+    jmp overlay_command_missing
 .query:
     cmp byte [si], 0
     je .usage

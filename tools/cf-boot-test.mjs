@@ -13867,9 +13867,17 @@ try {
         await command('ifconfig lo0', 'Cannot load CF command');
         await command('file /etc/passwd', '\r\n/etc/passwd: text\r\n');
         await command('sort /etc/passwd', 'root:');
+        await command('echo kept > /tmp/admin-recovery', prompt);
+        await command('echo $?', '\r\n0\r\n');
+        await command('echo refused 2>/tmp/admin-recovery', 'Cannot load CF command');
+        await command('echo $?', '\r\n1\r\n');
+        await command('set -C', prompt);
+        await command('echo refused >| /tmp/admin-recovery', 'Cannot load CF command');
+        await command('echo $?', '\r\n1\r\n');
+        await command('cat /tmp/admin-recovery', '\r\nkept\r\n');
       });
       bytes[offset] ^= 1;
-      console.log('Passed: a damaged administration overlay left the text filters available.');
+      console.log('Passed: a damaged administration overlay leaves ordinary stdout and filters available and preserves files when other redirections fail.');
     }
     const build = overlays.find(({ label }) => label === 'shell_build_overlay');
     if (build) {
