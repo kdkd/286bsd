@@ -218,7 +218,8 @@ Use `-f` or `-d` to apply those rules to a supplied file.
 [FreeBSD look(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.5-RELEASE&query=look&sektion=1)
 The packaged `join FILE1 FILE2` combines sorted files on a
 common field. Use `-1` and `-2` to choose the key fields and `-t` to
-set the field separator. See `man join`.
+set the field separator. Both inputs are read in blocks, and duplicate
+keys can be replayed across 64 KiB boundaries on FAT16. See `man join`.
 On the disk-loaded shell, `command 2> /spool/errors` writes diagnostics
 to a file and `2>> /spool/errors` appends. Use
 `command > /spool/output 2> /spool/errors` to keep the two streams separate.

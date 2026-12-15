@@ -315,6 +315,11 @@ function fixture() {
       execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/CATREF.TXT']);
       writeFileSync(runs, 'one\ntwo');
       execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/PASTE-B.TXT']);
+      // The first matching record starts at byte 65521 and crosses 64 KiB.
+      writeFileSync(runs, ('000 ' + 'x'.repeat(212) + '\r\n').repeat(300) +
+        '000 ' + 'x'.repeat(115) + '\r\n' +
+        '111 first-crosses-64k\r\n111 last');
+      execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/JOIN.TXT']);
     }
     execFileSync('mmd', ['-i', dosImage, '::/DOCS/DEEP']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/DOCS/DEEP/INDEX.TXT']);
@@ -547,6 +552,15 @@ try {
       }
       if (split) {
         await checkDirectoryEntries(command);
+        await command('cc -o /spool/join /usr/src/ports/extra/join.c', 'cc: wrote /spool/join');
+        await command('write /spool/join-left 111 left-one', 'at286% ');
+        await command('append /spool/join-left 111 left-two', 'at286% ');
+        await command('cat /spool/join-left | /spool/join - /mnt/dos/DOCS/JOIN.TXT',
+          '\r\n111 left-one first-crosses-64k\r\n111 left-one last\r\n' +
+          '111 left-two first-crosses-64k\r\n111 left-two last\r\n');
+        await command('echo $?', '\r\n0\r\n');
+        await command('rm /spool/join /spool/join-left', 'at286% ');
+        console.log('Passed: join replays duplicate FAT16 records across 64 KiB with CRLF and a partial last line.');
         await command('test -r /mnt/dos/BIG.BIN && test ! -w /mnt/dos/BIG.BIN && test ! -w /mnt/dos && echo read-only',
           '\r\nread-only\r\n');
         const found = await command(list + ' /mnt/dos/LONG', '\r\n' + longName + '\r\n');
