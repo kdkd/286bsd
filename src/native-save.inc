@@ -53,6 +53,15 @@ save_native_program:
     mov cx, SPOOL_REPLACE
     mov si, U(cc_source)
     call spool_write_buffer
+%ifdef CF_COMMAND_OVERLAYS
+    jnz .spool_status
+    mov dx, U(path_buf)
+    mov bx, SPOOL_EXEC_ALLOW
+    mov cx, SPOOL_EXEC_MODE
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
+.spool_status:
+%endif
     pop si
     jnz .error
     jmp .written
