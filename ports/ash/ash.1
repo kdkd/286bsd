@@ -1,0 +1,35 @@
+ASH(1)  286BSD General Commands
+
+NAME
+     ash - Almquist command interpreter
+
+SYNOPSIS
+     ash -i
+     ash [-ex] [script [argument ...]]
+     ash -c command [name [argument ...]]
+
+DESCRIPTION
+     Run ash -i for an interactive prompt. Use exit or end of input to
+     return to the calling shell. Use -e to stop on untested failures
+     and -x to print commands as they run.
+
+     In a script, $0 is the script name, $# is the number of arguments,
+     and "$@" expands the arguments. With -c, the first word following
+     the command string supplies $0.
+
+     Ash supports functions, loops, case patterns, command substitution,
+     pipes, redirection, and here documents. Use command -v name to
+     see which command ash would run. Use trap 'command' 0 to run a
+     command when the shell exits.
+
+     The CF image offers executable versions of cat, env, and uname
+     in /usr/bin. The resident login shell runs 286BSD's built-in
+     administrative and development commands.
+
+EXAMPLES
+     ash -c 'echo "Machine: $(uname -m)"'
+
+     ash -c 'for item in BSD 286; do echo "$item"; done'
+
+SEE ALSO
+     sh(1), cat(1), uname(1), execve(2)

@@ -663,6 +663,7 @@ function writeSourceTree(fd, {
       throw new Error('Invalid 286BSD shell executable: ' + execShell);
     }
     records.push({ path: '/bin/sh', kind: 7, content });
+    file('ports/ash/ash.1', man + '/ash.1');
   }
   if (cfPartition && !forDos && portBin) {
     records.push({ path: '/usr/bin', kind: 1 });
