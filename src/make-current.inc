@@ -184,7 +184,10 @@ make_file_mtime:
     pop si
     jc .system
     cmp cx, FS_TEXT
+    je .dated
+    cmp cx, FS_SPOOL_EXECUTABLE
     jne .unknown
+.dated:
     ret
 .system:
     ; Files in the read-only root catalog have no modification stamp.
