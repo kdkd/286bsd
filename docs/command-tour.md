@@ -675,9 +675,9 @@ standard input. Use `cmp -l` to list differing bytes in octal or `cmp -s`
 for the exit status alone. Give one or two offsets after the filenames
 to start comparing at those positions. The offsets accept decimal, octal
 with a leading zero, or hexadecimal with `0x`. [FreeBSD 2.2.1 cmp(1)](https://man.freebsd.org/cgi/man.cgi?apropos=0&manpath=FreeBSD+2.2.1-RELEASE&query=cmp&sektion=1)
-Use `hexdump -C FILE` or `hd FILE` on the released CF systems for
-hexadecimal and ASCII. Use `-s OFFSET` to skip bytes and `-n COUNT`
-to limit the bytes shown. Omit FILE to read standard input.
+Use `hexdump -C FILE ...` or `hd FILE ...` to display hexadecimal and
+ASCII on CF. `-s OFFSET` skips bytes and `-n COUNT` limits output across
+all inputs. Omit FILE or use `-` to read standard input.
 Run `edit FILE` for full-screen editing on VGA, serial, or Telnet. Arrow
 keys, Home, End, Backspace, and Delete work within the editing buffer.
 Ctrl-W saves the current file. Home directories and `/tmp` hold files up

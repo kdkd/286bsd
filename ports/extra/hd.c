@@ -2,6 +2,9 @@
 #include <string.h>
 #include <unistd.h>
 
+static char row[16], prior[16];
+static int used, seen, repeated;
+
 static int digit(int value)
 {
     value &= 15;
@@ -32,10 +35,17 @@ static int limited(int *remaining, int maximum)
     return maximum;
 }
 
-static void consume(int *remaining, int count)
+static void consume(int *remaining, int low, int high)
 {
-    remaining[1] = remaining[1] - below(remaining[0], count);
-    remaining[0] = remaining[0] - count;
+    remaining[1] = remaining[1] - high - below(remaining[0], low);
+    remaining[0] = remaining[0] - low;
+}
+
+static void advance(int *position, int low, int high)
+{
+    int sum = position[0] + low;
+    position[1] = position[1] + high + below(sum, position[0]);
+    position[0] = sum;
 }
 
 static int show(char *row, int used, int *position)
@@ -67,47 +77,42 @@ static int show(char *row, int used, int *position)
     return emit(line, col);
 }
 
+static int flush_row(int verbose, int *position)
+{
+    int same = !verbose && seen && used == 16 && !memcmp(row, prior, 16);
+    if (same) {
+        if (!repeated && emit("*\r\n", 3)) return 1;
+    } else {
+        if (show(row, used, position)) return 1;
+        if (used == 16) memcpy(prior, row, 16);
+    }
+    seen = 1;
+    repeated = same;
+    advance(position, used, 0);
+    used = 0;
+    return 0;
+}
+
+/* A partial row stays live across input files. */
 static int dump(int fd, int verbose, int *position, int *remaining)
 {
     char input[512];
-    char row[16];
-    char prior[16];
-    int used, count, limit, same, seen = 0, repeated = 0;
-    int next = 0, end = 0;
-    if (!limited(remaining, 16)) return 0;
-    while ((limit = limited(remaining, 16))) {
-        used = 0;
-        while (used < limit) {
-            if (next == end) {
-                /* Bytes already in this row still count against -n. */
-                count = read(fd, input, limited(remaining, sizeof input + used) - used);
-                if (count < 0) return 1;
-                if (!count) break;
-                next = 0;
-                end = count;
-            }
-            count = end - next;
-            if (count > limit - used) count = limit - used;
-            memcpy(row + used, input + next, count);
-            next += count;
-            used += count;
+    int count, limit, next, take;
+    while ((limit = limited(remaining, sizeof(input)))) {
+        count = read(fd, input, limit);
+        if (count < 0) return -1;
+        if (!count) break;
+        if (remaining[1] >= 0) consume(remaining, count, 0);
+        next = 0;
+        while (next < count) {
+            take = count - next;
+            if (take > 16 - used) take = 16 - used;
+            memcpy(row + used, input + next, take);
+            used += take;
+            if (used == 16 && flush_row(verbose, position)) return 1;
+            next += take;
         }
-        if (!used) break;
-        same = !verbose && seen && used == 16 && !memcmp(row, prior, 16);
-        if (same) {
-            if (!repeated && emit("*\r\n", 3)) return 1;
-        } else {
-            if (show(row, used, position)) return 1;
-            if (used == 16) memcpy(prior, row, 16);
-        }
-        seen = 1;
-        repeated = same;
-        count = position[0] + used;
-        if (below(count, used)) position[1]++;
-        position[0] = count;
-        if (remaining[1] >= 0) consume(remaining, used);
     }
-    if (position[0] || position[1]) return show(row, 0, position);
     return 0;
 }
 
@@ -142,59 +147,80 @@ static int getoffset(char *text, int *position)
     return 0;
 }
 
-static int skipbytes(int fd, int *position)
+static int skipbytes(int fd, int *skip, int *position)
 {
     char discard[512];
     int size[2];
     int count, limit;
-    if (!position[0] && !position[1]) return 0;
+    if (!skip[0] && !skip[1]) return 0;
     memset(size, 0, 4);
-    if (!lseek32(fd, size, SEEK_END)) {
-        if (size[1] < position[1] ||
-            (size[1] == position[1] && below(size[0], position[0]))) memcpy(position, size, 4);
-        return lseek32(fd, position, SEEK_SET);
+    if (fd && !lseek32(fd, size, SEEK_END)) {
+        if (below(skip[1], size[1]) ||
+            (size[1] == skip[1] && below(skip[0], size[0]))) memcpy(size, skip, 4);
+        if (lseek32(fd, size, SEEK_SET)) return -1;
+        advance(position, size[0], size[1]);
+        consume(skip, size[0], size[1]);
+        return 0;
     }
-    memcpy(size, position, 4);
-    while ((limit = limited(size, sizeof(discard)))) {
+    while ((limit = limited(skip, sizeof(discard)))) {
         count = read(fd, discard, limit);
-        if (count < 0) return 1;
+        if (count < 0) return -1;
         if (!count) break;
-        consume(size, count);
+        advance(position, count, 0);
+        consume(skip, count, 0);
     }
-    position[1] = position[1] - size[1] - below(position[0], size[0]);
-    position[0] = position[0] - size[0];
     return 0;
 }
 
 static int usage(void)
 {
-    char *message = "usage: hd [-Cv] [-n COUNT] [-s OFFSET] [FILE]\r\n";
+    char *message = "usage: hd [-Cv] [-n COUNT] [-s OFFSET] [FILE ...]\r\n";
     write(2, message, strlen(message));
     return 2;
 }
 
+static int output_error(void)
+{
+    write(2, "hd: cannot write output\r\n", 25);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
-    int option, verbose = 0, fd = 0;
-    int position[2];
-    int count[2];
-    memset(position, 0, 4);
-    /* A negative high word marks an uncapped dump. */
-    count[0] = 0;
-    count[1] = -1;
+    int option, verbose = 0, fd, named, result, status = 0;
+    int position[2] = {0, 0};
+    int skip[2] = {0, 0};
+    int count[2] = {0, -1};       /* A negative high word means no limit. */
+    char *path;
     while ((option = getopt(argc, argv, "Cn:s:v")) != -1) {
         if (option == 'n') {
             if (getoffset(optarg, count)) return usage();
         } else if (option == 's') {
-            if (getoffset(optarg, position)) return usage();
+            if (getoffset(optarg, skip)) return usage();
         } else if (option == 'v') verbose = 1;
         else if (option != 'C') return usage();
     }
-    if (optind + 1 < argc) return usage();
-    if (optind < argc && strcmp(argv[optind], "-")) fd = open(argv[optind], O_RDONLY);
-    if (fd < 0 || skipbytes(fd, position) || dump(fd, verbose, position, count)) {
-        write(2, "hd: input or output error\r\n", 27);
-        return 1;
-    }
-    return 0;
+    if (!limited(count, 16)) return 0;
+    do {
+        path = optind < argc ? argv[optind] : "-";
+        named = strcmp(path, "-");
+        fd = named ? open(path, O_RDONLY) : 0;
+        result = -1;
+        if (fd >= 0) {
+            result = skipbytes(fd, skip, position);
+            if (!result && !skip[0] && !skip[1]) result = dump(fd, verbose, position, count);
+            if (named) close(fd);
+        }
+        if (result > 0) return output_error();
+        if (result < 0) {
+            write(2, "hd: cannot read ", 16);
+            write(2, path, strlen(path));
+            write(2, "\r\n", 2);
+            status = 1;
+        }
+        optind++;
+    } while (optind < argc && limited(count, 16));
+    if (used && flush_row(verbose, position)) return output_error();
+    if ((position[0] || position[1]) && show(row, 0, position)) return output_error();
+    return status;
 }

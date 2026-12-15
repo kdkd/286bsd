@@ -11034,12 +11034,24 @@ async function checkHexDump(serial) {
     await command('echo -n abcdef | /spool/hd -s 2 -n 2', '|cd|\r\n00000004\r\n');
     await command('echo -n abc | /spool/hd -s 60000', '\r\n00000003\r\n');
     await command('/spool/hd -s 2147483647 /spool/hd-input', '\r\n00000601\r\n');
+    await command('/spool/hd -s 1536 -n 3 /spool/hd-input /spool/od-input',
+      '|Z..|\r\n00000603\r\n');
+    await command('/spool/hd -s 1538 -n 1 /spool/hd-input /spool/od-input',
+      '\r\n00000602  07 ');
+    await command('echo -n hi | /spool/hd -n4 - /spool/od-input', '|hi..|\r\n00000004\r\n');
+    await command('head -c 16 /dev/zero > /spool/hd-row', prompt);
+    await command('/spool/hd /spool/hd-row /spool/hd-row', '\r\n*\r\n00000020\r\n');
+    const missing = await command('/spool/hd -n1 /spool/hd-missing /spool/od-input', '|.|\r\n00000001\r\n');
+    assert.match(missing, /hd: cannot read \/spool\/hd-missing/);
+    await command('echo $?', '\r\n1\r\n');
     await command('export PATH=/spool', prompt);
     await command('hexdump -C -s 0x3ff -n 2 /spool/hd-input', '|B.|\r\n00000401\r\n');
     await command('cat /spool/hd-input | hexdump -C -s1023 -n 2', '|B.|\r\n00000401\r\n');
     await command('man hexdump | head -n 5', 'hexdump -C');
     const empty = await command('/spool/hd -n0 /spool/hd-input', prompt);
     assert.doesNotMatch(empty, /\r\n[0-9a-f]{8}/);
+    await command('/spool/hd -n0 /spool/hd-missing', prompt);
+    await command('echo $?', '\r\n0\r\n');
     await command('/spool/hd -n32768 /spool/hd-input', expected);
     await command('/spool/hd -n2147483648 /spool/hd-input', 'usage: hd');
     await command('echo $?', '\r\n2\r\n');
@@ -11047,7 +11059,7 @@ async function checkHexDump(serial) {
     await command('echo $?', '\r\n2\r\n');
   });
   writeFileSync(disk, clean);
-  console.log('Passed: hd and hexdump -C display exact rows, skip regular or piped bytes and validate 32-bit offsets.');
+  console.log('Passed: hd and hexdump -C carry rows, skips and byte limits across files and standard input.');
   console.log('Passed: od displays octal and escaped ASCII bytes from a file or pipe.');
   console.log('Passed: od collapses repeated full rows across reads and preserves offsets, partial rows, and verbose output.');
 }

@@ -1,15 +1,15 @@
 HD(1)  286BSD General Commands
 
-     hd [-Cv] [-n COUNT] [-s OFFSET] [FILE]
-     hexdump -C [-v] [-n COUNT] [-s OFFSET] [FILE]
+     hd [-Cv] [-n COUNT] [-s OFFSET] [FILE ...]
+     hexdump -C [-v] [-n COUNT] [-s OFFSET] [FILE ...]
 
      Display sixteen bytes per row in hexadecimal and ASCII, with a
      hexadecimal byte offset. Consecutive identical rows collapse to
      a single *. Use -v to display every row.
 
-     Use -n to read at most COUNT bytes, from 0 to 2147483647. With no FILE,
-     or with - as FILE, hd reads standard input.
+     Files form one stream. Use - for standard input, the default
+     when no files are given. -n reads up to COUNT bytes, from 0 to
+     2147483647.
 
-     Use -s to start at a byte offset in decimal or hexadecimal with
-     a 0x prefix. The displayed addresses still count from the start
-     of the input. On a pipe, hd reads and discards the skipped bytes.
+     -s skips bytes from the start of the stream. Give the offset in
+     decimal or in hexadecimal with a 0x prefix.
