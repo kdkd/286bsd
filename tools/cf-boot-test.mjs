@@ -10239,7 +10239,12 @@ async function checkAssemblerRuntime(serial) {
   const clean = readFileSync(disk);
   const expected = join(scratch, 'runtime-reference.bin');
   execFileSync('nasm', ['-f', 'bin', '-I', 'src/', '-o', expected, 'src/assemble-runtime.s']);
+  const ring = Buffer.from(Array.from({length: 256}, (_, byte) => byte));
+  const input = Buffer.concat([ring, ring, ring.subarray(0, 90), Buffer.alloc(129, 0xff)]);
+  const ringFile = join(scratch, 'packet-ring.bin');
+  writeFileSync(ringFile, input);
   try {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'packet-ring.bin', ringFile]);
     await withGuest(serial, async (_guest, expect, command) => {
       await expect(prompt);
       await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -10250,32 +10255,42 @@ async function checkAssemblerRuntime(serial) {
       const runtime = decodeUu(result, 'RUNTIME');
       assert.deepEqual(runtime, readFileSync(expected));
       const archive = await command('uuencode /spool/runtime.pak PACKED', '\r\nend\r\n');
-      const packed = decodeUu(archive, 'PACKED');
-      const decoded = [];
-      let offset = 0;
-      assert.equal(packed.at(-1), 0);
-      while (offset < packed.length - 1) {
-        const control = packed[offset++];
-        if (control > 0 && control < 32) {
-          assert.ok(offset + control <= packed.length - 1);
-          decoded.push(...packed.subarray(offset, offset + control));
-          offset += control;
-        } else {
-          assert.ok(control >= 32 && control <= 63 && offset < packed.length - 1);
-          const distance = packed[offset++] + 1;
-          assert.ok(distance <= decoded.length);
-          for (let length = control - 32 + 3; length > 0; length--) {
-            decoded.push(decoded[decoded.length - distance]);
-          }
-        }
-      }
-      assert.ok(packed.length < runtime.length);
-      assert.deepEqual(Buffer.from(decoded), runtime);
+      checkCfPackets(decodeUu(archive, 'PACKED'), runtime);
+      await command('cat /spool/packet-ring.bin | /spool/cfpack > /spool/ring.pak', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      const ringArchive = await command('uuencode /spool/ring.pak PACKED', '\r\nend\r\n');
+      checkCfPackets(decodeUu(ringArchive, 'PACKED'), input, 256);
     });
   } finally {
     writeFileSync(disk, clean);
   }
   console.log('Passed: native assembly and CF packet packing reproduce the worker startup image, extensions, and libc archive.');
+}
+
+function checkCfPackets(packed, source, matchDistance) {
+  const decoded = [];
+  let offset = 0;
+  let found = false;
+  assert.equal(packed.at(-1), 0);
+  while (offset < packed.length - 1) {
+    const control = packed[offset++];
+    if (control > 0 && control < 32) {
+      assert.ok(offset + control <= packed.length - 1);
+      decoded.push(...packed.subarray(offset, offset + control));
+      offset += control;
+    } else {
+      assert.ok(control >= 32 && control <= 63 && offset < packed.length - 1);
+      const distance = packed[offset++] + 1;
+      assert.ok(distance <= decoded.length);
+      if (distance === matchDistance) found = true;
+      for (let length = control - 32 + 3; length > 0; length--) {
+        decoded.push(decoded[decoded.length - distance]);
+      }
+    }
+  }
+  assert.ok(packed.length < source.length);
+  assert.deepEqual(Buffer.from(decoded), source);
+  if (matchDistance) assert.ok(found, 'Missing a match at distance ' + matchDistance);
 }
 
 async function checkAssemblerAssignments(serial) {

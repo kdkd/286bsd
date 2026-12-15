@@ -203,6 +203,13 @@ directory, checks a selective rebuild, then repacks the CF volume in FreeDOS.
 It compares the image and loader with the host packer and boots the
 new pair to check the edits, verify libc, and compile another C program.
 
+The native workstation CF packer buffers reads and writes and indexes
+matches by their first byte. On the DOSBox-X 80286 model at 6,000 cycles
+per millisecond, packing a 31,466-byte fixture went from 53.65 to 6.05
+seconds. Both versions produced the same 28,047-byte stream. The packed
+worker runtime also matched when the input came through a pipe. The
+workstation suite verifies a packet that refers back exactly 256 bytes.
+
 The native server runtime test builds a DOS loader and an edited worker
 runtime, checks recovery for a missing or truncated runtime file, then
 boots and checks the archive and NE2000 HTTP. The XTIDE variant checks
