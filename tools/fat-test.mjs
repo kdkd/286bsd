@@ -458,6 +458,19 @@ try {
         const make = 'make -f /spool/fat.mk /spool/fat-output';
         const recipe = 'head -c 7 /mnt/dos/BIG.BIN > /spool/fat-output';
         await command('mount_msdos', 'Mounted primary FAT16 partition');
+      const table = [
+        'Part Boot Type Start Sectors',
+        `1 * 0x0e ${dosStart} ${dosSectors}`,
+        `2 - 0xda ${bsdStart} ${bsd.length / bytesPerSector}`,
+        '3 - 0x00 0 0', '4 - 0x00 0 0', '',
+      ].join('\r\n');
+      await command('diskctl partitions', table);
+      await command('diskctl partitions > /tmp/mbr-table', prompt);
+      await command('cat /tmp/mbr-table', table);
+      const after = Buffer.alloc(bytesPerSector);
+      assert.equal(readSync(fd, after, 0, after.length, 0), after.length);
+      assert.deepEqual(after, mbr);
+      console.log('Passed: diskctl reports all primary MBR slots with full sector numbers and leaves the MBR intact.');
         await command('date 2502030406.00', '2025-02-03 04:06:');
         await command(make, '\r\n' + recipe + '\r\n');
         await command(make, '/spool/fat-output is up to date.');

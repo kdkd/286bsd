@@ -1,3 +1,5 @@
+; The diskctl tail dispatch enters at the beginning of the overlay.
+%include "disk-partitions.inc"
 %define cmd_file overlay_file
 %define cmd_wc overlay_wc
 %define cmd_tee overlay_tee

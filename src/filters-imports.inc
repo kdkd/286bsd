@@ -42,6 +42,7 @@ shell_import "filters_next_text_line", next_text_line
 shell_import "filters_ok", ok
 shell_import "filters_open_file", open_file
 shell_import "filters_open_resolved", open_resolved
+shell_import "filters_overlay_files_dispatch", overlay_files_dispatch
 shell_import "filters_parse_decimal_count", parse_decimal_count
 shell_import "filters_parse_line_count", parse_line_count
 shell_import "filters_parse_line_count.number", parse_line_count.number

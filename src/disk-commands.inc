@@ -40,9 +40,17 @@ cmd_diskctl:
 .check_io:
     mov di, U(disk_io_arg)
     call same
-    jne .check_vga
+    jne .check_partitions
     mov bx, DISKCTL_ATA_STATS
     jmp .run
+.check_partitions:
+    mov di, U(disk_partitions_arg)
+    call same
+    jne .check_vga
+    ; The dispatcher consumes this call's return address. The formatter
+    ; begins the files overlay and returns directly to the resident shell.
+    call overlay_files_dispatch
+    dw U(shell_overlay_base)
 .check_vga:
     mov bx, DISKCTL_VGA_ON
     mov di, U(disk_vga_on_arg)
@@ -88,12 +96,14 @@ disk_off_arg db "off",0
 %ifdef CF_COMMAND_OVERLAYS
 disk_cache_arg db "cache",0
 disk_io_arg db "io",0
+disk_partitions_arg db "partitions",0
 disk_vga_on_arg db "vga on",0
 disk_vga_off_arg db "vga off",0
 disk_vga_error db "diskctl: VGA cache unavailable from this session",13,10,0
 disk_ram_on_arg db "ram on",0
 disk_ram_off_arg db "ram off",0
-disk_usage db "usage: diskctl [mount | off | cache | io | vga on | vga off | ram on | ram off]",13,10,0
+disk_usage db "usage: diskctl [mount | off | cache | io | partitions]",13,10
+           db "               [vga on | vga off | ram on | ram off]",13,10,0
 %else
 disk_usage db "usage: diskctl [mount | off]",13,10,0
 %endif

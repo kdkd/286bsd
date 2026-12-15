@@ -418,6 +418,10 @@ before the source tree shared the cache.
 transferred to and from the disk since boot, along with failed ATA
 requests. Use it before and after a copy or compile to see how much
 actual disk traffic the workload generated.
+`diskctl partitions` reads the primary drive's MBR and lists each slot,
+its boot flag, partition type code, starting sector, and length in
+512-byte sectors. Use this with the drive size in `dmesg` when checking
+how much of a CF card is partitioned.
 On the AT and disk-loaded shell builds, `cp /mnt/dos/REPORT.TXT /spool/report`
 streams the copy directly to CF and `tail` scans spool files backward
 from the end. The disk-loaded shell can also take the tail of stock root

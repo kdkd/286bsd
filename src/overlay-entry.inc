@@ -302,6 +302,7 @@ overlay_dispatch 5
 overlay_dispatch CF_BUILD_OVERLAY
 overlay_dispatch CF_PAGER_OVERLAY
 overlay_dispatch CF_PIPELINE_OVERLAY
+overlay_files_dispatch:
 overlay_dispatch CF_FILES_OVERLAY, fall_through
 overlay_execute:
     ; The stub's return address points to the command entry address.

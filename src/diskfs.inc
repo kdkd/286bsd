@@ -117,6 +117,18 @@ disk_tick:
     ret
 %endif
 
+%ifdef CF_COMMAND_OVERLAYS
+proc_disk_partitions:
+    mov cx, 512
+    call vfs_user_span
+    jc syscall.invalid
+    xor bx, bx
+    xor cx, cx
+    call ata_primary_read
+    sbb ax, ax
+    jmp sys_return
+%endif
+
 proc_diskctl:
     mov ax, [bp+F_BX]
     test ax, ax
@@ -142,6 +154,8 @@ proc_diskctl:
     je .root_blocks
     cmp ax, DISKCTL_ATA_STATS
     je .ata_stats
+    cmp ax, DISKCTL_PARTITIONS
+    je proc_disk_partitions
 %ifdef CF_RAW_INSTALL
     cmp ax, DISKCTL_BOOT_SLOT
     je proc_cf_boot_slot
