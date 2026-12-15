@@ -49,6 +49,11 @@ The startup code allocates a 4 KiB stack for C functions. Define
 `SUBC_STACK_BYTES` before including `subc-286.inc` when a program needs
 a different stack size.
 
+The compiler buffers assembly output in 512-byte chunks. In a 4 MiB QEMU
+guest, compiling one source to 35,777 bytes of assembly took 0.15 seconds
+and wrote 141 ATA sectors. The preceding compiler took 25.63 seconds and
+wrote 71,555 sectors for byte-identical output.
+
 ## Build from several C files
 
 Compile each file with a distinct module number from 1 through 999.

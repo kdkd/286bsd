@@ -379,6 +379,8 @@
 @@ -74 +74 @@
 -void	genname(char *name);
 +void	genname(char *name, int storage);
+@@ -82,0 +83 @@
++int	genflush(void);
 --- a/error.c
 +++ b/error.c
 @@ -32 +32 @@
@@ -394,47 +396,122 @@
 +				snprintf(msg, sizeof msg, "wrong type in argument %d"
 --- a/gen.c
 +++ b/gen.c
-@@ -46 +46 @@
+@@ -38,0 +39,39 @@
++#define ASSEMBLY_CHUNK 512
++#define ASSEMBLY_LINE 128
++
++static FILE *assembly_stream;
++static char assembly_chunk[ASSEMBLY_CHUNK];
++static char assembly_line[ASSEMBLY_LINE];
++static int assembly_used;
++static int assembly_failed;
++
++/* The writable CF filesystem otherwise commits a sector on every call. */
++int genflush(void)
++{
++    if (assembly_used && !assembly_failed &&
++        fwrite(assembly_chunk, 1, assembly_used, assembly_stream) != assembly_used)
++        assembly_failed = 1;
++    assembly_used = 0;
++    return assembly_failed;
++}
++
++static void emit_bytes(char *text, int length)
++{
++    int count;
++
++    if (Outfile == NULL) return;
++    if (assembly_stream != Outfile) {
++        genflush();
++        assembly_stream = Outfile;
++    }
++    while (length && !assembly_failed) {
++        count = ASSEMBLY_CHUNK - assembly_used;
++        if (count > length) count = length;
++        memcpy(assembly_chunk + assembly_used, text, count);
++        assembly_used += count;
++        text += count;
++        length -= count;
++        if (assembly_used == ASSEMBLY_CHUNK) genflush();
++    }
++}
++
+@@ -40,2 +79 @@
+-	if (NULL == Outfile) return;
+-	fprintf(Outfile, "%s", s);
++    emit_bytes(s, strlen(s));
+@@ -45,2 +83,3 @@
+-	if (NULL == Outfile) return;
 -	fprintf(Outfile, "\t%s\n", s);
-+	fprintf(Outfile, " %s\n", s);
-@@ -51 +51 @@
++    genraw(" ");
++    genraw(s);
++    genraw("\n");
+@@ -48,0 +88,11 @@
++static void emit_instruction(int length)
++{
++    if (length < 0 || length >= ASSEMBLY_LINE) {
++        assembly_failed = 1;
++        return;
++    }
++    emit_bytes(" ", 1);
++    emit_bytes(assembly_line, length);
++    emit_bytes("\n", 1);
++}
++
+@@ -50,4 +100 @@
+-	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
-+	fputc(' ', Outfile);
-@@ -58 +58 @@
+-	fprintf(Outfile, s, inst, n);
+-	fputc('\n', Outfile);
++    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, n));
+@@ -57,4 +104 @@
+-	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
-+	fputc(' ', Outfile);
-@@ -65,2 +65,2 @@
+-	fprintf(Outfile, s, inst, n, a);
+-	fputc('\n', Outfile);
++    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, n, a));
+@@ -64,4 +108 @@
+-	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
 -	fprintf(Outfile, s, inst, LPREFIX, n);
-+	fputc(' ', Outfile);
-+	fprintf(Outfile, s, inst, labname(n));
-@@ -72,2 +72,2 @@
+-	fputc('\n', Outfile);
++    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, labname(n)));
+@@ -71,4 +112 @@
+-	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
 -	fprintf(Outfile, s, v1, LPREFIX, v2);
-+	fputc(' ', Outfile);
-+	fprintf(Outfile, s, v1, labname(v2));
-@@ -79 +79 @@
+-	fputc('\n', Outfile);
++    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, v1, labname(v2)));
+@@ -78,4 +116 @@
+-	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
-+	fputc(' ', Outfile);
-@@ -86 +86 @@
+-	fprintf(Outfile, s, inst, s2);
+-	fputc('\n', Outfile);
++    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, s2));
+@@ -85,4 +120 @@
+-	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
-+	fputc(' ', Outfile);
-@@ -93 +93 @@
+-	fprintf(Outfile, s, inst, v, s2);
+-	fputc('\n', Outfile);
++    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, v, s2));
+@@ -92,2 +124,2 @@
+-	if (NULL == Outfile) return;
 -	fprintf(Outfile, "%c%d:\n", LPREFIX, id);
-+	fprintf(Outfile, "%s:\n", labname(id));
-@@ -99 +99,4 @@
++    genraw(labname(id));
++    genraw(":\n");
+@@ -99 +131,4 @@
 -	sprintf(name, "%c%d", LPREFIX, id);
 +	if (Module_number)
 +        snprintf(name, sizeof name, "M%dL%d", Module_number, id);
 +    else
 +        snprintf(name, sizeof name, "L%d", id);
-@@ -103,2 +106,3 @@
+@@ -103,2 +138,3 @@
 -char *gsym(char *s) {
 -	static char	name[NAMELEN+2];
 +static char *symbol_name(char *s, int storage)
 +{
 +    static char name[NAMELEN+6];
-@@ -106,3 +110,13 @@
+@@ -106,3 +142,7 @@
 -	name[0] = PREFIX;
 -	copyname(&name[1], s);
 -	return name;
@@ -445,21 +522,22 @@
 +        copyname(&name[1], s);
 +    }
 +    return name;
-+}
-+
+@@ -110,0 +151,6 @@
 +char *gsym(char *s)
 +{
 +    int symbol = Module_number ? findglob(s) : 0;
 +    return symbol_name(s, symbol ? Stcls[symbol] : 0);
-@@ -133,2 +147,2 @@
++}
++
+@@ -133,2 +179,2 @@
 -void genname(char *name) {
 -	genraw(gsym(name));
 +void genname(char *name, int storage) {
 +	genraw(symbol_name(name, storage));
-@@ -540 +554 @@
+@@ -540 +586 @@
 -void gencall(int y) {
 +void gencall(int y, int arguments) {
-@@ -543 +557 @@
+@@ -543 +589 @@
 -	cgcall(gsym(Names[y]));
 +	cgcall(gsym(Names[y]), arguments);
 --- a/sym.c

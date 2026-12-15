@@ -42,6 +42,10 @@ int main(int argc, char **argv)
     }
     program(source, input, stdout, platform);
     failed = ferror(input);
+    if (genflush()) {
+        fputs("subc: cannot write assembly output\n", stderr);
+        failed = 1;
+    }
     if (fclose(input) || failed || ferror(stdout) || Errors) return 1;
     return 0;
 }
