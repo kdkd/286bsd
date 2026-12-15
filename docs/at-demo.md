@@ -982,4 +982,21 @@ The verified shell is installed at `/usr/local/bin/ash` and can be
 started with `ash -i`. Its license files are in `/usr/local/share/ash`.
 [Almquist shell port](../ports/ash/README.md)
 
+The ZEL update booted `ZELNET.COM /B:9600 /I:ZELNEW.IMG` with the
+process arena fix and an executable `/bin/sh`. FreeDOS verified the
+archive and copied the writable state. The ZEK and ZEJ boot pairs
+remain on the card. DHCP restored the lease and HTTP served the same
+422-byte home page.
+
+The native compiler built a process test in 2.66 seconds over Telnet.
+The program took 0.64 seconds to run shell commands with `system`, read
+a command's output with `popen`, and feed two shell processes through
+open pipes. Both writers collected the expected exit status and output.
+The FreeBSD 2.2.8 `dc` calculator ran a shell escape, then printed
+2 to the 200th power and the square root of 2 to 20 decimal places.
+BSD `m4` ran a shell command and reported its exit status 37 as `9472`
+through `sysval`.
+The kernel recorded zero ATA transfer errors and NE2000 overruns.
+[Native process library](native-userland.md#compile-and-share-a-native-program)
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

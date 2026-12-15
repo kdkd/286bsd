@@ -1475,3 +1475,31 @@ at286% which ash
 /usr/local/bin/ash
 at286% ash -c 'echo Almquist shell installed'
 Almquist shell installed
+
+IBM AT serial console after the ZEL update
+
+ZELUPD.ZIP CRC32 BDADB02B verified
+SPOOLGET: copied and verified writable CF state
+C:\>ZELNET.COM /B:9600 /I:ZELNEW.IMG
+rootfs: ZELNEW.IMG on DOS CF, read-only files loaded on demand
+
+Telnet guest testing native process calls on the 6 MHz IBM AT
+
+at286% time cc -o proc-demo proc-demo.c
+cc: wrote proc-demo
+real 2.66
+at286% time ./proc-demo
+C system and both popen directions passed
+real 0.64
+at286% cat first second
+alpha
+beta
+at286% time ./dc < dc.in
+286BSD shell escape
+1606938044258990275541962092341162602522202993782792835301376
+1.41421356237309504880
+real 0.66
+at286% time ./bsdm4 < m4.in
+BSD m4 shell command
+wait status 9472
+real 0.38
