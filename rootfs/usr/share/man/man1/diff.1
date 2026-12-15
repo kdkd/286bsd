@@ -1,12 +1,13 @@
 DIFF(1)  286BSD General Commands
 
-     diff [-q|-u] OLD NEW
+     diff [-q|-u|-U LINES] OLD NEW
 
      Compare two seekable files of at most 65535 bytes each. Text
      output groups the differences between the common prefix and
      suffix into one change. With -u, print a unified hunk with up
-     to three lines of context on either side. With -q, report
-     differing file contents without printing the changed lines.
+     to three lines of context on either side. Use -U LINES to set
+     the number of context lines from 0 through 9999. With -q,
+     report differing file contents without printing the changed lines.
 
      The exit status is 0 for equal files, 1 for different files,
      or 2 for an argument or I/O error.

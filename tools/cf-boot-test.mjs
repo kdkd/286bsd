@@ -13337,6 +13337,18 @@ try {
       await command('echo $?', '\r\n0\r\n');
       await command('cmp -s /spool/replayed /spool/diff-new', prompt);
       await command('echo $?', '\r\n0\r\n');
+      await command('/spool/diff -U0 /spool/diff-old /spool/diff-new > /spool/context-delta', prompt);
+      await command('echo $?', '\r\n1\r\n');
+      const narrow = await command('uuencode /spool/context-delta DELTA', '\r\nend\r\n');
+      assert.equal(decodeUu(narrow, 'DELTA').toString(),
+        '--- /spool/diff-old\n+++ /spool/diff-new\n@@ -2 +2 @@\n-earlier value\r\n+replacement value\r\n');
+      await command('/spool/patch /spool/diff-old /spool/context-delta > /spool/replayed', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cmp -s /spool/replayed /spool/diff-new', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('/spool/diff -U10000 /spool/diff-old /spool/diff-new', 'usage: diff');
+      await command('echo $?', '\r\n2\r\n');
+      await command('rm /spool/context-delta', prompt);
       for (const input of ['/spool/patch /spool/diff-old < /spool/delta',
         'cat /spool/delta | /spool/patch /spool/diff-old']) {
         await command(input + ' > /spool/replayed', prompt);

@@ -304,11 +304,12 @@ rounded up to 512 bytes, including large DOS files under `/mnt/dos`.
 `df` reports the spool's free allocation slots.
 [FreeBSD 2.2.8 du(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=du&sektion=1)
 
-`diff [-u] OLD NEW` compares two regular files up to 65,535 bytes each.
+`diff [-u|-U LINES] OLD NEW` compares two regular files up to 65,535 bytes each.
 It skips common lines at both ends and writes one change hunk. The
 default is normal format, and `-u` writes unified format with up to
-three lines of surrounding context. Its status is zero for identical
-files, one for differences, and two on error.
+three lines of surrounding context. Use `-U LINES` to set the context
+from zero to 9,999 lines. Its status is zero for identical files, one
+for differences, and two on error.
 `patch OLD [DELTA] > NEW` applies normal or unified hunks for one file and
 checks removed text and context against the original. It supports line
 numbers through 65,535. Omit `DELTA` to read the patch from standard input.

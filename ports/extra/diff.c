@@ -30,7 +30,7 @@ static int seek_input(int fd, int whence, int *position)
     return 0;
 }
 
-/* Keep one block per file so scans can alternate between inputs. */
+/* Cache one block per file. */
 static int byte_at(int side, int pos)
 {
     int base = pos & ~(BLOCK_BYTES - 1);
@@ -58,7 +58,7 @@ static int common_byte(int oldpos, int newpos)
 {
     int old = byte_at(0, oldpos), new = byte_at(1, newpos);
 
-    if (old < 0 || new < 0) return -2;
+    if ((old | new) < 0) return -2;
     return old == new ? old : -1;
 }
 
@@ -85,35 +85,35 @@ void range(int first, int count, int unified)
     number(unified ? count : first+count-1);
 }
 
-/* Emit a group of complete lines or one final line without a newline. */
-int emit(int side, int start, int end, char *tag)
+void emit(int side, int start, int end, char *tag)
 {
     /* A two-byte prefix can cross the flush boundary. */
     char tagged[BLOCK_BYTES + 2], *out = tagged;
     int last = '\n';
 
-    if (output_error) return 0;
-    if (start == end) return 1;
+    if (output_error || start == end) return;
     while (start != end) {
         if (last == '\n') {
             *out++ = tag[0];
             if (tag[1]) *out++ = tag[1];
         }
         last = byte_at(side, start++);
-        if (last < 0) return 0;
+        if (last < 0) {
+            output_error = 1;
+            return;
+        }
         *out++ = last;
         if (out >= tagged + BLOCK_BYTES) {
             output(tagged, out - tagged);
-            if (output_error) return 0;
+            if (output_error) return;
             out = tagged;
         }
     }
     output(tagged, out - tagged);
     if (last != '\n') text("\n\\ No newline at end of file\n");
-    return !output_error;
 }
 
-int context_before(int start, int count, int *position)
+int context_before(int start, int count)
 {
     int byte;
 
@@ -124,30 +124,41 @@ int context_before(int start, int count, int *position)
         if (byte<0) return -1;
         if (byte==10) count--;
     }
-    *position = start;
-    return 0;
+    return start;
 }
 
-int context_after(int start, int remain, int *lines, int *position)
+int context_after(int start, int remain, int limit, int *lines, int *position)
 {
-    int at=0, last=10;
+    int at=0, count=0, last=10;
 
-    *lines=0;
-    while (at != remain && *lines<3) {
+    while (at != remain && count<limit) {
         last=byte_at(0,start+at);
         if (last<0) return -1;
-        if (last==10) *lines=*lines+1;
+        if (last==10) count++;
         at++;
     }
-    if (last!=10) *lines=*lines+1;
+    *lines=count+(last!=10);
     *position = start + at;
     return 0;
 }
 
 int ioerror(void)
 {
-    write(2,"diff: file or output error\r\n",28);
+    fputs("diff: file or output error\r\n", stderr);
     return 2;
+}
+
+static int context_count(char *argument)
+{
+    int count = 0;
+    unsigned char digit;
+
+    do {
+        digit = *argument++ - '0';
+        if (digit > 9 || count > 999) return -1;
+        count = count * 10 + digit;
+    } while (*argument);
+    return count;
 }
 
 int main(int argc, char **argv)
@@ -155,16 +166,26 @@ int main(int argc, char **argv)
     int size[2];
     int lines[3];
     int side, i, j, prefix=0, start=0, suffix=0, binary=0, last, value;
-    int unified=0, brief=0, before, first;
+    int unified=0, brief=0, before, first, context=3;
     char *oldpath, *newpath;
 
 #ifndef __286BSD__
     setvbuf(stdout, 0, _IONBF, 0);
 #endif
-    if (argc>1 && !strcmp(argv[1],"-u")) unified=1;
-    else if (argc>1 && !strcmp(argv[1],"-q")) brief=1;
-    if (argc!=3+(unified || brief)) {
-        write(2,"usage: diff [-q|-u] OLD NEW\r\n",29);
+    oldpath=argc>1 ? argv[1] : "";
+    first=*oldpath=='-' ? oldpath[1] : 0;
+    brief=first=='q' && !oldpath[2];
+    unified=first=='u' && !oldpath[2];
+    side=1+brief+unified;
+    if (first=='U') {
+        unified=1;
+        side=2;
+        oldpath+=2;
+        if (!*oldpath && argc>2) oldpath=argv[side++];
+        context=context_count(oldpath);
+    }
+    if (argc!=side+2 || context<0) {
+        fputs("usage: diff [-q|-u|-U LINES] OLD NEW\r\n", stderr);
         return 2;
     }
     oldpath=argv[argc-2];
@@ -204,24 +225,22 @@ int main(int argc, char **argv)
         side=0;
         if (i==size[0]-start) side=1;
         j=size[side]-1-i;
-        if (i==size[side]-start) suffix=i;
-        else {
-            value=byte_at(side,j);
-            if (value<0) return ioerror();
-            if (value==10) suffix=i;
-        }
+        value=byte_at(side,j);
+        if (value<0) return ioerror();
+        if (value==10) suffix=i;
     }
     for (side=0; side<2; side++) {
-        size[side]=size[side]-suffix;
-        lines[side]=0;
+        first=size[side]-suffix;
+        size[side]=first;
+        before=0;
         last=10;
-        for (i=start; i!=size[side]; i++) {
+        for (i=start; i!=first; i++) {
             last=byte_at(side,i);
             if (last<0) return ioerror();
             if (!last) binary=1;
-            if (last==10) lines[side]=lines[side]+1;
+            if (last==10) before++;
         }
-        if (last!=10) lines[side]=lines[side]+1;
+        lines[side]=before+(last!=10);
     }
     if (binary) {
         text("Binary files differ\n");
@@ -229,25 +248,27 @@ int main(int argc, char **argv)
     }
 
     if (unified) {
-        before=(prefix & ~3) ? 3 : prefix;
-        if (context_before(start,before,&value) ||
-            context_after(size[0],suffix,&lines[2],&last)) return ioerror();
+        before=(prefix<0 || prefix>context) ? context : prefix;
+        value=context_before(start,before);
+        if (value==-1 ||
+            context_after(size[0],suffix,context,&lines[2],&last)) return ioerror();
         first=prefix-before+1;
         if (printf("--- %s\n+++ %s\n@@ -", oldpath, newpath) < 0) return ioerror();
-        range(first,lines[0]+before+lines[2],1);
+        before+=lines[2];
+        range(first,lines[0]+before,1);
         text(" +");
-        range(first,lines[1]+before+lines[2],1);
+        range(first,lines[1]+before,1);
         text(" @@\n");
-        if (!emit(0,value,start," ") || !emit(0,start,size[0],"-") ||
-            !emit(1,start,size[1],"+") || !emit(0,size[0],last," ")) return ioerror();
-        return 1;
+        emit(0,value,start," ");
+    } else {
+        range(prefix+1,lines[0],0);
+        text(lines[0] ? (lines[1] ? "c" : "d") : "a");
+        range(prefix+1,lines[1],0);
+        text("\n");
     }
-    range(prefix+1,lines[0],0);
-    text(lines[0] ? (lines[1] ? "c" : "d") : "a");
-    range(prefix+1,lines[1],0);
-    text("\n");
-    if (!emit(0,start,size[0],"< ")) return ioerror();
-    if (lines[0] && lines[1]) text("---\n");
-    if (!emit(1,start,size[1],"> ")) return ioerror();
-    return 1;
+    emit(0,start,size[0],unified ? "-" : "< ");
+    if (!unified && lines[0] && lines[1]) text("---\n");
+    emit(1,start,size[1],unified ? "+" : "> ");
+    if (unified) emit(0,size[0],last," ");
+    return output_error ? ioerror() : 1;
 }
