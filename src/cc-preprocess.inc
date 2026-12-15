@@ -809,7 +809,7 @@ cc_pp_error db "error",0
 cc_pp_error_prefix db "cc: #error ",0
 cc_pp_include_token db "include",0
 ; These headers supply declarations to the native compiler directly.
-cc_pp_file_headers db "limits.h>",0,"stddef.h>",0,0
+cc_pp_file_headers db "limits.h>",0,"stddef.h>",0,"sys/vga.h>",0,0
 cc_pp_lint db "lint",0
 cc_pp_disabled db 0
 cc_pp_else_seen db 0

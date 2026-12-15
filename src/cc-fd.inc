@@ -782,16 +782,20 @@ cc_pointer_value:
 .operator:
     push ax
     call cc_room
-    jc .bad_offset
+    jc .bad_operator
+    push di
     mov al, 0x56               ; push si
     stosb
     inc si
     call cc_term
-    jc .bad_offset
+    pop bx
+    jc .bad_operator
     call cc_room
-    jc .bad_offset
+    jc .bad_operator
+    call cc_rhs_immediate
     pop bx
     pop dx
+    jnc .constant
     test dl, 0x40
     jnz .byte
     mov ax, 0xe0d1             ; shl ax, 1
@@ -805,14 +809,39 @@ cc_pointer_value:
     mov ax, 0xc629             ; sub si, ax
 .emit:
     stosw
+.again:
     push dx
     popf
     jmp .offset
+.constant:
+    test dl, 0x40
+    jnz .constant_bytes
+    shl cx, 1
+.constant_bytes:
+    cmp bl, '-'
+    jne .displacement
+    neg cx
+.displacement:
+    jcxz .again
+    mov al, cl
+    cbw
+    cmp ax, cx
+    jne .word_displacement
+    mov ax, 0x748d             ; lea si, [si+disp8]
+    stosw
+    mov al, cl
+    stosb
+    jmp .again
+.word_displacement:
+    mov ax, 0xb48d             ; lea si, [si+disp16]
+    stosw
+    mov ax, cx
+    jmp .emit
 .finish:
     popf
 .done:
     ret
-.bad_offset:
+.bad_operator:
     add sp, 4
     stc
     ret

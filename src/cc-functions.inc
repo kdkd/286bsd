@@ -383,11 +383,19 @@ cc_user_call:
     call cc_emit_helper_call
     jc .error
     jcxz .done
+    cmp cl, 2
+    ja .many_arguments
+    ; CX is caller-saved and AX carries the result.
+    mov al, 0x59             ; pop cx
+    rep stosb
+    jmp .success
+.many_arguments:
     mov ax, 0xc483           ; add sp, 2 * argc
     stosw
     mov al, cl
     shl al, 1
     stosb
+.success:
     clc
 .done:
     ret

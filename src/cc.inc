@@ -1408,16 +1408,6 @@ cc_predefined_ints:
     cc_table_entry "DT_DIR", DIR_TYPE_DIR
     cc_table_entry "DT_REG", DIR_TYPE_REG
     cc_table_entry "WNOHANG", 1
-    cc_table_entry "VGA_ENTER", VGA_ENTER
-    cc_table_entry "VGA_LEAVE", VGA_LEAVE
-    cc_table_entry "VGA_PALETTE", VGA_PALETTE
-    cc_table_entry "VGA_WRITE", VGA_WRITE
-    cc_table_entry "VGA_PRESENT", VGA_PRESENT
-    cc_table_entry "VGA_TEXT", VGA_TEXT
-    cc_table_entry "VGA_MOUSE_OPEN", VGA_MOUSE_OPEN
-    cc_table_entry "VGA_MOUSE_HIDE", VGA_MOUSE_HIDE
-    cc_table_entry "VGA_MOUSE_READ", VGA_MOUSE_READ
-    cc_table_entry "VGA_KEY", VGA_KEY
     cc_table_entry "VGA_WIDTH", VGA_WIDTH
     cc_table_entry "VGA_HEIGHT", VGA_HEIGHT
 %endif

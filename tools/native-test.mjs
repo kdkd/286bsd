@@ -281,6 +281,21 @@ export async function checkPointerHelpers(command) {
   await command('cc ' + source, 'bytes of 80286 code');
   await command('./a.out', prompt);
   await command('echo $?', '\r\n79\r\n');
+  const displacements = [
+    'static char bytes[300];',
+    'int main(void){int words[4]; int *w=words+2; char *p=bytes+160;',
+    '*p=7; p=p-129; *p=11; p=p+127; *p=13; p=p-128; *p=17; p=p+0;',
+    'if(*p!=17 || bytes[31]!=11 || bytes[158]!=13 || bytes[160]!=7) return 1;',
+    'words[0]=0; *w=1000; w=w-1; *w=2000; w=w+2; *w=3000;',
+    'if((!words[0])!=1 || (!*w)!=0 || words[1]!=2000 || words[2]!=1000 || words[3]!=3000) return 2;',
+    'return 81;}',
+  ];
+  for (const [index, line] of displacements.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc ' + source, 'bytes of 80286 code');
+  await command('./a.out', prompt);
+  await command('echo $?', '\r\n81\r\n');
   const edits = [
     'int main(void){char b[4]; int a[4]; char *p=b; int *q=a; int i=0, old;',
     'b[0]=70; b[1]=71; a[0]=700; a[1]=-70;',

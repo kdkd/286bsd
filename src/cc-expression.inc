@@ -654,11 +654,9 @@ cc_factor:
     jmp cc_emit_template
 
 cc_not_code:
-    test ax, ax
-    mov ax, 0
-    jnz .done
+    neg ax                    ; Carry is set when the operand was nonzero.
+    sbb ax, ax
     inc ax
-.done:
 cc_not_end:
 
 %ifdef CF_COMMAND_OVERLAYS
