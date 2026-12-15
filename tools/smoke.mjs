@@ -2639,11 +2639,24 @@ async function checkTelnetClient() {
 
   qemu.stdin.write('\x1d');
   await waitFor('Telnet escape prompt', () => serial.endsWith('telnet> '));
-  qemu.stdin.write('quit\r');
+  const commandStart = serial.length;
+  qemu.stdin.write('continue\r');
+  await waitFor('Telnet command help', () => serial.slice(commandStart).includes('Commands: close, help, quit, status'));
+  await waitFor('Telnet command prompt', () => serial.endsWith('telnet> '));
+  qemu.stdin.write('status\r\n');
+  await waitFor('Telnet connection status', () => serial.slice(commandStart).includes('\r\nConnected.\r\n'));
+  await waitFor('Telnet command prompt after CRLF', () => serial.endsWith('telnet> '));
+  qemu.stdin.write('\r\nagain\r\n');
+  const resumed = Buffer.concat([expected, Buffer.from('again\r\n')]);
+  await waitFor('Telnet input resumes on an empty command', () => Buffer.concat(telnetPeer.input).length >= resumed.length);
+  assert.deepEqual(Buffer.concat(telnetPeer.input), resumed);
+  qemu.stdin.write('\x1d');
+  await waitFor('Telnet escape prompt after resuming', () => serial.endsWith('telnet> '));
+  qemu.stdin.write('cloX\x08se\r');
   await waitFor('Telnet exits cleanly', () => telnetPeer.finished && serial.endsWith('at286% '));
-  assert.deepEqual(Buffer.concat(telnetPeer.input), expected);
+  assert.deepEqual(Buffer.concat(telnetPeer.input), resumed);
   await consoleCommand('echo $?', '\r\n0\r\n');
-  console.log('Passed: outbound Telnet resolves DNS, reports terminal type and size, parses fragmented options, and exits through its escape prompt.');
+  console.log('Passed: outbound Telnet resolves DNS, negotiates terminal settings, and handles status, resume, and close at its escape prompt.');
 }
 
 async function checkNc() {
