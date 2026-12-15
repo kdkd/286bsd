@@ -12226,7 +12226,8 @@ async function checkShellParameters(serial) {
     const worker = job.match(/started PID ([1-9][0-9]*)/)[1];
     assert.notEqual(worker, pid);
     await command('echo "last=$! braced=${!}"', '\r\nlast=' + worker + ' braced=' + worker + '\r\n');
-    await command('wait $!', prompt);
+    await command('wait "$!"', prompt);
+    await command('echo $?', '\r\n0\r\n');
     await command('echo "last=$!"', '\r\nlast=' + worker + '\r\n');
     await command('echo "${#VALUE:-bad}"', 'sh: invalid or long parameter expansion');
     await command('echo $?', '\r\n2\r\n');

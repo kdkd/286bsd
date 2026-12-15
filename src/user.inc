@@ -763,6 +763,12 @@ cmd_wait:
 %endif
 
 job_pid:
+%ifdef CF_COMMAND_OVERLAYS
+    push dx
+    call shell_path_operand
+    pop dx
+    jc .bad
+%endif
     cmp byte [si], '%'
     jne .begin
     inc si
