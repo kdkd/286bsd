@@ -124,6 +124,7 @@ pom(6) - display the phase of the Moon
 printf(1) - format arguments and binary bytes
 printenv(1) - print exported environment variables
 primes(6) - list prime numbers in an interval
+ps(1) - display process status
 printf(3) - format text and numbers
 fprintf(3) - format text and numbers to a file stream
 rdate(8) - query a TCP time server

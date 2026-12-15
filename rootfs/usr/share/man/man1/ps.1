@@ -1,0 +1,26 @@
+PS(1)                      286BSD Commands                      PS(1)
+
+NAME
+     ps - display process status
+
+SYNOPSIS
+     ps [-aux] [-p PID]
+
+DESCRIPTION
+     ps shows the process ID, terminal, state and command for active
+     process slots. On disk-loaded systems, -u adds the account name
+     and accumulated CPU time. The flags a and x are accepted for the
+     default listing of all terminals and background processes.
+
+     On disk-loaded systems, -p selects one PID. If that PID is absent,
+     ps prints the header and returns status 1.
+
+     The STAT column uses R for runnable, S for sleeping, T for stopped,
+     W for swapped or parked, and Z for exited processes awaiting cleanup.
+
+EXAMPLES
+     ps aux
+     ps -p 1
+
+SEE ALSO
+     top(1), w(1), vmstat(1)

@@ -1535,3 +1535,75 @@ IBM-AT: argument from C
 real 0.33
 at286% echo $?
 37
+
+Updated split CF server on the IBM AT
+
+C:\>C:\ZEPNET.COM /B:9600 /I:ZEPNEW.IMG
+286BSD 5.40 (AT) #0
+cpu0: 80286, 16-bit protected mode
+bios0: model 0xfc, ROM date 04/30/89
+bios0: floppy 2, serial 1, parallel 1
+kernel: PIT scheduler, ring 3
+vt0: VGA text console
+vgabios0: ROM 0xc0000, 32768 bytes, CRC16 0x6b78
+cpu0: 6 MHz (PIT estimate)
+sio0: COM1 at 0x2f8, 9600 baud, 8N1
+npx0: 80287-compatible math coprocessor (BIOS)
+real memory  = 640 KiB conventional (BIOS)
+extended memory = 6016 KiB (BIOS)
+vm0: process arenas mapped above 1 MiB
+a20: enabled by keyboard controller
+isa0: ISA bus
+atpic0: 8259 PICs at 0x20 and 0xa0
+attimer0: 8254 at 0x40, IRQ 0, 100 Hz
+proc: 8 shells and 8 worker slots
+atkbdc0: AT keyboard at 0x60/0x64
+ne0: NE2000 at 0x320, polled ISA Ethernet, ether 00:40:c7:22:15:5a
+wdc0: XTIDE PIO at 0x300, <InnoDisk Corp. - iCF4000 512MB>, 1009008 sectors (LBA28)
+rootfs: ZEPNEW.IMG on DOS CF, I&D
+msdosfs on /mnt/dos (read-only)
+disk0: CF snapshots mounted on /tmp and homes
+init: starting /bin/sh on ttyv0
+
+at286% time subcc -c sample.c
+real 6.57
+at286% file sample.o
+sample.o: 286BSD SubC link object
+at286% time subcc -o example sample.o
+as: wrote example
+real 14.46
+at286% ./example
+SubC compiled this structure on 286BSD
+at286% echo $?
+42
+
+Native Autoconf with a newer compiler in the Telnet guest's workspace
+
+at286% time sh configure --prefix=/usr/local
+checking host system type... i286-local-286bsd5.40
+checking for gcc... subcc
+checking whether the C compiler (subcc  ) works... yes
+checking how to run the C preprocessor... subc -E -I /usr/tmp/subc-cpp-1
+checking for string.h... yes
+checking for sys/stat.h... yes
+checking for sys/mman.h... no
+checking size of int... 2
+checking size of char *... 2
+creating Makefile
+real 121.20
+at286% time make
+subcc -DHAVE_STRING_H=1 -DHAVE_SYS_STAT_H=1 -DSIZEOF_INT=2 -DSIZEOF_CHAR_P=2 -DBSD286_DEMO=286  -o buildhello hello.c
+as: wrote buildhello
+real 23.33
+at286% ./buildhello
+Configured value 286
+Configured C sizes: int 2, char * 2
+at286% vmstat -s
+102147 clock interrupts
+53877 context switches
+252169 system calls
+1 PIC strays
+0 ne0 overruns
+11607 ATA sectors read
+7866 ATA sectors written
+0 ATA transfer errors
