@@ -141,6 +141,11 @@ and updates both words with the resulting file position.
 `make test-subcc-configure` runs the bundled GNU Autoconf 2.13 example
 with `CC=subcc`, then builds, runs, and stages the resulting program.
 
+`__FILE__` and `__LINE__` refer to the active source file, including
+the location where a macro is expanded. A `#line` directive changes
+the reported location. Quoted includes still resolve relative to the
+file on disk.
+
 To rebuild SubC itself, copy the source files into a writable directory.
 
 ```sh

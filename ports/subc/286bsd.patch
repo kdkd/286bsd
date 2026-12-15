@@ -543,9 +543,11 @@
 +		defarg(defs[i]);
 @@ -764,0 +760 @@
 +	reset_input();
-@@ -772,2 +767,0 @@
+@@ -772,2 +768,2 @@
 -	if (O_debug & D_GSYM) dumpsyms("GLOBALS", "", 1, Globs);
 -	if (O_debug & D_STAT) stats();
++	if (File != Basefile) free(File);
++	File = Basefile;
 --- a/decl.h
 +++ b/decl.h
 @@ -24 +23,0 @@
@@ -563,11 +565,10 @@
 @@ -74 +74 @@
 -void	genname(char *name);
 +void	genname(char *name, int storage);
-@@ -82,0 +83,3 @@
+@@ -82,0 +83,2 @@
 +int	genflush(void);
-+int	read_input(void);
 +void	reset_input(void);
-@@ -128 +131 @@
+@@ -128 +130 @@
 -void	program(char *name, FILE *in, FILE *out, char *def);
 +void	program(char *name, FILE *in, FILE *out, char **defs, int count);
 --- a/error.c
@@ -785,12 +786,17 @@
 -	for (i=0; i<Nli; i++)
 -		cginitlw(LIval[i], LIaddr[i]);
 +	ngen("%s equ %d", labname(frame), bytes);
+--- a/misc.c
++++ b/misc.c
+@@ -31,0 +32,2 @@
++	addglob("__FILE__", 0, TMACRO, 0, 0, 0, NULL, 0);
++	addglob("__LINE__", 0, TMACRO, 0, 0, 0, NULL, 0);
 --- a/prep.c
 +++ b/prep.c
-@@ -8,0 +9,129 @@
+@@ -8,0 +9,2 @@
 +#include "condition.h"
 +#include "prec.h"
-+
+@@ -9,0 +12,150 @@
 +extern char *Include_dirs[];
 +extern int Include_count;
 +
@@ -917,7 +923,7 @@
 +		;
 +	if (c == '\n') putback(c);
 +}
-@@ -9,0 +139,23 @@
++
 +static void pp_if(void) {
 +	int matches = 0;
 +
@@ -941,20 +947,34 @@
 +	}
 +}
 +
-@@ -17 +169 @@
+@@ -16,2 +168,2 @@
+-int getln(char *buf, int max) {
 -	int	k;
++static int getln(char *buf, int max) {
 +	int	c, k = 0;
-@@ -19,3 +171,6 @@
+@@ -19,3 +171,7 @@
 -	if (fgets(buf, max, Infile) == NULL) return 0;
 -	k = strlen(buf);
 -	if (k) buf[--k] = 0;
-+	while (k < max - 1 && (c = read_input()) != EOF) {
-+		buf[k++] = c;
++	while ((c = next()) != EOF) {
 +		if (c == '\n') break;
++		if (k == max - 1) fatal("preprocessor directive too long");
++		buf[k++] = c;
 +	}
++	putback(c);
 +	buf[k] = 0;
-+	if (k && '\n' == buf[k-1]) buf[--k] = 0;
-@@ -62,0 +218,38 @@
+@@ -35,4 +191 @@
+-	if ('\n' == Putback)
+-		buf[0] = 0;
+-	else
+-		getln(buf, TEXTLEN-1);
++	getln(buf, sizeof(buf));
+@@ -42 +195 @@
+-		if (strcmp(Mtext[y], buf))
++		if (!Mtext[y] || strcmp(Mtext[y], p))
+@@ -48 +200,0 @@
+-	Line++;
+@@ -62,0 +215,41 @@
 +static FILE *open_in_dir(char *path, char *dir, int length, char *name) {
 +	int	slash;
 +
@@ -967,9 +987,11 @@
 +	return fopen(path, "r");
 +}
 +
++static char *include_path;
++
 +static FILE *open_header(char *path, char *name, int quoted) {
 +	FILE	*inc;
-+	char	*p;
++	char	*p, *source;
 +	int	i, length;
 +
 +	if (*name == '/') {
@@ -977,10 +999,11 @@
 +		return fopen(path, "r");
 +	}
 +	if (quoted) {
++		source = Inclev ? include_path : Basefile;
 +		length = 0;
-+		for (p = File; *p; p++)
-+			if (*p == '/') length = p - File + 1;
-+		inc = open_in_dir(path, File, length, name);
++		for (p = source; *p; p++)
++			if (*p == '/') length = p - source + 1;
++		inc = open_in_dir(path, source, length, name);
 +		if (inc) return inc;
 +	}
 +	for (i = 0; i < Include_count; i++) {
@@ -993,13 +1016,16 @@
 +	return open_in_dir(path, SCCFALLBACK "/include", strlen(SCCFALLBACK "/include"), name);
 +}
 +
-@@ -72 +265 @@
+@@ -67 +260 @@
+-	char	*ofile;
++	char	*ofile, *opath;
+@@ -72,3 +265,2 @@
 -	k = getln(file, TEXTLEN-strlen(SCCDIR)-9);
-+	k = getln(file, sizeof(file));
-@@ -74 +267 @@
+-	Line++;
 -	if (!k || file[k-1] != c)
++	k = getln(file, sizeof(file));
 +	if ((c != '"' && c != '>') || !k || file[k-1] != c) {
-@@ -76,7 +269 @@
+@@ -76,7 +268 @@
 -	if (k) file[k-1] = 0;
 -	if (c == '"')
 -		strcpy(path, file);
@@ -1008,50 +1034,96 @@
 -		strcat(path, "/include/");
 -		strcat(path, file);
 +		return;
-@@ -84,2 +271,4 @@
+@@ -84,2 +270,4 @@
 -	if ((inc = fopen(path, "r")) == NULL)
 -		error("cannot open include file: %s", path);
 +	file[k-1] = 0;
 +	inc = open_header(path, file, c == '"');
 +	if (!inc)
 +		error("cannot open include file: %s", file);
-@@ -87 +275,0 @@
+@@ -87 +274,0 @@
 -		Inclev++;
+@@ -90,0 +278 @@
++		opath = include_path;
+@@ -94 +282 @@
+-		File = path;
++		File = include_path = path;
 @@ -95,0 +284,2 @@
 +		Inclev++;
 +		reset_input();
-@@ -128,3 +318 @@
+@@ -98,0 +289 @@
++		if (File != path) free(File);
+@@ -100,0 +292 @@
++		include_path = opath;
+@@ -128,3 +320 @@
 -	else if (frozen(2))
 -		;
 -	else if (P_IFDEF == Ifdefstk[Isp-1])
 +	else if (P_IFDEF == Ifdefstk[Isp-1] || P_TAKEN == Ifdefstk[Isp-1])
-@@ -133 +321 @@
+@@ -133 +323 @@
 -		Ifdefstk[Isp-1] = P_ELSE;
 +		Ifdefstk[Isp-1] = frozen(2) ? P_ELSENOT : P_ELSE;
-@@ -176,6 +363,0 @@
+@@ -157,2 +346,0 @@
+-static char FNbuf[TEXTLEN];
+-
+@@ -160 +348,2 @@
+-	char	buf[TEXTLEN+1], *p, *q;
++	char	*name, *source;
++	int	line, token;
+@@ -162,11 +351,14 @@
+-	if ('\n' == Putback)
+-		buf[0] = 0;
+-	else
+-		getln(buf, TEXTLEN-1);
+-	Line = atoi(buf) - 1;
+-	if ((p = strchr(buf, '"')) != NULL) {
+-		p++;
+-		if ((q = strchr(p, '"')) != NULL) {
+-			*q = 0;
+-			File = strcpy(FNbuf, p);
+-		}
++	Pp_line = 1;
++	if (scan_condition(1) != INTLIT || Value < 1 || Value > 32767)
++		fatal("expected a positive line number after '#line'");
++	line = Value;
++	token = scan_condition(1);
++	if (token == STRLIT) {
++		name = malloc(Value - 1);
++		if (!name) fatal("out of memory");
++		memcpy(name, Text + 1, Value - 2);
++		name[Value - 2] = 0;
++		source = Inclev ? include_path : Basefile;
++		if (File != source) free(File);
++		File = name;
++		token = scan_condition(1);
+@@ -173,0 +366,3 @@
++	if (token != XEOF) fatal("trailing tokens after '#line'");
++	Pp_line = 0;
++	Line = line;
+@@ -176,6 +370,0 @@
 -static void junkln(void) {
 -	while (!feof(Infile) && fgetc(Infile) != '\n')
 -		;
 -	Line++;
 -}
 -
-@@ -185 +367,2 @@
+@@ -185 +374,2 @@
 -		P_ELSENOT == Ifdefstk[Isp-depth]);
 +		P_ELSENOT == Ifdefstk[Isp-depth] ||
 +		P_TAKEN == Ifdefstk[Isp-depth]);
-@@ -190,0 +374 @@
+@@ -190,0 +381 @@
 +	if (P_NULL == Token) return;
-@@ -192 +376 @@
+@@ -192 +383 @@
 -		P_IFDEF != Token && P_IFNDEF != Token &&
 +		P_IF != Token && P_IFDEF != Token && P_IFNDEF != Token && P_ELIF != Token &&
-@@ -195 +379 @@
+@@ -195 +386 @@
 -		junkln();
 +		pp_skip();
-@@ -201,0 +386 @@
+@@ -201,0 +393 @@
 +	case P_IF:	pp_if(); break;
-@@ -203,0 +389 @@
+@@ -203,0 +396 @@
 +	case P_ELIF:	pp_elif(); break;
-@@ -208,2 +394,2 @@
+@@ -208,2 +401,2 @@
 -	case P_PRAGMA:	junkln(); break;
 -	default:	junkln(); break;
 +	case P_PRAGMA:	pp_skip(); break;
@@ -1080,7 +1152,7 @@
 +    }
 +}
 +
-+int read_input(void)
++static int read_input(void)
 +{
 +    struct input_block *block;
 +
@@ -1125,7 +1197,40 @@
 +			if (!strcmp(s, "#elif")) return P_ELIF;
 @@ -212,0 +251 @@
 +			if (!strcmp(s, "#if")) return P_IF;
-@@ -496 +535,6 @@
+@@ -282,2 +321 @@
+-static int macro(char *name) {
+-	int	y;
++static int macro_line;
+@@ -284,0 +323,3 @@
++static int macro(char *name, int line) {
++	int	y, length;
++
+@@ -288,2 +329,17 @@
+-	playmac(Mtext[y]);
+-	return 1;
++	if (Mtext[y]) {
++		macro_line = line;
++		playmac(Mtext[y]);
++		return -1;
++	}
++	if (!strcmp(name, "__LINE__")) {
++		Value = line;
++		return INTLIT;
++	}
++	length = strlen(File);
++	if (length > TEXTLEN - 3) fatal("source filename too long");
++	Text[0] = '"';
++	memcpy(Text + 1, File, length);
++	Text[length + 1] = '"';
++	Text[length + 2] = 0;
++	Value = length + 2;
++	return STRLIT;
+@@ -293 +349 @@
+-	int	c, t;
++	int	c, t, line;
+@@ -304,0 +361 @@
++		line = Mp ? macro_line : Line;
+@@ -496 +553,6 @@
 -			scanident(next(), &Text[1], TEXTLEN-1);
 +			do c = next(); while (' ' == c || '\t' == c);
 +			if ('\n' == c || EOF == c) {
@@ -1133,15 +1238,19 @@
 +				return P_NULL;
 +			}
 +			scanident(c, &Text[1], TEXTLEN-1);
-@@ -519,2 +563,2 @@
+@@ -519,4 +581,7 @@
 -				Value = scanident(c, Text, TEXTLEN);
 -				if (Expandmac && macro(Text))
-+				Value = scanident(c, Text, NAMELEN+1);
-+				if (Expandmac && (!Pp_line || strcmp(Text, "defined")) && macro(Text))
-@@ -522 +566 @@
+-					break;
 -				if ((t = keyword(Text)) != 0)
++				Value = scanident(c, Text, NAMELEN+1);
++				if (Expandmac && (!Pp_line || strcmp(Text, "defined"))) {
++					t = macro(Text, line);
++					if (t < 0) break;
++					if (t) return t;
++				}
 +				if (!Pp_line && (t = keyword(Text)) != 0)
-@@ -546,0 +591,10 @@
+@@ -546,0 +612,10 @@
 +int scan_condition(int expand) {
 +	int old, token;
 +

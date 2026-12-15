@@ -88,6 +88,40 @@ const optionSources = {
     '}',
   ],
   'options/initial-byte': ['X'],
+  'options/location.c': [
+    '#include <stdio.h>',
+    '#include <string.h>',
+    '#if !defined(__LINE__) || !defined(__FILE__) || __LINE__ != 3',
+    '#error incorrect source location',
+    '#endif',
+    '#define EMPTY',
+    '#define CALL_LINE __LINE__',
+    '#if CALL_LINE != 8',
+    '#error incorrect macro invocation line',
+    '#endif',
+    'static char source_name[] = __FILE__;',
+    '#line 200 "virtual/source.c"',
+    '#include "location.h"',
+    '#if __LINE__ != 201',
+    '#error incorrect line after include',
+    '#endif',
+    'int main(void) {',
+    '    if (strcmp(source_name, "options/location.c")) return 1;',
+    '    if (strcmp(__FILE__, "virtual/source.c")) return 2;',
+    '    if (strcmp(header_name, "virtual/header.h")) return 3;',
+    '    if (strcmp(nested_name, "options/nested/location.h")) return 4;',
+    '    if (header_line != 301) return 5;',
+    '    puts("Source locations passed");',
+    '    return 42;',
+    '}',
+  ],
+  'options/location.h': [
+    '#line 300 "virtual/header.h"',
+    '#include "nested/location.h"',
+    'static char header_name[] = __FILE__;',
+    'static int header_line = __LINE__ - 1;',
+  ],
+  'options/nested/location.h': ['static char nested_name[] = __FILE__;'],
 };
 const input = join(scratch, 'options-input');
 for (const [path, lines] of Object.entries(optionSources)) {
@@ -104,7 +138,7 @@ const commands = [
   'file subc.new', 'size subc.new',
   './subc.new sample.c > sample.s', 'as -O -b -o sample sample.s',
   './sample; test "$?" -eq 42',
-  'mkdir -p options/first options/second',
+  'mkdir -p options/first options/second options/nested',
   ...Object.keys(optionSources).map(path => `mv ${path.replaceAll('/', '-')} ${path}`),
   './subc.new -D BASE=4 -DBASE=39 -DEMPTY= -DENABLED -I options/first -Ioptions/second options/main.c > options.s',
   'as -O -b -o options.bin options.s', './options.bin; test "$?" -eq 42',
@@ -117,6 +151,8 @@ const commands = [
   './subc.new options/name-too-long.c > rejected.s; test "$?" -eq 1',
   './subc.new options/initializers.c > initializers.s',
   'as -O -b -o initializers initializers.s', './initializers; test "$?" -eq 42',
+  './subc.new options/location.c > location.s',
+  'as -O -b -o location location.s', './location; test "$?" -eq 42',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -129,7 +165,9 @@ assert.ok(size && Number(size[1]) > 48 * 1024 && Number(size[3]) > 16 * 1024, lo
 assert.match(log, /invalid division in conditional/);
 assert.match(log, /'#elif' after '#else'/);
 assert.match(log, /identifier too long: configured_worker_resource_descriptor_0a/);
+assert.match(log, /\r\nSource locations passed\r\n/);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
 console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');
 console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');
 console.log('Automatic initializers called functions and ran in declaration order.');
+console.log('Source location macros tracked include files, macro invocations and #line directives.');
