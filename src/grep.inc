@@ -5,6 +5,7 @@
     %define GREP_LIST_PATH 4
     %define GREP_SUPPRESS_ERRORS 8
     %define GREP_LIMIT 16
+    %define GREP_LIST_WITHOUT_MATCH 32
     %define GREP_LINE_BOUNDARY 1
     %define GREP_WORD_BOUNDARY 2
     %define FILTER_READ_EOF .read_done
@@ -77,6 +78,8 @@ cmd_grep:
     je .show_path
     cmp al, 'l'
     je .list_path
+    cmp al, 'L'
+    je .list_without_match
     cmp al, 'm'
     je .match_limit
     cmp al, 's'
@@ -110,6 +113,8 @@ cmd_grep:
     and byte [U(grep_output_flags)], ~GREP_HIDE_PATH
     or byte [U(grep_output_flags)], GREP_SHOW_PATH
     jmp .flag
+.list_without_match:
+    or byte [U(grep_output_flags)], GREP_LIST_WITHOUT_MATCH
 .list_path:
     or byte [U(grep_output_flags)], GREP_LIST_PATH
     jmp .flag
@@ -382,7 +387,10 @@ cmd_grep:
 %ifdef CF_COMMAND_OVERLAYS
     jmp .status
 .report_path:
-    cmp byte [U(search_found)], 0
+    mov al, [U(grep_output_flags)]
+    and al, GREP_LIST_WITHOUT_MATCH
+    shr al, 5
+    xor al, [U(search_found)]
     je .status
     mov si, [U(grep_input_name)]
     test si, si
@@ -942,7 +950,7 @@ grep_long_line db "grep: line exceeds ",grep_max_text," bytes",13,10,0
 
 %macro grep_usage_data 0
 %ifdef CF_COMMAND_OVERLAYS
-grep_usage db "usage: grep [-EFGHchilnqsvwx] [-m COUNT] PATTERN [FILE ...]",13,10
+grep_usage db "usage: grep [-EFGHLchilnqsvwx] [-m COUNT] PATTERN [FILE ...]",13,10
            db "       grep [-EFGchilnqsvx] [-m COUNT] -e PATTERN [FILE ...]",13,10,0
 grep_bad_pattern db "grep: invalid or too complex expression",13,10,0
 %elifdef CF_ROOT

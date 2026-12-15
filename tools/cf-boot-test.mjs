@@ -2601,6 +2601,17 @@ async function checkRegexGrep(command) {
   await command(`grep -Hc hit ${second}`, '\r\n' + second + ':1\r\n');
   await command(`grep -c hit ${operands}`, '\r\n' + first + ':2\r\n' + second + ':1\r\n' + third + ':0\r\n');
   await command(`grep -l hit ${operands}`, '\r\n' + first + '\r\n' + second + '\r\n');
+  await command(`grep -L hit ${operands}`, '\r\n' + third + '\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  const noMatch = `grep -L hit ${third}`;
+  assert.equal(await command(noMatch, prompt), noMatch + '\r\n' + third + '\r\n' + prompt);
+  await command('echo $?', '\r\n1\r\n');
+  const inverted = `grep -Lv hit ${operands}`;
+  assert.equal(await command(inverted, prompt), inverted + '\r\n' + first + '\r\n' + third + '\r\n' + prompt);
+  await command('echo miss | grep -L hit', '\r\n(standard input)\r\n');
+  const missingNoMatch = `grep -sL hit ${missing} ${third}`;
+  assert.equal(await command(missingNoMatch, prompt), missingNoMatch + '\r\n' + third + '\r\n' + prompt);
+  await command('echo $?', '\r\n2\r\n');
   await command(`echo hit piped | grep hit - ${second}`,
     '\r\n(standard input):hit piped\r\n' + second + ':hit three\r\n');
   const partial = await command(`grep hit ${missing} ${second}`, second + ':hit three');
@@ -2620,7 +2631,7 @@ async function checkRegexGrep(command) {
   await command('echo $?', '\r\n1\r\n');
   for (const name of [first, second, third]) await command(`rm "${name}"`, prompt);
   console.log('Passed: grep handles basic, extended, and literal patterns, quoted files, dash-prefixed patterns, and whole-line matching.');
-  console.log('Passed: grep searches several inputs, prefixes matches and counts, and returns a combined status.');
+  console.log('Passed: grep searches several inputs, lists files with or without matches, and returns a combined status.');
 }
 
 async function checkStderrRedirect(command) {

@@ -4,8 +4,8 @@ NAME
      grep, egrep, fgrep - select lines that match a pattern
 
 SYNOPSIS
-     grep [-EFGHchilnqsvwx] [-m count] pattern [file ...]
-     grep [-EFGHchilnqsvwx] [-m count] -e pattern [file ...]
+     grep [-EFGHLchilnqsvwx] [-m count] pattern [file ...]
+     grep [-EFGHLchilnqsvwx] [-m count] -e pattern [file ...]
      egrep [options] pattern [file ...]
      fgrep [options] pattern [file ...]
 
@@ -22,6 +22,8 @@ DESCRIPTION
      -F   Match the pattern literally.
      -G   Use a basic regular expression. This is the default.
      -H   Always prefix matches and counts with their input names.
+     -L   List input names with no selected lines. The exit status
+          still reports whether any input had a selected line.
      -c   Print the number of selected lines.
      -h   Suppress filename prefixes.
      -i   Ignore ASCII letter case.
