@@ -1,0 +1,443 @@
+--- a/compile.c
++++ b/compile.c
+@@ -93,7 +93,7 @@
+ 	enum e_args args;			/* Argument type */
+ };
+ 
+-static struct s_format cmd_fmts[] = {
++static const struct s_format cmd_fmts[] = {
+ 	{'{', 2, GROUP},
+ 	{'}', 0, ENDGROUP},
+ 	{'a', 1, TEXT},
+@@ -138,7 +138,8 @@
+ 	*compile_stream(&prog) = NULL;
+ 	fixuplabel(prog, NULL);
+ 	uselabel();
+-	appends = xmalloc(sizeof(struct s_appends) * appendnum);
++	if (appendnum != 0)
++		appends = xmalloc(sizeof(struct s_appends) * appendnum);
+ 	match = xmalloc((maxnsub + 1) * sizeof(regmatch_t));
+ }
+ 
+@@ -153,9 +154,9 @@
+ 	struct s_command **link;
+ {
+ 	register char *p;
+-	static char lbuf[_POSIX2_LINE_MAX + 1];	/* To save stack */
++	static char lbuf[SED_SCRIPT_LINE + 1];	/* To save stack */
+ 	struct s_command *cmd, *cmd2, *stack;
+-	struct s_format *fp;
++	const struct s_format *fp;
+ 	int naddr;				/* Number of addresses */
+ 
+ 	stack = 0;
+@@ -273,7 +274,7 @@
+ 				cmd->u.fd = -1;
+ 			else if ((cmd->u.fd = open(p, 
+ 			    O_WRONLY|O_APPEND|O_CREAT|O_TRUNC,
+-			    DEFFILEMODE)) == -1)
++			    SED_FILE_MODE)) == -1)
+ 				err(1, "%s", p);
+ 			break;
+ 		case RFILE:			/* r */
+@@ -427,7 +428,7 @@
+ 	regex_t **repp;
+ {
+ 	int eval;
+-	char re[_POSIX2_LINE_MAX + 1];
++	char re[SED_SCRIPT_LINE + 1];
+ 
+ 	p = compile_delimited(p, re);
+ 	if (p && strlen(re) == 0) {
+@@ -453,7 +454,7 @@
+ 	char *p;
+ 	struct s_subst *s;
+ {
+-	static char lbuf[_POSIX2_LINE_MAX + 1];
++	static char lbuf[SED_SCRIPT_LINE + 1];
+ 	int asize, ref, size;
+ 	char c, *text, *op, *sp;
+ 
+@@ -463,7 +464,7 @@
+ 
+ 	s->maxbref = 0;
+ 	s->linenum = linenum;
+-	asize = 2 * _POSIX2_LINE_MAX + 1;
++	asize = 2 * SED_SCRIPT_LINE + 1;
+ 	text = xmalloc(asize);
+ 	size = 0;
+ 	do {
+@@ -496,9 +497,11 @@
+ 			*sp++ = *p;
+ 		}
+ 		size += sp - op;
+-		if (asize - size < _POSIX2_LINE_MAX + 1) {
++		if (asize - size < SED_SCRIPT_LINE + 1) {
++			if (asize > INT_MAX / 2)
++				errx(1, "script text exceeds the worker memory limit");
+ 			asize *= 2;
+-			text = xmalloc(asize);
++			text = xrealloc(text, asize);
+ 		}
+ 	} while (cu_fgets(p = lbuf, sizeof(lbuf)));
+ 	errx(1, "%lu: %s: unterminated substitute in regular expression",
+@@ -515,7 +518,7 @@
+ 	struct s_subst *s;
+ {
+ 	int gn;			/* True if we have seen g or n */
+-	char wfile[_POSIX2_LINE_MAX + 1], *q;
++	char wfile[SED_SCRIPT_LINE + 1], *q;
+ 
+ 	s->n = 1;				/* Default */
+ 	s->p = 0;
+@@ -569,7 +572,7 @@
+ 			s->wfile = strdup(wfile);
+ 			if (!aflag && (s->wfd = open(wfile,
+ 			    O_WRONLY|O_APPEND|O_CREAT|O_TRUNC,
+-			    DEFFILEMODE)) == -1)
++			    SED_FILE_MODE)) == -1)
+ 				err(1, "%s", wfile);
+ 			return (p);
+ 		default:
+@@ -591,8 +594,8 @@
+ {
+ 	int i;
+ 	char *lt, *op, *np;
+-	char old[_POSIX2_LINE_MAX + 1];
+-	char new[_POSIX2_LINE_MAX + 1];
++	char old[SED_SCRIPT_LINE + 1];
++	char new[SED_SCRIPT_LINE + 1];
+ 
+ 	if (*p == '\0' || *p == '\\')
+ 		errx(1,
+@@ -611,7 +614,7 @@
+ 		errx(1, "%lu: %s: transform strings are not the same length",
+ 				linenum, fname);
+ 	/* We assume characters are 8 bits */
+-	lt = xmalloc(UCHAR_MAX);
++	lt = xmalloc(UCHAR_MAX + 1);
+ 	for (i = 0; i <= UCHAR_MAX; i++)
+ 		lt[i] = (char)i;
+ 	for (op = old, np = new; *op; op++, np++)
+@@ -628,9 +631,9 @@
+ {
+ 	int asize, esc_nl, size;
+ 	char *text, *p, *op, *s;
+-	char lbuf[_POSIX2_LINE_MAX + 1];
++	char lbuf[SED_SCRIPT_LINE + 1];
+ 
+-	asize = 2 * _POSIX2_LINE_MAX + 1;
++	asize = 2 * SED_SCRIPT_LINE + 1;
+ 	text = xmalloc(asize);
+ 	size = 0;
+ 	while (cu_fgets(lbuf, sizeof(lbuf))) {
+@@ -647,7 +650,7 @@
+ 			*s = '\0';
+ 			break;
+ 		}
+-		if (asize - size < _POSIX2_LINE_MAX + 1) {
++		if (asize - size < SED_SCRIPT_LINE + 1) {
+ 			asize *= 2;
+ 			text = xmalloc(asize);
+ 		}
+--- a/main.c
++++ b/main.c
+@@ -185,6 +185,7 @@
+ 	static char *s;		/* Current pointer inside string */
+ 	static char string_ident[30];
+ 	char *p;
++	int length;
+ 
+ again:
+ 	switch (state) {
+@@ -213,10 +214,18 @@
+ 	case ST_FILE:
+ 		if ((p = fgets(buf, n, f)) != NULL) {
+ 			linenum++;
++			length = strlen(p);
++			if (length > 1 && p[length - 2] == '\r' && p[length - 1] == '\n') {
++				p[length - 2] = '\n';
++				p[length - 1] = '\0';
++			} else if (length == n - 1 && p[length - 1] != '\n' && getc(f) != EOF)
++				errx(1, "%lu: %s: script line is too long", linenum, fname);
+ 			if (linenum == 1 && buf[0] == '#' && buf[1] == 'n')
+ 				nflag = 1;
+ 			return (p);
+ 		}
++		if (ferror(f))
++			errx(1, "%s: read error", fname);
+ 		script = script->next;
+ 		(void)fclose(f);
+ 		state = ST_EOF;
+@@ -262,73 +271,75 @@
+  * Like fgets, but go through the list of files chaining them together.
+  * Set len to the length of the line.
+  */
++static int input_fd = -1;
++static char input_data[512];
++static size_t input_next, input_end;
++
++static int
++fill_input(void)
++{
++	ssize_t count;
++
++	if (input_next != input_end)
++		return (1);
++	count = read(input_fd, input_data, sizeof(input_data));
++	if (count < 0)
++		errx(1, "%s: read error", fname);
++	input_next = 0;
++	input_end = count;
++	return (count != 0);
++}
++
++static int
++ready_input(void)
++{
++	while (files != NULL) {
++		if (input_fd < 0) {
++			fname = files->fname;
++			if (fname == NULL || strcmp(fname, "-") == 0) {
++				fname = "stdin";
++				input_fd = STDIN_FILENO;
++			} else if ((input_fd = open(fname, O_RDONLY)) < 0)
++				errx(1, "%s: cannot open", fname);
++		}
++		if (fill_input())
++			return (1);
++		files = files->next;
++		if (input_fd != STDIN_FILENO && close(input_fd) < 0)
++			errx(1, "%s: close failed", fname);
++		input_fd = -1;
++	}
++	return (0);
++}
++
+ int
+ mf_fgets(sp, spflag)
+ 	SPACE *sp;
+ 	enum e_spflag spflag;
+ {
+-	static FILE *f;		/* Current open file */
+-	size_t len;
+-	char *p;
+-	int c;
++	char *start, *newline;
++	size_t count;
+ 
+-	if (f == NULL)
+-		/* Advance to first non-empty file */
+-		for (;;) {
+-			if (files == NULL) {
+-				lastline = 1;
+-				return (0);
+-			}
+-			if (files->fname == NULL) {
+-				f = stdin;
+-				fname = "stdin";
+-			} else {
+-				fname = files->fname;
+-				if ((f = fopen(fname, "r")) == NULL)
+-					err(1, "%s", fname);
+-			}
+-			if ((c = getc(f)) != EOF) {
+-				(void)ungetc(c, f);
+-				break;
+-			}
+-			(void)fclose(f);
+-			files = files->next;
+-		}
+-
+-	if (lastline) {
++	if (lastline || !ready_input()) {
++		lastline = 1;
+ 		sp->len = 0;
+ 		return (0);
+ 	}
+ 
+-	/*
+-	 * Use fgetln so that we can handle essentially infinite input data.
+-	 * Can't use the pointer into the stdio buffer as the process space
+-	 * because the ungetc() can cause it to move.
+-	 */
+-	p = fgetln(f, &len);
+-	if (ferror(f))
+-		errx(1, "%s: %s", fname, strerror(errno ? errno : EIO));
+-	cspace(sp, p, len, spflag);
+-
+-	linenum++;
+-	/* Advance to next non-empty file */
+-	while ((c = getc(f)) == EOF) {
+-		(void)fclose(f);
+-		files = files->next;
+-		if (files == NULL) {
+-			lastline = 1;
+-			return (1);
+-		}
+-		if (files->fname == NULL) {
+-			f = stdin;
+-			fname = "stdin";
+-		} else {
+-			fname = files->fname;
+-			if ((f = fopen(fname, "r")) == NULL)
+-				err(1, "%s", fname);
+-		}
++	while (fill_input()) {
++		start = input_data + input_next;
++		count = input_end - input_next;
++		newline = memchr(start, '\n', count);
++		if (newline != NULL)
++			count = newline - start + 1;
++		cspace(sp, start, count, spflag);
++		input_next += count;
++		spflag = APPEND;
++		if (newline != NULL)
++			break;
+ 	}
+-	(void)ungetc(c, f);
++	linenum++;
++	lastline = !ready_input();
+ 	return (1);
+ }
+ 
+--- a/process.c
++++ b/process.c
+@@ -224,7 +224,7 @@
+ 					break;
+ 				if (cp->u.fd == -1 && (cp->u.fd = open(cp->t,
+ 				    O_WRONLY|O_APPEND|O_CREAT|O_TRUNC,
+-				    DEFFILEMODE)) == -1)
++				    SED_FILE_MODE)) == -1)
+ 					err(1, "%s", cp->t);
+ 				if (write(cp->u.fd, ps, psl) != psl)
+ 					err(1, "%s", cp->t);
+@@ -356,12 +356,11 @@
+ 				slen -= match[0].rm_eo;
+ 				lastempty = 0;
+ 			} else {
+-				if (match[0].rm_so == 0)
+-					cspace(&SS, s, match[0].rm_so + 1,
+-					    APPEND);
+-				else
+-					cspace(&SS, s + match[0].rm_so, 1,
+-					    APPEND);
++				if (match[0].rm_so == slen) {
++					slen = 0;
++					break;
++				}
++				cspace(&SS, s + match[0].rm_so, 1, APPEND);
+ 				s += match[0].rm_so + 1;
+ 				slen -= match[0].rm_so + 1;
+ 				lastempty = 1;
+@@ -409,7 +408,7 @@
+ 	/* Handle the 'w' flag. */
+ 	if (cp->u.s->wfile && !pd) {
+ 		if (cp->u.s->wfd == -1 && (cp->u.s->wfd = open(cp->u.s->wfile,
+-		    O_WRONLY|O_APPEND|O_CREAT|O_TRUNC, DEFFILEMODE)) == -1)
++		    O_WRONLY|O_APPEND|O_CREAT|O_TRUNC, SED_FILE_MODE)) == -1)
+ 			err(1, "%s", cp->u.s->wfile);
+ 		if (write(cp->u.s->wfd, ps, psl) != psl)
+ 			err(1, "%s", cp->u.s->wfile);
+@@ -426,7 +425,7 @@
+ {
+ 	FILE *f;
+ 	int count, i;
+-	char buf[8 * 1024];
++	char buf[512];
+ 
+ 	for (i = 0; i < appendx; i++)
+ 		switch (appends[i].type) {
+@@ -541,17 +540,9 @@
+ 	SPACE *sp;
+ 	char *string, *src;
+ {
+-	register int len, no;
+-	register char c, *dst;
++	int no;
++	char c;
+ 
+-#define	NEEDSP(reqlen)							\
+-	if (sp->len >= sp->blen - (reqlen) - 1) {			\
+-		sp->blen += (reqlen) + 1024;				\
+-		sp->space = sp->back = xrealloc(sp->back, sp->blen);	\
+-		dst = sp->space + sp->len;				\
+-	}
+-
+-	dst = sp->space + sp->len;
+ 	while ((c = *src++) != '\0') {
+ 		if (c == '&')
+ 			no = 0;
+@@ -559,22 +550,15 @@
+ 			no = *src++ - '0';
+ 		else
+ 			no = -1;
+-		if (no < 0) {		/* Ordinary character. */
+- 			if (c == '\\' && (*src == '\\' || *src == '&'))
+- 				c = *src++;
+-			NEEDSP(1);
+- 			*dst++ = c;
+-			++sp->len;
+- 		} else if (match[no].rm_so != -1 && match[no].rm_eo != -1) {
+-			len = match[no].rm_eo - match[no].rm_so;
+-			NEEDSP(len);
+-			memmove(dst, string + match[no].rm_so, len);
+-			dst += len;
+-			sp->len += len;
++		if (no < 0) {
++			if (c == '\\' && (*src == '\\' || *src == '&'))
++				c = *src++;
++			cspace(sp, &c, 1, APPEND);
++		} else if (match[no].rm_so != -1 && match[no].rm_eo != -1) {
++			cspace(sp, string + match[no].rm_so,
++			    match[no].rm_eo - match[no].rm_so, APPEND);
+ 		}
+ 	}
+-	NEEDSP(1);
+-	*dst = '\0';
+ }
+ 
+ /*
+@@ -589,20 +573,19 @@
+ 	size_t len;
+ 	enum e_spflag spflag;
+ {
+-	size_t tlen;
++	size_t need;
+ 
+-	/* Make sure SPACE has enough memory and ramp up quickly. */
+-	tlen = sp->len + len + 1;
+-	if (tlen > sp->blen) {
+-		sp->blen = tlen + 1024;
+-		sp->space = sp->back = xrealloc(sp->back, sp->blen);
+-	}
+-
+ 	if (spflag == REPLACE)
+ 		sp->len = 0;
+-
+-	memmove(sp->space + sp->len, p, len);
+-
++	if (len > (size_t)(INT_MAX - 1) - sp->len)
++		errx(1, "pattern or hold space is too large");
++	need = sp->len + len + 1;
++	if (need > sp->blen) {
++		sp->blen = need <= INT_MAX - 1024 ? need + 1024 : INT_MAX;
++		sp->space = sp->back = xrealloc(sp->back, sp->blen);
++	}
++	if (len != 0)
++		memmove(sp->space + sp->len, p, len);
+ 	sp->space[sp->len += len] = '\0';
+ }
+ 
+--- a/defs.h
++++ b/defs.h
+@@ -37,6 +37,9 @@
+  *	@(#)defs.h	8.1 (Berkeley) 6/6/93
+  */
+ 
++#define SED_SCRIPT_LINE 2048
++#define SED_FILE_MODE 0666
++
+ /*
+  * Types of address specifications
+  */

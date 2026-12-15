@@ -941,4 +941,11 @@ ran from the same CF system in 2.80 seconds over Telnet. It checked
 captures, backreferences, input containing NULs, and errors on out-of-range
 patterns. [BSD regex](../ports/regex/README.md)
 
+The same AT ran the 36,302-byte `bsdsed` over Telnet. It applied a DOS
+script with captured substitutions, branches, and character translation
+in 0.61 seconds. A pipeline returned `at[286]`, and a separate substitution
+preserved the expected bytes across CF sector boundaries. The kernel
+recorded zero ATA transfer errors and NE2000 overruns.
+[BSD sed](../ports/sed/README.md)
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

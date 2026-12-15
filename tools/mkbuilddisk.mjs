@@ -560,7 +560,7 @@ function writeSourceTree(fd, {
   const hostPorts = new Set(['/usr/src/ports/bc', '/usr/src/ports/comm', '/usr/src/ports/dc', '/usr/src/ports/ee',
     '/usr/src/ports/env', '/usr/src/ports/gunzip', '/usr/src/ports/indent', '/usr/src/ports/logger',
     '/usr/src/ports/lua10', '/usr/src/ports/m4', '/usr/src/ports/pathchk',
-    '/usr/src/ports/pr', '/usr/src/ports/regex', '/usr/src/ports/sort', '/usr/src/ports/units',
+    '/usr/src/ports/pr', '/usr/src/ports/regex', '/usr/src/ports/sed', '/usr/src/ports/sort', '/usr/src/ports/units',
     '/usr/src/ports/wump', '/usr/src/ports/yacc', '/usr/src/ports/ia16-number.patch']);
   if (embeddedShell && !cfWide) {
     hostPorts.add('/usr/src/ports/games/zrun-ia16.c');
@@ -640,7 +640,7 @@ function writeSourceTree(fd, {
       '/usr/src/freebsd-2.2.8/usr.bin/ee',
       '/usr/src/freebsd-2.2.8/usr.bin/env', '/usr/src/freebsd-2.2.8/usr.bin/indent',
       '/usr/src/freebsd-2.2.8/usr.bin/locate', '/usr/src/freebsd-2.2.8/usr.bin/logger', '/usr/src/freebsd-2.2.8/usr.bin/pr',
-      '/usr/src/freebsd-2.2.8/usr.bin/m4', '/usr/src/freebsd-2.2.8/usr.bin/shar',
+      '/usr/src/freebsd-2.2.8/usr.bin/m4', '/usr/src/freebsd-2.2.8/usr.bin/sed', '/usr/src/freebsd-2.2.8/usr.bin/shar',
       '/usr/src/freebsd-2.2.8/usr.bin/units', '/usr/src/freebsd-2.2.8/usr.bin/yacc']);
     tree('vendor/freebsd-2.2.8', '/usr/src/freebsd-2.2.8', (path) => !hostSources.has(path));
   }

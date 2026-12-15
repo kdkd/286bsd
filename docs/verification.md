@@ -240,7 +240,14 @@ the worker heap.
 The FreeBSD 2.2.8 regex library's linked test verifies basic and extended
 expressions, captures, backreferences, 32-bit and larger matcher states,
 binary input, and the error paths for oversized and deeply nested
-patterns. It passed in 4 MiB QEMU and took 2.80 seconds on the IBM AT.
+patterns. It passed in 4 MiB QEMU and DOSBox-X in 80286 mode. The
+same binary took 2.80 seconds on the IBM AT.
+
+The FreeBSD 2.2.8 `sed` port passed CRLF scripts, captures, branches,
+standard input, binary data, and lines crossing the 512-byte input buffer
+in 4 MiB QEMU. DOSBox-X on its 80286 model repeated the script, pipeline,
+long line, and appended-file tests. The final binary also ran the script,
+pipeline, and long-line tests on the physical IBM AT.
 
 The native server runtime test builds a DOS loader and an edited worker
 runtime, checks recovery for a missing or truncated runtime file, then
