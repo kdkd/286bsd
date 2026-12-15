@@ -12,6 +12,7 @@ import {
 } from './cf-layout.mjs';
 import { shellSource } from './mkshell.mjs';
 import { locateDatabase } from './locate-db.mjs';
+import { makeZStory } from './z-story.mjs';
 
 const args = process.argv.slice(2);
 const bootstrapLba = 1024;
@@ -641,6 +642,7 @@ function writeSourceTree(fd, {
   }
   if (cfPartition && !forDos && portBin) {
     records.push({ path: '/usr/bin', kind: 1 });
+    records.push({ path: '/usr/share/games/midnight.z3', kind: 10, content: makeZStory() });
     for (const entry of readdirSync(portBin, { withFileTypes: true })) {
       if (!entry.isFile() || !/^[A-Za-z0-9][\w.+-]*$/.test(entry.name)) {
         throw new Error('Invalid packaged program: ' + entry.name);

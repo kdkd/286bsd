@@ -25,7 +25,7 @@ meminfo -s
 ls -1 /usr/bin
 df -i /spool
 look CON
-zrun /spool/midnight.z3
+zrun /usr/share/games/midnight.z3
 ```
 
 Run `desk` in the QEMU VGA window to use the desktop. For a remote shell,

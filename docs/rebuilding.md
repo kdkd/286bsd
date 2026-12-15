@@ -1120,7 +1120,7 @@ uses the evaluation stack, and runs word arithmetic and `store` in memory.
 The variable encoding of `je` can compare its first operand with up to
 three other operands.
 On a packaged image, run
-`zrun /usr/midnight.z3`. The archive also includes
+`zrun /usr/share/games/midnight.z3`. The archive also includes
 `build/MIDNIGHT.Z3` for copying to a DOS disk.
 [Z-machine text encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect03.html)
 [Z-machine branch encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect04.html)

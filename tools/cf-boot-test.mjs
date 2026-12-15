@@ -1324,7 +1324,7 @@ async function checkCatalogTextSwap(serial, diskLayout) {
       const lba = image.readUInt16LE(record + 62);
       const start = (partition + (lba & 0x7fff)) * sectorBytes
         + ((lba >> 15) << 8) + image[record + 59];
-      assert.ok(start > index);
+      assert.ok(start >= partition * sectorBytes && start < image.length);
       return { record, start };
     }
     function splitPrefix(name, storage, contents, firstBytes) {

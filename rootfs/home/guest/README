@@ -11,7 +11,7 @@ Try a game or the local compiler.
     fish
     quiz purpose command
     reversi
-    zrun /usr/midnight.z3
+    zrun /usr/share/games/midnight.z3
     cube 32
     mandel
     make

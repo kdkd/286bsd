@@ -69,10 +69,6 @@ function buildImage(target, name, { net = 0, split = 0, vtSwap = 0, wide = 1, pr
   return disk;
 }
 
-function seedStory(disk) {
-  run(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'midnight.z3', join(images, 'MIDNIGHT.Z3')]);
-}
-
 function checkCfImages(directory, names) {
   for (const name of names) {
     run(process.execPath, ['tools/cfspool.mjs', 'check', join(directory, name)]);
@@ -572,7 +568,6 @@ async function installWorkstation(image) {
     await command('test -f "$TMP" && rm "$TMP" && echo mktemp-relative-ok', '\r\nmktemp-relative-ok\r\n');
     await command('unset TMPDIR');
     await command('rmdir "/usr/build tmp"');
-    await command('zrun /spool/midnight.z3', storySignal);
     await command('cal 2 2024', '\r\n25 26 27 28 29\r\n');
     await command('cal -j 9 1752', '\r\n        245 246 258 259 260\r\n');
     await command('cal -j 12 2024', '\r\n364 365 366\r\n');
@@ -884,10 +879,10 @@ async function packagePrograms(image, seed, names, {
     await command('rm -r /usr/shar-source /usr/shar-target /usr/demo.shar');
     const storySum = execFileSync('cksum', [join(images, 'MIDNIGHT.Z3')], { encoding: 'ascii' })
       .split(/\s+/, 2).join(' ');
-    await command('cksum /spool/midnight.z3', '\r\n' + storySum + ' /spool/midnight.z3\r\n');
+    await command('cksum /usr/share/games/midnight.z3', '\r\n' + storySum + ' /usr/share/games/midnight.z3\r\n');
     await command("echo '6 + 8' | xargs expr", '\r\n14\r\n');
     await command(String.raw`expr '--srcdir=/usr/probe' : '[^=]*=\(.*\)'`, '\r\n/usr/probe\r\n');
-    await command('cksum /spool/midnight.z3', '\r\n' + storySum + ' /spool/midnight.z3\r\n');
+    await command('zrun /usr/share/games/midnight.z3', storySignal);
     const usage = await command('df -i /spool');
     const fields = usage.split('\r\n').find(row => row.startsWith('usrfs '))?.split(/\s+/);
     // The server builds and exports its workstation and network tools in separate batches.
@@ -901,7 +896,6 @@ async function packagePrograms(image, seed, names, {
 async function buildWorkstation(image, { vtSwap = 0, demos = false, dos = false } = {}) {
   const disk = buildImage('cf-boot', image, { vtSwap, split: 1 });
   const seed = readDosPartition(disk);
-  seedStory(disk);
   await installWorkstation(image);
   if (demos) await buildBootDemos(image);
   if (dos) await buildSpoolExport(image);
@@ -917,7 +911,6 @@ try {
   }
   const serverDisk = buildImage('cf-boot', serverImage, { net: 1, split: 1 });
   const serverSeed = readDosPartition(serverDisk);
-  seedStory(serverDisk);
   const compiled = mkdtempSync(join(staging, 'server-programs.'));
   await bootImage(serverImage, async (command) => {
     await command('srcmount', 'Mounted read-only /usr/src overlay');
@@ -1077,7 +1070,7 @@ try {
     await command('number ' + '1' + '0'.repeat(32), '\r\none hundred nonillion.\r\n');
     await command('number ' + '1' + '0'.repeat(33), 'number: invalid number or over 33 digits');
     await command('echo $?', '\r\n1\r\n');
-    await command('zrun /spool/midnight.z3', storySignal);
+    await command('zrun /usr/share/games/midnight.z3', storySignal);
     await command('date 2402291722.00', '2024-02-29 17:22:');
     await command('write /tmp/task.c int main(int argc, char **argv){ int i; if(argc<2 || getchar()!=-1) return 9; for(i=1;i<argc;i++) puts(argv[i]); return 0; }');
     await command('cc -o /tmp/task /tmp/task.c', 'cc: wrote /tmp/task');
