@@ -1,0 +1,22 @@
+GETENT(1)                 286BSD Commands                 GETENT(1)
+
+NAME
+     getent - read entries from local system databases
+
+SYNOPSIS
+     getent database [key ...]
+
+DESCRIPTION
+     Read the named file under /etc. Supported databases are passwd,
+     group, hosts, protocols, services, and shells. With no key, print
+     all entries in file order.
+
+     Look up passwd and group entries by name or numeric ID. Look up
+     hosts by address or name, including aliases. Protocols and services
+     accept names, aliases, and numbers. Service keys can include a
+     transport, such as telnet/tcp or 69/udp. Use an exact path for a
+     shells key. Host lookups use /etc/hosts.
+
+EXIT STATUS
+     0 means success, 1 means a usage or I/O error, and 2 means a key
+     was missing. Processing stops at the first error or missing key.

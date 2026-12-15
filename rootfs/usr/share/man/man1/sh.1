@@ -16,7 +16,7 @@ Double quotes preserve spaces. Single quotes preserve literals.
 Use export NAME[=VALUE] ... to pass variables to programs. Bare export lists
 them. Use unset to remove a variable. In read NAME ...,
 the last name gets the rest.
-$$ is the shell PID. $! is the last background PID.
+$$ is the shell PID. $! is the last background PID. $? is the last exit status.
 eval WORD ... runs shell text.
 For more shell features on disk-loaded CF, see sh-cf(1).
 
@@ -30,17 +30,17 @@ Use if, elif, then, else, fi.
 sh -c 'CMD' takes a name and arguments. sh -x traces to stderr.
 sh -e stops on untested failures. sh -u requires set parameters.
 On disk-loaded CF, sh -a exports variables when they are assigned.
-Use set [-+]aefux or set [-+]o [OPTION].
+Use set [-+]aCefux or set [-+]o [OPTION]. Set -C protects existing
+files from output redirection. Use >| to replace one explicitly.
 Use cat <<'EOF' for a literal here-document ending at EOF.
 
 Use case WORD in, pattern) CMD ;;, and esac, with *, ?, [SET], and |
-in patterns. Only one case can be active.
+in patterns. Disk-loaded shells support nested case statements.
 
 Disk scripts use for NAME in WORDS; do, while COMMAND; do, and until
 COMMAND; do. Do may start the next line, and the first body command may
-follow do on the same line. Close with done. Put break and continue on
-their own lines. One loop may use a 67-byte test or a 68-byte for list.
-Ctrl-C returns 130.
+follow do on the same line. Close with done. Disk-loaded shells allow
+up to eight nested if, case, and loop blocks. Ctrl-C returns 130.
 
 NAME=$(PIPELINE) or NAME=`PIPELINE` captures one line of output and
 returns the last command's status. The assignment can be an element

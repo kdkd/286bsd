@@ -40,6 +40,7 @@ cc -o /spool/bin/compress /usr/src/ports/extra/compress.c || exit 1
 cc -o /spool/bin/gzip /usr/src/ports/extra/gzip.c || exit 1
 cc -o /spool/bin/zcat /usr/src/ports/extra/zcat.c || exit 1
 cc -o /spool/bin/cpio /usr/src/ports/extra/cpio.c || exit 1
+cc -o /spool/bin/getent /usr/src/ports/extra/getent.c || exit 1
 cc -o /spool/bin/getopt /usr/src/ports/extra/getopt.c || exit 1
 cc -o /spool/bin/realpath /usr/src/ports/extra/realpath.c || exit 1
 cc -o /spool/bin/what /usr/src/ports/extra/what.c || exit 1

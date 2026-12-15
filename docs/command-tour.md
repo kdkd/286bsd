@@ -34,6 +34,11 @@ Bundled tools are in `/usr/bin`, and `/usr/local/bin` accepts local
 installs. Set `PORT=2324` on the
 `make run-server` command to choose a different Telnet port.
 
+Use `getent passwd guest`, `getent hosts localhost`, or
+`getent services telnet/tcp` to look up entries in `/etc`. With no key,
+`getent group` lists the group database.
+[FreeBSD getent(1)](https://man.freebsd.org/cgi/man.cgi?query=getent&sektion=1&manpath=FreeBSD+14.3-RELEASE)
+
 Use `make release` to build a ZIP with the server, workstation, DOS, and
 floppy images. Use `make release-xtide` for the FreeDOS server bundle on
 an XTIDE-equipped AT. See [the DOS CF guide](dos-cf.md) for setup.

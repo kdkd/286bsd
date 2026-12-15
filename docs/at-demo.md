@@ -1198,4 +1198,10 @@ closed its write side, and exited with status 0. With `-w 1`, it
 exited with status 1 after 1.23 seconds when the peer stayed silent.
 The ATA error count stayed at zero.
 
+A Telnet guest compiled `getent` in 2.80 seconds. The executable had
+2,060 bytes of code and 172 bytes of data. It read the local account,
+group, host, protocol, service, and shell databases. A lookup for a
+missing transport returned status 2, and the ATA error count stayed at
+zero.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
