@@ -3,16 +3,18 @@ import { join } from 'node:path';
 import { shellBinary } from './cf-layout.mjs';
 
 const [mode, shellPath, input, output, ...extra] = process.argv.slice(2);
-const options = output === undefined ? [] : [output, ...extra];
+const options = mode === 'layout' && output !== undefined ? [output, ...extra] : extra;
 const heapBss = mode === 'layout' && options.includes('--heap-bss');
 const largeText = mode === 'layout' && options.includes('--large-text');
+const splitText = options.includes('--split-text');
 const stackOption = options.find(option => /^--stack=\d+$/.test(option));
 const stackBytes = stackOption ? Number(stackOption.slice(8)) : 0;
-if (!shellPath || !input || !(mode === 'layout' &&
-    options.length === Number(heapBss) + Number(largeText) + Number(Boolean(stackOption)) ||
-    mode === 'pack' && output && !extra.length)) {
+if (!shellPath || !input || !(mode === 'layout' && !(splitText && (largeText || heapBss)) &&
+    options.length === Number(heapBss) + Number(largeText) + Number(splitText) + Number(Boolean(stackOption)) ||
+    mode === 'pack' && output && options.length === Number(splitText))) {
   throw new Error('Usage: node tools/ia16.mjs layout SHELL.BIN DIRECTORY [--heap-bss] [--large-text] [--stack=BYTES]\n' +
-    '       node tools/ia16.mjs pack SHELL.BIN PROGRAM.ELF OUTPUT');
+    '       node tools/ia16.mjs layout SHELL.BIN DIRECTORY --split-text [--stack=BYTES]\n' +
+    '       node tools/ia16.mjs pack SHELL.BIN PROGRAM.ELF OUTPUT [--split-text]');
 }
 if (mode === 'layout' && stackOption && (stackBytes < 1024 || stackBytes > 32766 || stackBytes % 2)) {
   throw new Error('The stack size must be an even number of bytes from 1024 through 32766');
@@ -33,10 +35,17 @@ const textLimit = shell.get('native_exec_text_bytes') ??
   layoutValue('literal_buffer') - layoutValue('executable');
 const largeOrigin = shell.get('native_exec_heap_origin');
 const largeImageLimit = shell.get('native_exec_heap_image_bytes');
+const splitImageLimit = shell.get('native_exec_split_image_bytes');
 const largeTag = shell.get('native_exec_heap_tag');
 const supportsLargeText = Number.isInteger(largeOrigin) &&
   Number.isInteger(largeImageLimit) && Number.isInteger(largeTag);
 if (largeText && !supportsLargeText) throw new Error('The shell layout has no extended text area');
+if (splitText && !(supportsLargeText && Number.isInteger(splitImageLimit))) {
+  throw new Error('The shell layout has no separate instruction and data segments');
+}
+const splitDataFlag = 0x8000;
+const splitCodeLimit = 0xffff - largeOrigin;
+const splitDataLimit = splitDataFlag - 1;
 const dataLimit = layoutValue('executable_end') - layoutValue('literal_buffer');
 const workerBytes = shell.get('native_worker_bytes') ?? 0;
 const heapEnd = shell.get('native_worker_heap_bytes') ?? 0;
@@ -871,7 +880,8 @@ format_call:
     pop bp
     ret
 
-%include "format-spec.inc"
+; The format parser's conversion table is in the instruction segment.
+${splitText ? '%define FORMAT_SHARED 1\n' : ''}%include "format-spec.inc"
 
 section .text.getopt progbits alloc exec nowrite align=1
 global getopt
@@ -962,7 +972,7 @@ stderr dw 3
   const rodata = '*(.rodata .rodata.*)';
   if (largeText) textSections.push(rodata);
   else dataSections.unshift(rodata);
-  if (!heapBss) dataSections.push('*(.bss .bss.* COMMON)');
+  if (!heapBss && !splitText) dataSections.push('*(.bss .bss.* COMMON)');
   const bssBlock = largeText ? 'ALIGN(ADDR(.text) + SIZEOF(.text), 2) + 2' : workerBytes + 2;
   const heapSection = heapBss ? `
   __bss_block = ${bssBlock};
@@ -971,25 +981,35 @@ stderr dw 3
   }
   __bss_bytes = SIZEOF(.bss) ? ADDR(.bss) + SIZEOF(.bss) - __bss_block : 0;
   ASSERT(ADDR(.bss) + SIZEOF(.bss) <= ${heapEnd}, "286BSD extended BSS is too large")` : '';
-  const codeAddress = largeText ? largeOrigin : textAddress;
-  const codeLimit = largeText ? largeImageLimit - 8 : textLimit;
+  const codeAddress = largeText || splitText ? largeOrigin : textAddress;
+  const codeLimit = splitText ? splitCodeLimit : largeText ? largeImageLimit - 8 : textLimit;
   const lowBssSection = largeText ? `
   .bss.low ${lowBssAddress} (NOLOAD) : { *(.bss.low .bss.low.*) }
   ASSERT(SIZEOF(.bss.low) <= ${lowBssLimit}, "286BSD low BSS is too large")` : '';
-  const imageLimit = largeText ? `
-  ASSERT(SIZEOF(.text) + SIZEOF(.data) + 8 <= ${largeImageLimit}, "286BSD executable is too large")` : '';
+  const fileLimit = splitText ? splitImageLimit : largeImageLimit;
+  const imageLimit = largeText || splitText ? `
+  ASSERT(SIZEOF(.text) + SIZEOF(.data) + 8 <= ${fileLimit}, "286BSD executable is too large")` : '';
+  const dataPlacement = splitText
+    ? `${largeOrigin} : AT(LOADADDR(.text) + SIZEOF(.text))` : `${dataAddress} :`;
+  const dataLimitCheck = splitText ? `
+  .bss ALIGN(ADDR(.data) + SIZEOF(.data), 16) (NOLOAD) :
+    AT(LOADADDR(.data) + ALIGN(SIZEOF(.data), 16)) {
+    *(.bss .bss.* COMMON)
+  }
+  ASSERT(SIZEOF(.data) <= ${splitDataLimit} && (!SIZEOF(.bss) ||
+    ADDR(.bss) + SIZEOF(.bss) - ${largeOrigin} <= ${splitDataLimit}), "286BSD split data and BSS are too large")`
+    : `\n  ASSERT(SIZEOF(.data) <= ${dataLimit}, "286BSD data section is too large")`;
   const linker = `OUTPUT_FORMAT(elf32-i386)
 ENTRY(_start)
 PROVIDE(__ia16_finish = __ia16_finish_default);
 PROVIDE(exit = _exit);
 SECTIONS {
   .text ${codeAddress} : { ${textSections.join(' ')} }${lowBssSection}
-  .data ${dataAddress} : {
+  .data ${dataPlacement} {
     ${dataSections.join('\n    ')}
-  }${heapSection}
+  }${heapSection}${dataLimitCheck}
   /DISCARD/ : { *(.eh_frame .note.* .comment) }
-  ASSERT(SIZEOF(.text) <= ${codeLimit}, "286BSD code section is too large")
-  ASSERT(SIZEOF(.data) <= ${dataLimit}, "286BSD data section is too large")${imageLimit}
+  ASSERT(SIZEOF(.text) <= ${codeLimit}, "286BSD code section is too large")${imageLimit}
 }
 `;
   mkdirSync(directory);
@@ -1094,8 +1114,12 @@ function packElf(elf) {
   }
   const entry = elf.readUInt32LE(24);
   const large = supportsLargeText && entry === largeOrigin;
-  if (!large && entry !== textAddress) throw new Error('Invalid 286BSD entry address');
-  const codeLimit = large ? largeImageLimit - 8 : textLimit;
+  if (entry !== (large || splitText ? largeOrigin : textAddress)) {
+    throw new Error('Invalid 286BSD entry address');
+  }
+  const codeLimit = splitText ? splitCodeLimit : large ? largeImageLimit - 8 : textLimit;
+  const programDataAddress = splitText ? largeOrigin : dataAddress;
+  const programDataLimit = splitText ? splitDataLimit : dataLimit;
   const table = elf.readUInt32LE(32);
   const count = elf.readUInt16LE(48);
   const entryBytes = 40;
@@ -1124,10 +1148,10 @@ function packElf(elf) {
         !(flags & SHF_WRITE) && initialized &&
         size <= codeLimit) {
       text = elf.subarray(offset, offset + size);
-    } else if (!data && address === dataAddress && !(flags & SHF_EXECINSTR) &&
-        (initialized || type === SHT_NOBITS) && size <= dataLimit) {
+    } else if (!data && address === programDataAddress && !(flags & SHF_EXECINSTR) &&
+        (initialized || !splitText && type === SHT_NOBITS) && size <= programDataLimit) {
       data = initialized ? elf.subarray(offset, offset + size) : Buffer.alloc(size);
-    } else if (large && !lowBss && address === lowBssAddress && size <= lowBssLimit &&
+    } else if (large && !splitText && !lowBss && address === lowBssAddress && size <= lowBssLimit &&
         flags === (SHF_WRITE | SHF_ALLOC) && type === SHT_NOBITS) {
       lowBss = true;
     } else if (!bss && flags === (SHF_WRITE | SHF_ALLOC) && type === SHT_NOBITS) {
@@ -1139,16 +1163,19 @@ function packElf(elf) {
   if (!text) throw new Error('ELF is missing the 286BSD code section');
   data ??= Buffer.alloc(0);
   const initialBreak = large ? align(largeOrigin + text.length, 2) : workerBytes;
-  if (bss && (bss.address !== align(initialBreak + 2, 16) || bss.address + bss.size > heapEnd)) {
+  const bssStart = splitText ? align(programDataAddress + data.length, 16) : align(initialBreak + 2, 16);
+  if (bss && (bss.address !== bssStart || bss.address + bss.size > heapEnd)) {
     throw new Error('Unsupported extended BSS placement');
   }
-  if (large && text.length + data.length + 8 > largeImageLimit) {
+  const dataBytes = splitText && bss ? bss.address + bss.size - programDataAddress : data.length;
+  if (dataBytes > programDataLimit) throw new Error('286BSD data and BSS are too large');
+  if (large && text.length + data.length + 8 > (splitText ? splitImageLimit : largeImageLimit)) {
     throw new Error('286BSD executable is too large');
   }
   const header = Buffer.alloc(8);
   header.writeUInt16LE(0x286c);
   header.writeUInt16LE(text.length, 2);
-  header.writeUInt16LE(data.length, 4);
+  header.writeUInt16LE(dataBytes | (splitText ? splitDataFlag : 0), 4);
   header.writeUInt16LE(large ? largeTag : layoutValue('EXEC_TAG'), 6);
   return Buffer.concat([header, text, data]);
 }

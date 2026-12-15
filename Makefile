@@ -86,7 +86,7 @@ release-xtide:
 .PHONY: ia16-grep ia16-sed test-ia16-grep test-ia16-sed
 .PHONY: ia16-ash cf-ash cf-ash-bin cf-ash-server test-ia16-ash
 .PHONY: ia16-cat ia16-head ia16-pathname ia16-uname ia16-uniq ia16-wc test-ia16-head test-ia16-uniq test-ia16-wc
-.PHONY: ia16-subc test-ia16-subc subc-self test-subc-self test-subcc-configure
+.PHONY: ia16-subc test-ia16-subc subc-self test-subc-self test-subcc-configure test-ia16-split
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
@@ -98,6 +98,22 @@ test-ia16-subc: ia16-subc
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/subc.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/subc/test.mjs "$$scratch" build/ia16-subc
+
+test-ia16-split: IA16_CC ?= ia16-elf-gcc
+test-ia16-split: IA16_LD ?= ia16-elf-ld
+test-ia16-split: build/shell-cf-split.bin
+	@set -e; work=$$(mktemp -d build/ia16-split.XXXXXX); trap 'rm -r "$$work"' EXIT; \
+	    flags='-std=gnu89 -march=i286 -mcmodel=small -mcdecl -mprotected-mode -Os -ffreestanding -ffunction-sections -fdata-sections'; \
+	    $(NODE) tools/ia16-split-test.mjs fixture "$$work"; \
+	    $(NODE) tools/ia16.mjs layout "$<" "$$work/layout" --split-text --stack=4096; \
+	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/crt.o" "$$work/layout/crt.asm"; \
+	    $(NASM) -f elf32 -o "$$work/late.o" "$$work/late.asm"; \
+	    $(IA16_CC) $$flags -I"$$work/layout/include" -Irootfs/usr/include -c "$$work/probe.c" -o "$$work/probe.o"; \
+	    runtime=$$($(IA16_CC) $$flags -print-libgcc-file-name); \
+	    $(IA16_LD) --gc-sections -T "$$work/layout/286bsd.ld" -o "$$work/probe.elf" "$$work/crt.o" "$$work/probe.o" "$$work/late.o" "$$runtime"; \
+	    $(NODE) tools/ia16.mjs pack "$<" "$$work/probe.elf" "$$work/probe" --split-text; \
+	    $(MAKE) cf-update DISK="$$work/probe.img"; \
+	    QEMU="$(QEMU)" $(NODE) tools/ia16-split-test.mjs guest "$$work"
 
 subc-self: build/shell-cf-split.bin
 	$(MAKE) -f ports/subc/Makefile self NODE="$(NODE)" NASM="$(NASM)"

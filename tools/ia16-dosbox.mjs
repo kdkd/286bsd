@@ -53,8 +53,9 @@ function run(name, args) {
       args = ['-isystem', 'D:/', ...args];
     }
     const protectedRuntime = gccRuntimeDir + '/PMODE/FREESTAN';
-    const protectedQuery = ['-print-libgcc-file-name', '-mprotected-mode', '-ffreestanding',
-      '-mcmodel=tiny', '-mcdecl'].every(option => args.includes(option));
+    const protectedQuery = ['-print-libgcc-file-name', '-mprotected-mode', '-ffreestanding', '-mcdecl']
+      .every(option => args.includes(option)) &&
+      ['-mcmodel=tiny', '-mcmodel=small'].some(option => args.includes(option));
     if (name === 'gcc' && protectedQuery && !args.some(arg => arg.startsWith('-B')) &&
         existsSync(join(compilerDrive, protectedRuntime, 'LIBGCC.A'))) {
       // The DOS distribution truncates "freestanding" to an 8.3 name.
