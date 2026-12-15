@@ -116,6 +116,10 @@ subcc -I include -o example main.c helper.c
 ./example
 ```
 
+Use `subcc -c main.c` to write `main.o` and compile each source
+independently. Link the resulting text-form SubC objects with
+`subcc -o example main.o helper.o`.
+
 To rebuild SubC itself, copy the source files into a writable directory.
 
 ```sh

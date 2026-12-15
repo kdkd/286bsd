@@ -354,10 +354,10 @@ async function checkDosSplit() {
   run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'load-loop.sh', loop]);
   const driverSources = {
     'driver-main.c': [
-      '#include <driver.h>', 'int driver_helper(void);', 'static int delta = 39;',
-      'int main(void) { return delta + driver_helper() + BASE + FROM_HEADER; }',
+      '#include <driver.h>', 'int driver_M999_helper(void);', 'static int delta = 39;',
+      'int main(void) { return delta + driver_M999_helper() + BASE + FROM_HEADER; }',
     ],
-    'driver-helper.c': ['static int delta = 1;', 'int driver_helper(void) { return delta; }'],
+    'driver-helper.c': ['static int delta = 1;', 'int driver_M999_helper(void) { return delta; }'],
     'driver.h': ['#define FROM_HEADER 1'],
     'driver-invalid.c': ['#error invalid driver source'],
   };
@@ -416,6 +416,20 @@ async function checkDosSplit() {
     await commandLine('subcc -o "linked example" /usr/driver-invalid.c', 'invalid driver source');
     await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('"./linked example"', prompt);
+    await commandLine('echo $?', '\r\n42\r\n');
+    await commandLine('subcc -c -DBASE=1 -I "driver headers" "driver main.c"', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('head -n 1 "driver main.o"', '\r\n; 286BSD SubC object 1\r\n');
+    await commandLine('subcc -c -o helper.o /usr/driver-helper.c', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('subcc -o "linked objects" "driver main.o" helper.o', 'as: wrote linked objects');
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('"./linked objects"', prompt);
+    await commandLine('echo $?', '\r\n42\r\n');
+    await commandLine('write wrong.o invalid object', prompt);
+    await commandLine('subcc -o "linked objects" wrong.o', 'wrong.o is not a SubC object');
+    await commandLine('echo $?', '\r\n1\r\n');
+    await commandLine('"./linked objects"', prompt);
     await commandLine('echo $?', '\r\n42\r\n');
     const work = await commandLine("find /usr/tmp -name '.subcc.*'", prompt);
     assert.doesNotMatch(work, /\r\n\/usr\/tmp\/\.subcc\./);
