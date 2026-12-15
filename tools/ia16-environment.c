@@ -174,7 +174,8 @@ static int exec_file(const char *path, char * const argv[], const unsigned char 
 
     __ia16_execve(path, argv, environment);
     if (stat(path, &status) < 0) return ENOENT;
-    if (!S_ISREG(status.st_mode) || !(status.st_mode & 0111)) return EACCES;
+    if (!S_ISREG(status.st_mode) ||
+        ((status.st_mode & 0777) && !(status.st_mode & 0111))) return EACCES;
     return ENOEXEC;
 }
 
