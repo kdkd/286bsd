@@ -131,6 +131,9 @@ swap_map:
     mov word [ss:di+6], WORKER_BYTES-1
     mov word [user_sizes+bx], WORKER_BYTES
     mov word [ss:WORKER_BREAKS+bx-2*TTY_COUNT], 0
+%ifdef CF_SPLIT_EXEC
+    mov word [ss:WORKER_SPLIT_FLOOR+bx-2*TTY_COUNT], 0
+%endif
 %endif
     ret
 

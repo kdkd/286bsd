@@ -184,6 +184,15 @@ org 0x100
         %error Wide shell variable banks exceed the 286 address space
     %endif
 %endif
+%ifdef CF_SPLIT_EXEC
+    %assign SPLIT_EXEC_BANK 0x10+(SHELL_VAR_WIDE_RAM_KIB+63)/64
+    %assign SPLIT_EXEC_RAM_KIB (SPLIT_EXEC_BANK+PROC_COUNT-TTY_COUNT-0x10)*64
+    %if SPLIT_EXEC_RAM_KIB > 15*1024
+        %error Split executable banks exceed the 286 address space
+    %endif
+    ; CF kernels use storage on disk in place of DOS-staged source text.
+    %assign SPLIT_EXEC_COPY_SEG DOS_STAGE_SEG
+%endif
 %assign DOS_STAGE_BYTES 0xff00
 %assign DOS_RECLAIM_SEG 0x1000
 %define TSS_BYTES 44
@@ -291,6 +300,10 @@ org 0x100
     %assign WORKER_TERMSIG_OFFSET (WORKER_PARENT_OFFSET+2*PROC_COUNT)
     %assign WORKER_BREAKS (WORKER_TERMSIG_OFFSET+2*PROC_COUNT)
     %assign STACK_STATE_END (WORKER_BREAKS+2*(PROC_COUNT-TTY_COUNT))
+%ifdef CF_SPLIT_EXEC
+    %assign WORKER_SPLIT_FLOOR STACK_STATE_END
+    %assign STACK_STATE_END (WORKER_SPLIT_FLOOR+2*(PROC_COUNT-TTY_COUNT))
+%endif
 %else
     %assign STACK_STATE_END TEXT_STATE_END
 %endif
@@ -312,6 +325,9 @@ org 0x100
     %ifdef CF_SRC_CACHE
         ; Include the source index bitmap in the reclaimed startup space.
         %assign RECLAIMED_PREFIX_BYTES 0x820
+    %endif
+    %ifdef CF_SPLIT_EXEC
+        %assign RECLAIMED_PREFIX_BYTES RECLAIMED_PREFIX_BYTES+2
     %endif
 %else
     %assign CLOCK_LINK_BASE CLOCK_STORE_OFFSET

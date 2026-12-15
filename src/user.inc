@@ -1086,7 +1086,7 @@ native_open_file:
     ret
 %ifdef CF_COMMAND_OVERLAYS
 .large_file:
-    cmp cx, EXEC_HEAP_IMAGE_MAX
+    cmp cx, SPLIT_EXEC_IMAGE_MAX
     ja .missing
     call stream_open
     jc .done

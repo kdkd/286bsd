@@ -49,6 +49,11 @@ cmd_size:
     call print_space
     mov ax, [U(binary_data)]
     call print_number
+%ifdef CF_COMMAND_OVERLAYS
+    call print_space
+    mov ax, [U(binary_bss)]
+    call print_number
+%endif
     say size_tail
     mov si, [U(binary_path)]
     call print
@@ -103,6 +108,7 @@ print_hex_word:
 select_binary:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(binary_buffer_end)], 0
+    mov word [U(binary_bss)], 0
 %endif
     cmp byte [si], 0
     jne .named
@@ -125,15 +131,15 @@ select_binary:
     jne .error
     mov ax, [si+2]
     mov dx, [si+4]
+%ifdef CF_COMMAND_OVERLAYS
+    cmp word [si+6], EXEC_HEAP_TAG
+    je .extended_candidate
+%endif
     mov bx, ax
     add bx, dx
     jc .error
     add bx, EXEC_HEADER
     jc .error
-%ifdef CF_COMMAND_OVERLAYS
-    cmp word [si+6], EXEC_HEAP_TAG
-    je .extended_candidate
-%endif
     cmp bx, cx
     jne .error
     add si, EXEC_HEADER
@@ -166,12 +172,11 @@ select_binary:
     cmp si, U(files_end)
     jae .extended
 .buffered_extended:
-    cmp bx, cx
-    jne .error
     test ax, ax
     jz .error
-    cmp dx, FILE_CAPACITY+1
-    ja .error
+    mov bx, cx
+    call native_heap_sizes
+    jc .error
     jmp .extended_ready
 .extended:
     ; Open the stream at the beginning and validate its complete length.
@@ -182,7 +187,7 @@ select_binary:
     jc .error
     test dx, dx
     jnz .error
-    cmp cx, EXEC_HEAP_IMAGE_MAX
+    cmp cx, SPLIT_EXEC_IMAGE_MAX
     ja .error
     push cx
     call [U(stream_read)]
@@ -197,27 +202,53 @@ select_binary:
     mov ax, [si+2]
     test ax, ax
     jz .error
-    mov dx, bp
-    sub dx, EXEC_HEADER
-    jb .error
-    sub dx, ax
-    jb .error
-    cmp dx, FILE_CAPACITY+1
-    ja .error
-    cmp dx, [si+4]
-    jne .error
+    mov bx, bp
+    call native_heap_sizes
+    jc .error
     add cx, si
     mov [U(binary_buffer_end)], cx
 .extended_ready:
     add si, EXEC_HEADER
     mov [U(binary_text)], ax
     mov [U(binary_data)], dx
+    mov [U(binary_bss)], di
     mov bx, EXEC_HEAP_ORIGIN
     jmp .entry
 %endif
 .error:
     stc
     ret
+
+%ifdef CF_COMMAND_OVERLAYS
+; AX is text length, BX is total file length and SI points to the header.
+; Return initialized data in DX and the zero-filled tail in DI.
+native_heap_sizes:
+    sub bx, EXEC_HEADER
+    jb .bad
+    sub bx, ax
+    jb .bad
+    xor di, di
+    mov dx, [si+4]
+    test dh, SPLIT_EXEC_DATA_FLAG >> 8
+    jnz .split
+    cmp dx, bx
+    jne .bad
+    cmp dx, FILE_CAPACITY+1
+    ja .bad
+    clc
+    ret
+.split:
+    and dh, (SPLIT_EXEC_DATA_FLAG >> 8)-1
+    sub dx, bx
+    jb .bad
+    mov di, dx
+    mov dx, bx
+    clc
+    ret
+.bad:
+    stc
+    ret
+%endif
 
 %ifndef CF_COMMAND_OVERLAYS
 cmd_ar:
@@ -301,7 +332,12 @@ cmd_ar:
 
 %macro binary_tool_data 0
 size_labels db "text data bss file",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+size_tail db "  ",0
+binary_bss dw 0
+%else
 size_tail db " 0  ",0
+%endif
 binary_text dw 0
 binary_data dw 0
 binary_path dw 0

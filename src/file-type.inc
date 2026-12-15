@@ -140,6 +140,18 @@ file_probe_disk:
     mov ax, [si+2]
     test ax, ax
     jz .tar_magic
+    cmp word [si+6], EXEC_HEAP_TAG
+    jne .native_size
+    push bx
+    call native_heap_sizes
+    pop bx
+    jc .tar_magic
+    mov dx, U(file_native)
+    test byte [si+5], SPLIT_EXEC_DATA_FLAG >> 8
+    jz .print
+    mov dx, U(file_native_split)
+    jmp .print
+.native_size:
     add ax, [si+4]
     jc .tar_magic
     add ax, EXEC_HEADER
@@ -408,6 +420,9 @@ file_text db "text",13,10,0
 file_dir db "directory",13,10,0
 file_utility db "286BSD system utility",13,10,0
 file_native db "286BSD native i286 executable",13,10,0
+%ifdef CF_COMMAND_OVERLAYS
+file_native_split db "286BSD native i286 executable, separate instruction and data segments",13,10,0
+%endif
 file_com db "DOS COM executable, 286BSD kernel",13,10,0
 file_device db "character device",13,10,0
 file_binary db "binary data",13,10,0

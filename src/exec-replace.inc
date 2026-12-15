@@ -194,6 +194,9 @@ execl_ready:
     shr si, 6
     inc byte [ss:SPOOL_REFS+si-1]
 .arena:
+%ifdef CF_SPLIT_EXEC
+    call worker_code_shared
+%endif
     cmp word [execl_large_break], 0
     jne .large_arena
     mov ax, WORKER_BYTES-1
@@ -555,7 +558,16 @@ cf_clear_read_caches:
 %endif
 exec_large_window:
     cmp cx, EXEC_HEAP_IMAGE_MAX
+%ifdef CF_SPLIT_EXEC
+    jbe .size_ready
+    cmp cx, SPLIT_EXEC_IMAGE_MAX
     ja .bad
+    cmp word [boot_extended], SPLIT_EXEC_RAM_KIB
+    jb .bad
+.size_ready:
+%else
+    ja .bad
+%endif
     cmp word [boot_high], 0
     je .bad
     mov al, EXEC_HEAP_STAGE_BANK
@@ -608,11 +620,18 @@ exec_validate_large:
     jb .bad
     sub dx, ax
     jb .bad
+%ifdef CF_SPLIT_EXEC
+    test byte [es:si+5], SPLIT_EXEC_DATA_FLAG >> 8
+    jnz .split
+    cmp cx, EXEC_HEAP_IMAGE_MAX
+    ja .bad
+%endif
     cmp dx, FILE_CAPACITY+1
     ja .bad
     cmp dx, [es:si+4]
     jne .bad
     add ax, EXEC_HEAP_ORIGIN+1
+.limit:
     and ax, -2
     cmp ax, [boot_worker_heap_limit]
     ja .bad
@@ -626,6 +645,21 @@ exec_validate_large:
     stc
     ret
 
+%ifdef CF_SPLIT_EXEC
+exec_validate_large.split:
+    cmp word [boot_extended], SPLIT_EXEC_RAM_KIB
+    jb exec_validate_large.bad
+    add ax, EXEC_HEAP_ORIGIN
+    jc exec_validate_large.bad
+    mov ax, [es:si+4]
+    and ah, (SPLIT_EXEC_DATA_FLAG >> 8) - 1
+    cmp ax, dx
+    jb exec_validate_large.bad
+    mov [execl_split_data], dx
+    add ax, EXEC_HEAP_ORIGIN+1
+    jmp exec_validate_large.limit
+%endif
+
 ; DX is the reserved end of the first heap block, and ES is the worker.
 exec_copy_large:
     mov cx, dx
@@ -637,6 +671,10 @@ exec_copy_large:
     mov ax, [cs:execl_large_segment]
     mov ds, ax
     mov si, [cs:execl_large_offset]
+%ifdef CF_SPLIT_EXEC
+    test byte [si+5], SPLIT_EXEC_DATA_FLAG >> 8
+    jnz exec_copy_split
+%endif
     mov cx, [si+2]
     push word [si+4]
     add si, EXEC_HEADER
@@ -648,6 +686,7 @@ exec_copy_large:
     pop cx
     mov di, worker_literals
     rep movsb
+.commit:
     mov [es:WORKER_ALLOC_END], dx
     sub dx, WORKER_BYTES
     or dx, 1
@@ -655,6 +694,41 @@ exec_copy_large:
     mov byte [es:worker_text], 0xe9
     mov word [es:worker_text+1], EXEC_HEAP_ORIGIN-worker_text-3
     ret
+
+%ifdef CF_SPLIT_EXEC
+exec_copy_split:
+    push es
+    push dx
+    push si
+    push ds
+    mov ax, es
+    mov ds, ax
+    call worker_code_private
+    xor si, si
+    xor di, di
+    mov cx, WORKER_BYTES/2
+    rep movsw
+    mov byte [es:worker_text], 0xe9
+    mov word [es:worker_text+1], EXEC_HEAP_ORIGIN-worker_text-3
+    pop ds
+    pop si
+    mov cx, [si+2]
+    add si, EXEC_HEADER
+    mov di, EXEC_HEAP_ORIGIN
+    rep movsb
+    mov ax, di
+    dec ax
+    call worker_code_limit
+    mov cx, [cs:execl_split_data]
+    pop dx
+    pop es
+    mov ax, dx
+    dec ax
+    mov [ss:WORKER_SPLIT_FLOOR+bx-2*TTY_COUNT], ax
+    mov di, EXEC_HEAP_ORIGIN
+    rep movsb
+    jmp exec_copy_large.commit
+%endif
 
 execl_stage_fat:
     call fat_lookup
@@ -734,6 +808,9 @@ execl_limit resw 1
 execl_arg_bytes resw 1
 execl_record resw 1
 execl_text_sum resw 1
+%ifdef CF_SPLIT_EXEC
+execl_split_data resw 1
+%endif
 execl_large_break resw 1
 ; Large images do not pin a spool checksum. Argument validation has
 ; already finished before a staged image records its source offset.

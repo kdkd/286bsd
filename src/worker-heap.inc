@@ -68,8 +68,18 @@ proc_sbrk:
     add dx, cx
     adc di, 0
     jnz .invalid
+%ifdef CF_SPLIT_EXEC
+    mov di, [ss:WORKER_SPLIT_FLOOR+bx-2*TTY_COUNT]
+    test di, di
+    jnz .check_floor
+    imul di, bx, PROCESS_LDT_BYTES/2
+    mov di, [ss:LDT_STORAGE+8+di]
+.check_floor:
+    cmp dx, di
+%else
     imul di, bx, PROCESS_LDT_BYTES/2
     cmp dx, [ss:LDT_STORAGE+8+di]
+%endif
     jbe .invalid
     cmp dx, [boot_worker_heap_limit]
     ja .invalid
@@ -141,6 +151,9 @@ worker_heap_map:
     mov [ss:di+4], dl
     mov [ss:di+10], ax
     mov [ss:di+12], dl
+%ifdef CF_SPLIT_EXEC
+    mov word [ss:WORKER_SPLIT_FLOOR+bx-2*TTY_COUNT], 0
+%endif
     ret
 
 ; DX is the accessible byte count. ES points to kernel data even when
@@ -161,3 +174,29 @@ worker_code_limit:
     imul di, bx, PROCESS_LDT_BYTES/2
     mov [ss:LDT_STORAGE+8+di], ax
     ret
+
+%ifdef CF_SPLIT_EXEC
+; Restore the common code and data base before replacing an executable.
+worker_code_shared:
+    imul di, bx, PROCESS_LDT_BYTES/2
+    add di, LDT_STORAGE+8
+    mov ax, [ss:di+10]
+    mov [ss:di+2], ax
+    mov al, [ss:di+12]
+    mov [ss:di+4], al
+    mov word [ss:WORKER_SPLIT_FLOOR+bx-2*TTY_COUNT], 0
+    ret
+
+; Map the worker's private text bank and a temporary kernel write alias.
+worker_code_private:
+    mov ax, bx
+    shr ax, 1
+    add al, SPLIT_EXEC_BANK-TTY_COUNT
+    mov [ss:gdt+SPLIT_EXEC_COPY_SEG+4], al
+    imul di, bx, PROCESS_LDT_BYTES/2
+    mov word [ss:LDT_STORAGE+10+di], 0
+    mov [ss:LDT_STORAGE+12+di], al
+    push word SPLIT_EXEC_COPY_SEG
+    pop es
+    ret
+%endif

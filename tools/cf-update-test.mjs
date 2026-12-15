@@ -57,10 +57,29 @@ async function run(work) {
 
 const checksum = /\r\n(\d+ \d+ \/usr\/src\/ports\/extra\/httpd\.c)\r\n/;
 const resume = 'make -f /usr/src/BSDmakefile BUILD_MODE=resume buildworld';
+const splitProgram = [
+  'bits 16', 'cpu 286', 'org 7688',
+  'dw 0x286c,text_end-entry,0x8040,40518',
+  'entry:', 'cmp word [entry+2],0', 'jne failed',
+  'mov byte [answer],0xcc', 'call answer', 'ret',
+  'failed:', 'mov ax,1', 'ret',
+  'answer:', 'mov ax,[entry]', 'ret',
+  'times 25000 db 0x90', 'times 25000 db 0x90', 'text_end:', 'dw 42',
+];
 let source;
 await run(async command => {
   await command('dmesg', /rootfs: CF slot A,/);
   await command('echo raw-user-state > /usr/raw-keep');
+  for (const [index, line] of splitProgram.entries()) {
+    await command(`${index === 0 ? 'write' : 'append'} /usr/split-probe.s ${line}`);
+    await command('echo $?', /\r\n0\r\n/);
+  }
+  await command('as -O -b -o /usr/split-probe /usr/split-probe.s', /as: wrote/, 90000);
+  await command('file /usr/split-probe', /separate instruction and data segments/);
+  await command('size /usr/split-probe', /\r\n500\d\d 2 62 +\/usr\/split-probe\r\n/);
+  await command('/usr/split-probe');
+  await command('echo $?', /\r\n42\r\n/);
+  await command('rm /usr/split-probe.s');
   await command('srcmount', /Mounted read-only/);
   source = (await command('cksum /usr/src/ports/extra/httpd.c', checksum)).match(checksum)[1];
   await command('cd /usr/src');
@@ -118,6 +137,8 @@ assert.deepEqual(saved.subarray(0, 512), image.subarray(0, 512));
 await run(async command => {
   await command('dmesg', /rootfs: CF slot B,/);
   await command('cat /usr/raw-keep', /\r\nraw-user-state\r\n/);
+  await command('/usr/split-probe');
+  await command('echo $?', /\r\n42\r\n/);
   await command('srcmount', /Mounted read-only/);
   const after = await command('cksum /usr/src/ports/extra/httpd.c', checksum);
   assert.equal(after.match(checksum)[1], source);

@@ -41,6 +41,9 @@
             %define CF_CONSOLE_BELL 1
         %else
             %define CF_NATIVE_SOCKETS 1
+            %ifdef CF_RAW_INSTALL
+                %define CF_SPLIT_EXEC 1
+            %endif
         %endif
     %elifdef NO_NIC
         %define USER_BYTES 65520
@@ -478,6 +481,8 @@
     %define EXEC_HEAP_ORIGIN (WORKER_BYTES+16)
     %define EXEC_HEAP_TAG (EXEC_TAG ^ 0x8000)
     %define EXEC_HEAP_IMAGE_MAX (48*1024)
+    %define SPLIT_EXEC_IMAGE_MAX 65024
+    %define SPLIT_EXEC_DATA_FLAG 0x8000
     %if EXEC_HEAP_ORIGIN+EXEC_HEAP_IMAGE_MAX-EXEC_HEADER > WORKER_HEAP_BYTES
         %error Extended native executable exceeds its worker arena
     %endif
