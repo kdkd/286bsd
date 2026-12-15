@@ -44,8 +44,8 @@
    or XTIDE controller and disk. When it uses extended RAM for process
    arenas, it reports how the loader opened the A20 gate.
 2. Make `w` show when a session is idle at the shell prompt. Show the
-   current foreground command while it is running. Implemented in
-   the split-shell CF build.
+   foreground command while it runs. The split-shell CF build also shows
+   UTC login time and the Telnet peer's numeric address.
 3. Mirror the system console on VGA and the serial terminal, with input
    accepted from both the keyboard and the serial port. Mixed input and
    mirrored output work in QEMU. Verify mixed input on the physical AT.

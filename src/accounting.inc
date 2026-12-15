@@ -177,6 +177,26 @@ proc_w:
     mov si, who_space
     call tty_puts
 %ifdef CF_COMMAND_OVERLAYS
+%ifndef NO_NIC
+    test di, di
+    jz .local
+    push bp
+    push dx
+    mov dx, di
+    shr dx, 1
+    call net_session
+    lea si, [bp+peer_ip]
+    pop dx
+    pop bp
+    call kpeer_address
+    jmp short .from_end
+.local:
+%endif
+    mov al, '-'
+    call tty_putchar
+.from_end:
+    mov si, who_space
+    call tty_puts
     call w_login_clock
 %else
     mov ax, [session_login+di]
@@ -795,7 +815,7 @@ top_cpu_time:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
-w_header db "USER",9,"TTY",9,"LOGIN@",9,"IDLE(s)",9,"WHAT",13,10,0
+w_header db "USER",9,"TTY",9,"FROM",9,"LOGIN@",9,"IDLE(s)",9,"WHAT",13,10,0
 w_idle db "idle",0
 %else
 w_header db "USER",9,"TTY",9,"LOGIN(s)",9,"IDLE(s)",9,"WHAT",13,10,0

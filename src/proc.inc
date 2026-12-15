@@ -1348,13 +1348,8 @@ proc_netstat:
     call kdecimal
     mov si, netstat_spacing
     call tty_puts
-    ; Receive scratch is idle while this syscall holds off the timer.
-    mov ax, [ss:di+peer_ip]
-    mov [rx_packet], ax
-    mov ax, [ss:di+peer_ip+2]
-    mov [rx_packet+2], ax
-    mov si, rx_packet
-    call kaddress
+    lea si, [di+peer_ip]
+    call kpeer_address
     mov al, '.'
     call tty_putchar
     mov ax, [ss:di+peer_port]
@@ -1461,6 +1456,13 @@ tcp_print_builtin_listener:
 .state:
     jmp tty_puts
 
+; A peer address lives in SS. Receive scratch is idle inside the syscall.
+kpeer_address:
+    mov ax, [ss:si]
+    mov [rx_packet], ax
+    mov ax, [ss:si+2]
+    mov [rx_packet+2], ax
+    mov si, rx_packet
 kaddress:
     mov cx, 4
 kaddress_octets:

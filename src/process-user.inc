@@ -2,13 +2,26 @@ cmd_w:
     xor bx, bx
 %ifdef CF_COMMAND_OVERLAYS
     xor cx, cx
-    cmp word [si], '-h'
+.options:
+    cmp byte [si], '-'
     jne .user
-    cmp byte [si+2], ' '
+    inc si
+    cmp byte [si], ' '
+    jbe .usage
+.option:
+    lodsb
+    cmp al, 'n'
+    je .option
+    cmp al, 'h'
+    je .quiet
+    cmp al, ' '
     ja .usage
-    inc bx
-    add si, 2
+    dec si
     call skip_spaces
+    jmp .options
+.quiet:
+    mov bx, 1
+    jmp .option
 .user:
     cmp byte [si], 0
     je .print
@@ -61,7 +74,7 @@ cmd_last:
 last_usage db "usage: last",13,10,0
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-w_usage db "usage: w [-h] [USER]",13,10,0
+w_usage db "usage: w [-hn] [USER]",13,10,0
 %else
 w_no_header db "-h",0
 w_usage db "usage: w [-h]",13,10,0

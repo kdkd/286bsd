@@ -780,14 +780,14 @@ async function checkWhoStamp(serial) {
     await command('who am somebody', 'usage: who [-Hm] [am i]');
     await command('echo $?', '\r\n1\r\n');
     await command('man who', 'WHO(1)  286BSD General Commands');
-    const named = await command('w root', 'root\tttyv0\t12:34');
-    assert.match(named, /LOGIN@\tIDLE\(s\)\tWHAT/);
-    const quiet = await command('w -h 0', 'root\tttyv0\t12:34');
+    const named = await command('w root', 'root\tttyv0\t-\t12:34');
+    assert.match(named, /FROM\tLOGIN@\tIDLE\(s\)\tWHAT/);
+    const quiet = await command('w -nh 0', 'root\tttyv0\t-\t12:34');
     assert.doesNotMatch(quiet, /WHAT|load averages:/);
     const absent = await command('w -h games', prompt);
     assert.doesNotMatch(absent, /\ttty|WHAT/);
     await command('echo $?', '\r\n0\r\n');
-    await command('w -h unknown', 'usage: w [-h] [USER]');
+    await command('w -h unknown', 'usage: w [-hn] [USER]');
     await command('echo $?', '\r\n1\r\n');
     await command('last -n 1', 'root\tttyv0\t2024-02-29 12:34 - still logged in');
     await command('last -n 1 root', 'root\tttyv0\t2024-02-29 12:34 - still logged in');

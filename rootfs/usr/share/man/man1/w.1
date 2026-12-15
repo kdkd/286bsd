@@ -4,19 +4,19 @@ NAME
     w - display active users and their commands
 
 SYNOPSIS
-    w [-h] [user]
+    w [-hn] [user]
 
 DESCRIPTION
     w shows the uptime summary and the active login sessions. IDLE(s)
     counts seconds since the last terminal input. WHAT shows the
     foreground command or idle when the shell is waiting at its prompt.
-    On disk-loaded systems LOGIN@ shows the UTC time at login, or ? when
-    the clock was unavailable. Floppy systems show seconds since boot
-    at the time of login.
+    On CF, FROM shows the Telnet peer's numeric address or - for the
+    console. LOGIN@ shows UTC at login, or ? without a clock. Floppy
+    systems show the boot-relative login time in seconds.
 
     On disk-loaded systems, -h omits the uptime summary and column
-    headings. Supply a user name or numeric user ID to select sessions
-    for that account. Use who to see login times in UTC.
+    headings. -n selects numeric addresses, the default. A user name
+    or numeric user ID selects that account's sessions.
 
 SEE ALSO
     last(1), top(1), uptime(1), who(1)

@@ -477,9 +477,9 @@ for decimal bytes from a pipe. Both formats omit address columns.
 the console and every logged-in Telnet session. At the CF root console,
 `shutdown -h now` warns users and halts. `shutdown -r +1` warns users
 and reboots after one minute. Ctrl-C cancels a countdown.
-On CF, `w` shows login time in UTC, idle seconds, and the foreground
-command or `idle`. Use `w USER` to select an account and `w -h` to omit
-headings. `last` shows the twelve most recent logins. CF builds preserve
+On CF, `w` shows the peer address, login time in UTC, idle seconds, and
+the foreground command or `idle`. `w USER` selects an account and `w -h`
+omits headings. `last` shows the twelve most recent logins. CF builds preserve
 login history across reboot and mark unfinished sessions `previous boot`.
 Use `last USER ...` to select accounts or `last -n NUMBER` to set the
 row limit. Older records and records made without a working clock show

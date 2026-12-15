@@ -3074,11 +3074,12 @@ async function runTests() {
   const sessions = await command('w -h', 'operator\tttyp2');
   if (splitShell) {
     assert.match(sessionSummary, /4 users, load averages:/);
-    assert.match(sessions, /\r\noperator\tttyp2\t\d\d:\d\d\t\d+\tidle\r\n/);
-    assert.match(sessions, /\r\nguest\tttyp0\t\d\d:\d\d\t\d+\tw -h\r\n/);
+    assert.match(sessions, /\r\noperator\tttyp2\t10\.0\.2\.2\t\d\d:\d\d\t\d+\tidle\r\n/);
+    assert.match(sessions, /\r\nguest\tttyp0\t10\.0\.2\.2\t\d\d:\d\d\t\d+\tw -h\r\n/);
     const byOperator = await command('w -h operator', 'operator\tttyp2');
     assert.doesNotMatch(byOperator, /WHAT|load averages:|(?:root|guest|games)\ttty/);
     const byRoot = await command('w -h root', 'root\tttyv0');
+    assert.match(byRoot, /\r\nroot\tttyv0\t-\t\d\d:\d\d\t\d+\tidle\r\n/);
     assert.doesNotMatch(byRoot, /WHAT|load averages:|(?:operator|guest|games)\ttty/);
   }
   assert.match(await command('date', 'at286% '), /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
