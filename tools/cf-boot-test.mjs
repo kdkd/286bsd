@@ -12768,6 +12768,11 @@ try {
       await command('host', 'usage: host NAME [SERVER]');
       await command('tftp', 'tftp: no network interface');
       await checkPreviousDirectory(command);
+      await command('test -d /usr/tmp', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      // The allocation checks below fill every entry of the synthetic volume.
+      await command('rmdir /usr/tmp', prompt);
+      await command('echo $?', '\r\n0\r\n');
       const blocks = await command('df -k', '1K-blocks');
       assert.match(blocks, /\r\nramfs +6 +0 +6 +0% {2}\/tmp\r\n/);
       assert.match(blocks, wide ? /\r\nusrfs +7168 +384 +6784 +6% {2}\/usr\r\n/ :
