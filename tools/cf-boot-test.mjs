@@ -14266,8 +14266,10 @@ try {
       writeFileSync(disk, bytes);
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
-        await command('md5 /etc/passwd', 'Cannot load CF command');
+        await command('find /etc/passwd -name passwd', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
+        await command('md5 -q /spool/source.c', '\r\n' + createHash('md5')
+          .update(readFileSync(sourceFile)).digest('hex') + '\r\n');
         await command('ifconfig lo0', 'Cannot load CF command');
         await command('file /etc/passwd', '\r\n/etc/passwd: text\r\n');
         await command('sort /etc/passwd', 'root:');
@@ -14291,6 +14293,8 @@ try {
       await withGuest(serial, async (_guest, expect, command) => {
         await expect(prompt);
         await command('make -f /usr/src/ports/Makefile.cf', 'Cannot load CF command');
+        await command('echo $?', '\r\n1\r\n');
+        await command('md5 /etc/passwd', 'Cannot load CF command');
         await command('echo $?', '\r\n1\r\n');
         await command('cc /spool/source.c', 'bytes of 80286 code');
         await command('./a.out', prompt);
