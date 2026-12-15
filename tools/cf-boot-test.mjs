@@ -6301,14 +6301,15 @@ async function checkCompilerSourceLines(serial) {
 async function checkMacroExpressions(serial) {
   const clean = readFileSync(disk);
   const shortMacros = Array.from('ABCDEFGHIJKLMN', (name, i) => `#define ${name} ${i + 1}`);
-  const fullTable = Array.from('ABCDEFGHIJKLMNOPQRSTUVWX', (name, i) => `#define ${name} ${i + 1}`);
-  const longMacros = Array.from({ length: 8 }, (_, i) => `#define long_identifie${i} ${i + 1}`);
+  const fullTable = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...Array.from('ABCDEFGH', name => 'A' + name)]
+    .map((name, i) => `#define ${name} ${i + 1}`);
+  const longMacros = Array.from({ length: 9 }, (_, i) => `#define long_identifie${i} ${i + 1}`);
   const rejected = [
     ['macro-bad.c', '#define V (MISSING + 1)\nint main(void) { return V; }\n'],
     ['macro-cycle.c', '#define A (B)\n#define B (A)\nint main(void) { return A; }\n'],
     ['macro-open.c', '#define V (1 + 2\nint main(void) { return 0; }\n'],
-    ['macro-overflow.c', [...fullTable, '#define Y 25', 'int main(void) { return 1; }', ''].join('\n'),
-      'cc: macros full\r\ncc: source line 25'],
+    ['macro-overflow.c', [...fullTable, '#define AI 35', 'int main(void) { return 1; }', ''].join('\n'),
+      'cc: macros full\r\ncc: source line 35'],
   ];
   const sources = [
     ['macro-math.h', [
@@ -6326,8 +6327,8 @@ async function checkMacroExpressions(serial) {
       '#if O != 18 || !defined(__286BSD__) || defined(I)', '#error wrong macros', '#endif',
       'int main(void) { return O + B + N; }', '',
     ].join('\n')],
-    ['macro-long.c', [...longMacros, 'int main(void) { return long_identifie0 + long_identifie7; }', ''].join('\n')],
-    ['macro-full.c', [...fullTable, 'int main(void) { return A + X; }', ''].join('\n')],
+    ['macro-long.c', [...longMacros, 'int main(void) { return long_identifie0 + long_identifie8; }', ''].join('\n')],
+    ['macro-full.c', [...fullTable, 'int main(void) { return A + AH; }', ''].join('\n')],
   ];
   for (const [name, contents] of [...sources, ...rejected]) {
     const path = join(scratch, name);
@@ -6351,15 +6352,15 @@ async function checkMacroExpressions(serial) {
     await command('echo $?', '\r\n49\r\n');
     await command('cc -o macro-full macro-full.c', 'cc: wrote macro-full');
     await command('./macro-full', prompt);
-    await command('echo $?', '\r\n25\r\n');
-    await command('cc -E macro-long.c', 'return 1 + 8;');
+    await command('echo $?', '\r\n35\r\n');
+    await command('cc -E macro-long.c', 'return 1 + 9;');
     await command('cc -o macro-long macro-long.c', 'cc: wrote macro-long');
     await command('./macro-long', prompt);
-    await command('echo $?', '\r\n9\r\n');
+    await command('echo $?', '\r\n10\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: C expression macros resolve at use, respect short-circuit conditions, and work in array bounds and native code.');
-  console.log('Passed: the C macro table supports 24 short names, eight full-length names, and removal and reuse.');
+  console.log('Passed: the C macro table supports 34 short names, nine full-length names, and removal and reuse.');
 }
 
 async function checkMakeRecipePrefixes(serial) {

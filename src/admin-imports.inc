@@ -4,7 +4,6 @@ admin_import "CC_IDENT_BYTES", CC_IDENT_BYTES
 admin_import "CC_MACRO_KIND", CC_MACRO_KIND
 admin_import "CC_MACRO_NAME_BYTES", CC_MACRO_NAME_BYTES
 admin_import "CC_MACRO_NAME", CC_MACRO_NAME
-admin_import "CC_MACRO_SIZE", CC_MACRO_SIZE
 admin_import "CC_MACRO_VALUE", CC_MACRO_VALUE
 admin_import "cc_id_char", cc_id_char
 admin_import "cc_aliases", cc_aliases

@@ -1,4 +1,6 @@
-#ifndef CHAR_BIT
+#ifndef _LIMITS_H_
+#define _LIMITS_H_
+
 #define CHAR_BIT 8
 #define UCHAR_MAX 255
 #define SHRT_MIN (-32767 - 1)

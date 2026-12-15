@@ -323,15 +323,16 @@ cc_undef_macro:
     jc .done
     push si
     push di
-    mov di, bx
+    push bx
+    lea di, [bx+CC_MACRO_NAME]
+    call cc_next_record_name
     mov si, bx
-    mov ax, [bx+CC_MACRO_SIZE]
-    add si, ax
+    pop di
     mov cx, [U(cc_macro_endptr)]
     sub cx, si
-    sub [U(cc_macro_endptr)], ax
     dec byte [U(cc_macro_count)]
     rep movsb
+    mov [U(cc_macro_endptr)], di
     pop di
     pop si
 .done:
@@ -349,14 +350,17 @@ cc_define_macro:
     ret
 .lookup:
     call cc_lookup_macro
-    pushf
-    jnc .value
 %ifdef CF_COMMAND_OVERLAYS
+    ; Keep a new name out of lookup until its value has parsed.
+    push word [U(cc_macro_endptr)]
+    jnc .value
     call cc_copy_macro_name
     jc .table_full
-    sub ax, bx
-    mov [bx+CC_MACRO_SIZE], ax
+    pop cx
+    push ax
 %else
+    pushf
+    jnc .value
     cmp byte [U(cc_macro_count)], CC_MACRO_SLOTS
     jae .discard
     push si
@@ -427,12 +431,13 @@ cc_define_macro:
     mov [bx+CC_MACRO_VALUE], ax
 %ifdef CF_COMMAND_OVERLAYS
     mov [bx+CC_MACRO_KIND], dl
-%endif
+    pop ax
+    cmp ax, [U(cc_macro_endptr)]
+    je .done
+    mov [U(cc_macro_endptr)], ax
+%else
     popf
     jnc .done
-%ifdef CF_COMMAND_OVERLAYS
-    mov ax, [bx+CC_MACRO_SIZE]
-    add [U(cc_macro_endptr)], ax
 %endif
     inc byte [U(cc_macro_count)]
 .done:
@@ -515,7 +520,7 @@ cc_lookup_macro:
     lea di, [bx+CC_MACRO_NAME]
     call same
     je .done
-    add bx, [bx+CC_MACRO_SIZE]
+    call cc_next_record_name
 %else
     cmp cl, [U(cc_macro_count)]
     jae .missing
@@ -555,12 +560,9 @@ cc_macro_count db 0
 cc_predefined_macros:
     dw 1
     db 0
-    dw .cpu-cc_predefined_macros
     db "__286BSD__",0
-.cpu:
     dw 1
     db 0
-    dw cc_predefined_macros_end-.cpu
     db "__i286__",0
 cc_predefined_macros_end:
 %else

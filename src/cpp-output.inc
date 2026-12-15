@@ -167,7 +167,11 @@ cpp_find_macro:
     je .done
 .advance:
     inc al
-    add bx, [bx+CC_MACRO_SIZE]
+    add bx, CC_MACRO_NAME
+.name_end:
+    inc bx
+    cmp byte [bx-1], 0
+    jne .name_end
     jmp .next
 .missing:
     stc

@@ -22,11 +22,10 @@
     %define CC_MACRO_STORAGE 204
     %define CC_SOURCE_MAX 6383
     %define CC_MACRO_NAME_BYTES 16
-    ; A fixed header precedes each NUL-terminated name in the macro table.
+    ; Each macro record ends in its NUL-terminated name.
     %define CC_MACRO_VALUE 0
     %define CC_MACRO_KIND 2
-    %define CC_MACRO_SIZE 3
-    %define CC_MACRO_NAME 5
+    %define CC_MACRO_NAME 3
     %define CC_MACRO_EXPRESSION 2
 %else
     %define ASM_LINE_BYTES 80

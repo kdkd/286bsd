@@ -504,6 +504,7 @@ cc_copy_record_name:
 ; Each live record ends in a NUL-terminated identifier.
 cc_next_named_record:
     lea di, [bx+CC_NAMED_PREFIX]
+cc_next_record_name:
     xor al, al
 .scan:
     scasb

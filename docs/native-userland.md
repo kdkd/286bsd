@@ -131,9 +131,10 @@ Its `<string.h>` includes `strstr`, `strcpy`, `strncpy`, `strcat`, `strncat`,
 The disk-loaded shell accepts single and double quotes and
 backslash escapes in native arguments, executable paths, and redirection
 paths. Use `''` to pass an empty argument. The disk-loaded compiler packs
-macro definitions into a 204-byte table. It can hold 24 single-letter
-macros alongside the two built-in definitions. Longer names and macros
-from included headers share that space. Put macro definitions before C
+macro definitions into a 204-byte table. Alongside the two built-in
+definitions, it can hold 26 one-letter and eight two-letter names, or
+nine 15-character names. Macros from included headers share that space.
+Put macro definitions before C
 declarations. Use integer constants for expressions and array bounds,
 or string constants where a character pointer is expected.
 On that shell, a final unquoted `&` backgrounds a native command with
@@ -338,8 +339,8 @@ with `-I DIR` or `-IDIR`. An angle-bracket project header searches those
 directories directly. Built-in system headers are read from `/usr/include`.
 The compiler predefines `__286BSD__` and
 `__i286__` to 1. The same definition and removal options apply to them.
-The compiler stores ten live macros including these defaults, with names
-up to 15 characters.
+Macro names can contain up to 15 characters. The number of definitions
+that fit depends on their name lengths.
 
 For a small program, put a rule such as `demo: demo.c` or `demo: demo.s`
 in your `Makefile`. Tab-indented recipe lines run shell commands. Prefix
