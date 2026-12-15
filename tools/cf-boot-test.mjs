@@ -889,6 +889,8 @@ async function checkSpoolExecMode(serial) {
       await command('chmod +x /spool/exec-mode && test -x /spool/exec-mode && echo executable', '\r\nexecutable\r\n');
       await command('ls -lF /spool/exec-mode', '\r\n-rwxr-xr-x ');
       await command('/spool/exec-mode', '\r\nscript ran\r\n');
+      await command('cp -p /spool/exec-mode /spool/exec-copy', prompt);
+      await command('test -x /spool/exec-copy && echo mode-copied', '\r\nmode-copied\r\n');
       await command('chmod 0644 /spool/missing /spool/exec-mode', 'chmod: cannot change execute permission');
       await command('echo $?', '\r\n1\r\n');
       await command('test ! -x /spool/exec-mode && echo mode-cleared', '\r\nmode-cleared\r\n');
@@ -897,6 +899,10 @@ async function checkSpoolExecMode(serial) {
       await command('echo $?', '\r\n2\r\n');
       await command('test -x /spool/exec-mode && echo mode-preserved', '\r\nmode-preserved\r\n');
       await command('chmod 644 /spool/exec-mode && mv /spool/exec-mode /spool/no-exec', prompt);
+      await command('echo $?', '\r\n0\r\n');
+      await command('cp -p /spool/exec-copy /spool/deny-copy', prompt);
+      await command('test -x /spool/deny-copy && echo mode-before-replace', '\r\nmode-before-replace\r\n');
+      await command('cp -p /spool/no-exec /spool/deny-copy', prompt);
       await command('echo $?', '\r\n0\r\n');
       await command('write /spool/sync-script write /root/sync-proof home', prompt);
       await command('append /spool/sync-script write /tmp/sync-proof shared', prompt);
@@ -910,11 +916,14 @@ async function checkSpoolExecMode(serial) {
       await command('/spool/no-exec', 'permission denied');
       await command('echo $?', '\r\n126\r\n');
       await command('sh /spool/no-exec', '\r\nscript ran\r\n');
+      await command('/spool/exec-copy', '\r\nscript ran\r\n');
+      await command('/spool/deny-copy', 'permission denied');
+      await command('echo $?', '\r\n126\r\n');
     });
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: chmod saves CF execute permission across rename and reboot.');
+  console.log('Passed: chmod and cp -p save CF execute permission across copy, rename, and reboot.');
   console.log('Passed: sync saves home and temporary files edited earlier in the same script.');
 }
 

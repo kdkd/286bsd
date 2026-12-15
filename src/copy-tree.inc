@@ -100,9 +100,9 @@ copy_tree_walk:
     jmp .return
 .stamp:
     mov si, U(copy_tree_source)
-    call copy_read_stamp
+    call copy_read_attributes
     mov si, U(copy_tree_target)
-    call copy_apply_stamp
+    call copy_apply_attributes
 .return:
     dec byte [U(copy_tree_depth)]
     ret

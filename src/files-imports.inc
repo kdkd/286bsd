@@ -139,6 +139,7 @@ shell_import "files_shell_path_word", shell_path_word
 shell_import "files_shell_probe_program", shell_probe_program
 shell_import "files_skip_spaces", skip_spaces
 shell_import "files_spool_child_path", spool_child_path
+shell_import "files_spool_query_exec", spool_query_exec
 shell_import "files_spool_chunk", spool_chunk
 shell_import "files_spool_directory_edit", spool_directory_edit
 shell_import "files_spool_move", spool_move

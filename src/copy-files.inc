@@ -416,7 +416,7 @@ copy_usage db "usage: cp or mv SOURCE DESTINATION",13,10,0
 ; The destination is canonical. Read the source through its usual backend.
 spool_copy_file:
 %ifdef CF_COMMAND_OVERLAYS
-    call copy_read_stamp
+    call copy_read_attributes
 %endif
     call resolve_path
     jc file_error
@@ -462,7 +462,7 @@ spool_copy_file:
 .complete:
 %ifdef CF_COMMAND_OVERLAYS
     mov si, U(file_target_path)
-    jmp copy_apply_stamp
+    jmp copy_apply_attributes
 %else
     jmp ok
 %endif
@@ -485,11 +485,15 @@ spool_copy_mode:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
-; Capture a source mtime before the data copy reuses its path and stat state.
-copy_read_stamp:
-    mov word [U(touch_reference_date)], 0
+; Save the available source metadata before the copy changes path state.
+copy_read_attributes:
+    xor ax, ax
+    mov [U(touch_reference_date)], ax
+    mov [U(copy_exec_mode)], al
     cmp byte [U(copy_preserve)], 0
     je .done
+    call spool_query_exec
+    mov [U(copy_exec_mode)], al
     push si
     call file_mtime
     pop si
@@ -499,18 +503,31 @@ copy_read_stamp:
 .done:
     ret
 
-; Apply the stored mtime to an existing destination with timestamp storage.
-copy_apply_stamp:
-    cmp word [U(touch_reference_date)], 0
+copy_apply_attributes:
+    xor bx, bx
+    mov bl, [U(copy_exec_mode)]
+    mov ax, [U(touch_reference_date)]
+    or ax, bx
     je ok
     push si
     call spool_child_path
     pop si
     jc ok
+    test bx, bx
+    jz .stamp
+    mov dx, si
+    mov cx, SPOOL_EXEC_MODE
+    sys SYS_SPOOL_DIRECTORY
+    test ax, ax
+    jnz write_error
+.stamp:
+    cmp word [U(touch_reference_date)], 0
+    je ok
     mov cx, SPOOL_TOUCH_REFERENCE_EXISTING
     jmp touch_reference.update
 
 copy_preserve db 0
+copy_exec_mode db 0
 copy_overwrite db 0
 %include "copy-confirm.inc"
 %endif
