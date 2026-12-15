@@ -113,6 +113,14 @@ const commands = [
   'subcc -E -o descriptor-expanded.c /spool/absent.c; test "$?" -eq 1',
   'subcc -o descriptor descriptor-expanded.c',
   './descriptor',
+  'cp -R /usr/src/examples/autoconf /usr/autoconf-split',
+  'cd /usr/autoconf-split',
+  'export CC="subcc -msplit"',
+  'sh configure --prefix=/usr/local',
+  'grep "^CC=subcc -msplit$" Makefile',
+  'make',
+  'file buildhello',
+  './buildhello',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '3M', '--command-wait', '240',
@@ -124,7 +132,8 @@ assert.match(log, /checking how to run the C preprocessor\.\.\. subcc -E/);
 assert.match(log, /checking for sys\/stat\.h\.\.\. yes/);
 assert.match(log, /checking size of int\.\.\. 2/);
 assert.match(log, /checking size of char \*\.\.\. 2/);
-assert.equal(log.match(/\r\nConfigured value 286\r\nConfigured C sizes: int 2, char \* 2\r\n/g)?.length, 2, log);
+assert.equal(log.match(/\r\nConfigured value 286\r\nConfigured C sizes: int 2, char \* 2\r\n/g)?.length, 3, log);
+assert.match(log, /\r\nbuildhello: 286BSD native i286 executable, separate instruction and data segments\r\n/);
 assert.match(log, /\r\noption a: none\r\noption b: none\r\noption n: 42\r\noperand: -x\r\n/);
 assert.match(log, /\r\noption n: 286\r\noperand: file\r\noperand: -b\r\n/);
 assert.match(log, /\r\n\.\/options: illegal option -x\r\noption x: \?\r\n/);
@@ -133,5 +142,6 @@ assert.match(log, /\r\noption n: :\r\n/);
 assert.equal(log.match(/option requires an argument -n/g)?.length, 1, log);
 assert.match(log, /\r\nDescriptor I\/O passed\r\n/);
 console.log('Autoconf configured, built and staged the example with subcc and measured two-byte C types.');
+console.log('Autoconf and make built the same example with CC="subcc -msplit".');
 console.log('A separately compiled getopt object handled clustered options, arguments, errors and resets.');
 console.log('Native descriptor calls transferred binary data, sought past 32 KiB and handled invalid descriptors.');

@@ -378,6 +378,16 @@ async function checkDosSplit() {
     'driver-helper.c': ['static int delta = 1;', 'int driver_M999_helper(void) { return delta; }'],
     'driver.h': ['#define FROM_HEADER 1'],
     'driver-invalid.c': ['#error invalid driver source'],
+    'driver-split.c': [
+      '#include <driver.h>', 'int driver_M999_helper(void);',
+      'static char storage[20000];', 'static int value = 39;',
+      'int main(void) {',
+      '    if (storage[19999]) return 1;',
+      '    storage[19999] = value;',
+      '    return storage[19999] + driver_M999_helper() + BASE + FROM_HEADER;',
+      '}',
+    ],
+    'driver-overflow.c': ['char extra[12768];'],
   };
   for (const [name, lines] of Object.entries(driverSources)) {
     const source = join(scratch, name);
@@ -447,6 +457,31 @@ async function checkDosSplit() {
     await commandLine('subcc -o "linked objects" wrong.o', 'wrong.o is not a SubC object');
     await commandLine('echo $?', '\r\n1\r\n');
     await commandLine('"./linked objects"', prompt);
+    await commandLine('echo $?', '\r\n42\r\n');
+    await commandLine('subcc -msplit -DBASE=1 -I "driver headers" -o "split program" /usr/driver-split.c /usr/driver-helper.c',
+      'as: wrote split program');
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('file "split program"', 'separate instruction and data segments');
+    await commandLine('size "split program"', ' 20000  split program');
+    await commandLine('"./split program"', prompt);
+    await commandLine('echo $?', '\r\n42\r\n');
+    await commandLine('subcc -msplit -DBASE=1 -I "driver headers" -o "split program" /usr/driver-split.c /usr/driver-helper.c /usr/driver-overflow.c',
+      'resb 32767 - (subc_data_end - SUBC_DATA_BASE)');
+    await commandLine('echo $?', '\r\n1\r\n');
+    await commandLine('"./split program"', prompt);
+    await commandLine('echo $?', '\r\n42\r\n');
+    await commandLine('subcc -msplit -c -DBASE=1 -I "driver headers" -o "split main.o" /usr/driver-split.c', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('file "split main.o"', '\r\nsplit main.o: 286BSD SubC split link object\r\n');
+    await commandLine('subcc -msplit -c -o split-helper.o /usr/driver-helper.c', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('subcc -msplit -o split-objects "split main.o" split-helper.o', 'as: wrote split-objects');
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('cmp "split program" split-objects', prompt);
+    await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('subcc -msplit -o split-objects "split main.o" helper.o', 'helper.o uses a different segment model');
+    await commandLine('echo $?', '\r\n1\r\n');
+    await commandLine('./split-objects', prompt);
     await commandLine('echo $?', '\r\n42\r\n');
     const work = await commandLine("find /usr/tmp -name '.subcc.*'", prompt);
     assert.doesNotMatch(work, /\r\n\/usr\/tmp\/\.subcc\./);

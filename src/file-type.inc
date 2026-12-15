@@ -367,6 +367,10 @@ file_prefixes:
     dw U(file_subc_object)
     db 24, "; 286BSD SubC object 1", 13, 10
     dw U(file_subc_object)
+    db 23, "; 286BSD SubC object 2", 10
+    dw U(file_subc_split_object)
+    db 24, "; 286BSD SubC object 2", 13, 10
+    dw U(file_subc_split_object)
     db 8, 0x89, "PNG", 13, 10, 26, 10
     dw U(file_png)
     db 6, "GIF87a"
@@ -391,6 +395,7 @@ file_prefixes:
 
 file_png db "PNG image data",13,10,0
 file_subc_object db "286BSD SubC link object",13,10,0
+file_subc_split_object db "286BSD SubC split link object",13,10,0
 file_gif87 db "GIF image data, version 87a",13,10,0
 file_gif89 db "GIF image data, version 89a",13,10,0
 file_jpeg db "JPEG image data",13,10,0

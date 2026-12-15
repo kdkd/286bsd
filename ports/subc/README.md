@@ -122,6 +122,27 @@ Use `subcc -c main.c` to write `main.o` and compile each source
 independently. Link the resulting text-form SubC objects with
 `subcc -o example main.o helper.o`.
 
+For larger programs, add `-msplit` to give the program separate
+instruction and data segments. The loader clears uninitialized global
+data at startup, so large zero-initialized arrays take memory only when
+the program runs.
+
+```sh
+subcc -msplit -I include -o example main.c helper.c
+file example
+size example
+```
+
+Use `subcc -msplit -c file.c` to compile a split object. Pass
+`-msplit` again to link those objects, optionally alongside C sources.
+In a Makefile, use `CC = subcc -msplit` for both compilation and linking.
+
+The split executable format holds up to 65,535 bytes including its
+header. Code must fit above the startup routines in the 64 KiB code
+segment. Initialized data and BSS together can occupy up to 32,767 bytes
+in the file format. The data bank also needs room for the stack and heap
+when the program runs, and smaller RAM configurations have smaller banks.
+
 For a program that includes `<unistd.h>` and calls `getopt`, build the
 option parser with the program.
 
@@ -187,14 +208,11 @@ run the following command.
 make -f SubCmakefile rebuild
 ```
 
-The rebuilt compiler is `subc.new`. For a program that needs separate
-instruction and data segments, use `subc -s module source.c data.s` to
-write data assembly to `data.s` and code assembly to standard output.
-`make rebuild` prints progress during the native assembler passes.
-`link-subc.s` shows how to combine those files and reserve BSS without
-storing zeroes in the executable. A split executable can occupy up to
-65,535 bytes on disk, including its header. Its instructions and initialized
-data must also fit in their respective segments.
+The rebuilt compiler is `subc.new`. `make rebuild` prints progress during
+the native assembler passes. For manual split builds,
+`subc -s module source.c data.s` writes data assembly to `data.s` and code
+assembly to standard output. `link-subc.s` shows how to combine those
+files and reserve BSS without storing zeroes in the executable.
 
 The FreeDOS smoke test also uses the rebuilt compiler to build the
 unmodified FreeBSD 2.2.8 `file2c` source from `/usr/src/freebsd-2.2.8`.

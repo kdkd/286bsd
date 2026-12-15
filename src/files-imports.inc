@@ -134,6 +134,7 @@ shell_import "files_script_stop", script_stop
 shell_import "files_script_stream", script_stream
 shell_import "files_script_test_context", script_test_context
 shell_import "files_shell_overlay_base", shell_overlay_base
+shell_import "files_shell_path_operand", shell_path_operand
 shell_import "files_shell_path_quoted", shell_path_quoted
 shell_import "files_shell_path_word", shell_path_word
 shell_import "files_shell_probe_program", shell_probe_program

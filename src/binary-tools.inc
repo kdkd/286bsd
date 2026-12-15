@@ -109,6 +109,8 @@ select_binary:
 %ifdef CF_COMMAND_OVERLAYS
     mov word [U(binary_buffer_end)], 0
     mov word [U(binary_bss)], 0
+    call shell_path_operand
+    jc .error
 %endif
     cmp byte [si], 0
     jne .named
