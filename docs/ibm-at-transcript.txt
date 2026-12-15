@@ -1175,3 +1175,25 @@ at286% ./hd first second
 at286% ./hd -s 3 -n 3 first second
 00000003  68 61 42                                          |haB|
 00000006
+
+ZED polling server after the update
+
+C:\ZEDNET.COM /B:9600 /I:ZEDNEW.IMG
+sio0: COM1 at 0x2f8, 9600 baud, 8N1
+npx0: 80287-compatible math coprocessor (BIOS)
+real memory  = 640 KiB conventional (BIOS)
+extended memory = 6016 KiB (BIOS)
+rootfs: ZEDNEW.IMG on DOS CF, read-only files loaded on demand
+
+at286% which fsck_cf
+/usr/local/bin/fsck_cf
+at286% fsck_cf -n /mnt/dos/ZECNEW.IMG
+Kernel: 127 sectors verified
+Directory: 16 groups verified
+at286% echo -n hi | hexdump -C -n 3 - /etc/passwd
+00000000  68 69 72                                          |hir|
+00000003
+at286% w -h guest
+guest	ttyp0	192.168.1.91	05:08	0	w -h guest
+at286% w -h root
+root	ttyv0	-	05:04	31	idle

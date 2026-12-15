@@ -836,4 +836,12 @@ groups of the inactive rollback image in 3.81 seconds. `hd` read two
 files as a single stream, including a three-byte window across their
 boundary. Both commands exited with status zero.
 
+The AT now boots `ZEDNET.COM /B:9600 /I:ZEDNEW.IMG`. The update copied
+and verified the writable state and kept the `ZEC` loader and image for
+rollback. The installed `fsck_cf` verified the inactive image. The installed
+`hexdump` read across standard input and `/etc/passwd` in one stream. In a
+new Telnet session, `w` showed the client's address and a dash for the
+local console. HTTP returned the preserved home page byte for byte.
+The NE2000 overrun and ATA transfer error counters were zero.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
