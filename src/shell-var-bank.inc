@@ -6,12 +6,16 @@ overlay_shell_prompt_value:
     push es
     mov es, [U(shell_var_segment)]
     mov di, U(root_buffer_a)
+    mov cx, 255
 .byte:
     es lodsb
     mov [di], al
     inc di
     test al, al
-    jnz .byte
+    jz .ready
+    loop .byte
+    mov byte [di], 0
+.ready:
     pop es
     mov si, U(root_buffer_a)
     jmp ok

@@ -43,6 +43,7 @@ overlay_getopts:
     mov di, U(var_name)
     call copy_string
     call shell_param_value
+    jc .usage
     mov cl, [U(getopts_offset)]
     cmp byte [si], 0
     je .default_index

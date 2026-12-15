@@ -364,7 +364,7 @@ script_join_lines:
     mov cx, U(case_joined)+CASE_JOIN_MAX
     cmp byte [U(script_join_kind)], 1
     jne .append
-    mov cx, U(case_joined)+ASSIGNMENT_BYTES-1
+    mov cx, U(case_joined)+ASSIGNMENT_RAW_BYTES-1
     jmp short .append
 .skipped:
     ; Skipped commands still need to balance quotes before the next keyword.

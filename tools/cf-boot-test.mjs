@@ -3807,14 +3807,18 @@ async function checkExpandedShellVars(serial) {
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'long-vars.sh', long]);
   const wide = join(scratch, 'wide-vars.sh');
-  const payload = Array.from({ length: 13 }, () => row + row.slice(0, 43)).join('\n');
+  const payload = '\n' + Array(16).fill('0123456789abcdefg'.repeat(9)).join('\n');
+  const outputText = payload + payload + '\nend\n';
   writeFileSync(wide, [
     `PAYLOAD='${payload}'`,
     'echo "original=${#PAYLOAD}"',
     'COPY="${PAYLOAD}', 'end"',
     'echo "continued=${#COPY}"',
     'COPY="$PAYLOAD"', 'echo "single=${#COPY}"',
-    'COPY="${PAYLOAD}${PAYLOAD}"', 'echo "overflow=$?:${#COPY}"',
+    'COPY="${PAYLOAD}${PAYLOAD}', 'end"', 'echo "combined=${#COPY}"',
+    'cat > /spool/long-generated << OUTPUT', '${COPY}', 'OUTPUT',
+    'COPY="${PAYLOAD}${PAYLOAD}${PAYLOAD}"', 'echo "overflow=$?:${#COPY}"',
+    'OPTIND=$PAYLOAD', 'getopts a OPTION -a', 'echo "option-status=$?"',
     '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'wide-vars.sh', wide]);
@@ -3856,7 +3860,11 @@ async function checkExpandedShellVars(serial) {
           await command('cc /tmp/keep.c', 'bytes of 80286 code');
           const output = await command('sh /spool/wide-vars.sh', prompt);
           assert.match(output, new RegExp(`original=${payload.length}\\r\\ncontinued=${payload.length + 4}\\r\\nsingle=${payload.length}\\r\\n`));
-          assert.ok(output.includes(`\r\noverflow=2:${payload.length}\r\n`), output);
+          assert.ok(output.includes(`\r\ncombined=${outputText.length - 1}\r\n`), output);
+          assert.ok(output.includes(`\r\noverflow=2:${outputText.length - 1}\r\n`), output);
+          assert.ok(output.includes('\r\noption-status=2\r\n'), output);
+          const generated = await command('uuencode /spool/long-generated GENERATED.TXT', '\r\nend\r\n');
+          assert.deepEqual(decodeUu(generated, 'GENERATED.TXT'), Buffer.from(outputText));
           await command('./a.out', prompt);
           await command('echo $?', '\r\n42\r\n');
           const packedOutput = await command('sh /spool/packed-vars.sh', prompt);
@@ -3899,7 +3907,7 @@ async function checkExpandedShellVars(serial) {
     writeFileSync(disk, clean);
   }
   console.log('Passed: scripts keep a larger local variable table, assign several names, and enforce the original export budget.');
-  console.log('Passed: the shell keeps and expands 1.8 KiB variables without disturbing a compiled executable.');
+  console.log('Passed: the shell expands 4.8 KiB variables without disturbing a compiled executable.');
   console.log('Passed: near-full extended variable tables survive getopts, child shells, and failed nested snapshots.');
   console.log('Passed: a 256-byte variable record survives export, nested shells, and native getenv in both variable tables.');
 }

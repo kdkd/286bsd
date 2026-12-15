@@ -97,6 +97,7 @@ overlay_prepare:
 ; A joined line can contain several literal assignments. Check the
 ; entire list before running any segment from the compiler workspace.
 long_assignment_check:
+    mov byte [U(long_assignment_simple)], 1
     push si
 .next:
     call shell_name
@@ -126,10 +127,24 @@ long_assignment_check:
     je .invalid
     cmp al, '$'
     jne .scan
+    cmp byte [si], '{'
+    je .braced
     cmp byte [si], '('
     jne .scan
     cmp byte [si+1], '('
+    jne .invalid
+    jmp .complex
+.braced:
+    push si
+    inc si
+    call shell_name
+    pop si
+    jc .complex
+    cmp al, '}'
     je .scan
+.complex:
+    mov byte [U(long_assignment_simple)], 0
+    jmp .scan
 .invalid:
     pop si
     stc
@@ -149,10 +164,38 @@ long_assignment_check:
     ret
 
 long_assignment_operators db "&|<>()"
+long_assignment_simple db 0
 
 overlay_long_assign:
-    mov di, U(shell_long_text)
+    call long_assignment_check
+    jc shell_bad_assignment
+    mov di, si
+    call shell_string_bytes
     mov ax, U(shell_long_text)+ASSIGNMENT_BYTES-1
+    cmp byte [U(long_assignment_simple)], 0
+    jne .room
+    cmp cx, ASSIGNMENT_BYTES
+    ja shell_bad_expansion
+    jmp short .expand
+.room:
+    mov ax, U(var_value)
+    cmp si, U(var_input)
+    jae .end
+    ; Put the joined source at the end of the arena. Plain parameters
+    ; can be read directly from their records while the prefix grows.
+    add si, cx
+    dec si
+    mov di, ax
+    dec di
+    std
+    rep movsb
+    cld
+    lea si, [di+1]
+    mov ax, si
+.end:
+    dec ax
+.expand:
+    mov di, U(shell_long_text)
     mov dx, SHELL_ASSIGNMENT
     call shell_expand_into
     jc shell_bad_expansion
@@ -191,9 +234,32 @@ shell_assigned:
 %define SHELL_DOCUMENT_QUOTE 1
 
 shell_expand_document:
+    mov di, U(shell_var_value_buffer)
+    cmp byte [si], '$'
+    jne .ready
+    push si
+    inc si
+    cmp byte [si], '{'
+    je .braced
+    call shell_name
+    jc .restore
+    test al, al
+    jmp short .named
+.braced:
+    inc si
+    call shell_name
+    jc .restore
+    cmp word [si], '}'
+.named:
+    jne .restore
+    ; A lone named value is read directly and needs no near copy.
+    mov di, U(var_value)
+.restore:
+    pop si
+.ready:
+    lea ax, [di-1]
     mov dx, SHELL_DOCUMENT_QUOTE
     mov di, U(shell_long_text)
-    mov ax, U(shell_var_value_buffer)-1
     jmp short shell_expand_into
 shell_expand:
     xor dx, dx
@@ -324,11 +390,25 @@ shell_expand_text:
     je .length
 .value:
     push si
+    push es
     push di
     push dx
+    cmp byte [U(shell_split_ifs)], 0
+    jne .staged_value
+    call shell_direct_value
+    jmp short .segment_copy
+.staged_value:
     call shell_checked_value
-    jc .parameter_error
-    jmp .copy
+.segment_copy:
+    pop dx
+    pop di
+    jc .segment_done
+    call shell_expand_value
+.segment_done:
+    pop es
+    pop si
+    jc .bad
+    jmp .next
 .modifier:
     cmp bh, 2
     je .bad
@@ -339,16 +419,21 @@ shell_expand_text:
     push si
     push di
     push dx
-    call shell_checked_value
-    jc .parameter_error
+    push es
+    call shell_direct_value
+    jc .length_error
     mov cx, si
 .length_byte:
-    lodsb
+    es lodsb
     test al, al
     jnz .length_byte
     lea ax, [si-1]
     sub ax, cx
+    pop es
     jmp .count_value
+.length_error:
+    pop es
+    jmp .parameter_error
 .special_value:
     inc si
     test bh, bh
@@ -484,7 +569,7 @@ shell_expand_value:
     cmp byte [U(shell_split_ifs)], 0
     jne shell_expand_fields
 .value_byte:
-    lodsb
+    es lodsb
     test al, al
     jz .done
     cmp dl, SHELL_DOCUMENT_QUOTE
@@ -565,6 +650,7 @@ shell_expand_modifier:
     pop di
     pop bx
     pop cx
+    jc .invalid
     cmp si, U(empty_string)
     je .unset
     test bp, 1
@@ -681,7 +767,8 @@ shell_modifier_end:
 shell_expand_byte:
     cmp di, [U(shell_expand_limit)]
     jae .full
-    stosb
+    mov [di], al
+    inc di
     clc
     ret
 .full:
@@ -742,7 +829,8 @@ shell_param_value:
     mov si, U(var_name)
     call parse_line_count.number
     jc .empty
-    jmp script_positional_value
+    call script_positional_value
+    jmp short .ready
 .variable:
     call shell_find_var
     jc .system
@@ -750,22 +838,40 @@ shell_param_value:
 .system:
     call shell_system_var
     jc .empty
-    jmp [bx+2]
+    call [bx+2]
+    jmp short .ready
 .empty:
     mov si, U(empty_string)
+.ready:
+    clc
     ret
 
-; Return a near value pointer even if the record lives in the extra bank.
-shell_record_value:
-    push es
+; The basic parameter and its length can both read the record in place.
+shell_direct_value:
+    call shell_find_var
+    jc shell_checked_value
     mov es, [U(shell_var_segment)]
+shell_record_start:
     lea si, [bx+2]
 .name:
     es lodsb
     test al, al
     jnz .name
+    ret
+
+; Return a near value for consumers that need to parse or modify it.
+shell_record_value:
+    push es
+    mov es, [U(shell_var_segment)]
+    call shell_record_start
     cmp word [U(shell_var_base)], 0
     jne .done
+    mov ax, [es:bx]
+    and ah, SHELL_VAR_LENGTH_HIGH
+    add ax, bx
+    sub ax, si
+    cmp ax, ASSIGNMENT_BYTES
+    ja .oversize
     mov di, U(shell_var_value_buffer)
 .byte:
     es lodsb
@@ -776,10 +882,17 @@ shell_record_value:
     mov si, U(shell_var_value_buffer)
 .done:
     pop es
+    clc
+    ret
+.oversize:
+    pop es
+    mov si, U(empty_string)
+    stc
     ret
 
 shell_checked_value:
     call shell_param_value
+    jc shell_check_nounset.done
 shell_check_nounset:
     cmp si, U(empty_string)
     jne .ready
@@ -792,6 +905,7 @@ shell_check_nounset:
     jmp shell_report_parameter
 .ready:
     clc
+.done:
     ret
 shell_unset_message db "parameter is unset",0
 
@@ -1345,6 +1459,9 @@ var_value equ shell_var_value_buffer+ASSIGNMENT_BYTES
 var_name equ var_value+LINE_MAX+1
 %if ASSIGNMENT_BYTES > SCRIPT_JOIN_SCRATCH_OFFSET
     %error Expanded assignments overlap the joined script line
+%endif
+%if ASSIGNMENT_RAW_BYTES > 2*ASSIGNMENT_BYTES
+    %error Joined assignments overlap the short variable buffers
 %endif
 %if SCRIPT_JOIN_SCRATCH_OFFSET+2*ASSIGNMENT_BYTES+3*(LINE_MAX+1) > CC_SOURCE_MAX+1
     %error Shell variable scratch exceeds the compiler source workspace

@@ -4,6 +4,7 @@ case_joined equ cc_source+SCRIPT_JOIN_SCRATCH_OFFSET
 ; Keep a joined assignment above its expanded copy. A here document
 ; can expand into both areas while the joined line is idle.
 %assign ASSIGNMENT_BYTES 1920
+%assign ASSIGNMENT_RAW_BYTES 2752
 shell_long_text equ cc_source
 script_brace_text equ case_joined+ASSIGNMENT_BYTES
 %include "script-errors.inc"
