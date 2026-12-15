@@ -29,6 +29,19 @@ for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
   ['ash-case.sh', largeCase],
+  ['ash-ls.sh', [
+    'cd /usr || exit 34',
+    'set -- $(ls -di .)',
+    'number=$1',
+    'test -n "$number" && test "$2" = . || exit 35',
+    'set -- $(ls -di /usr/.)',
+    'test "$number" -eq "$1" && test "$2" = /usr/. || exit 36',
+    'ls -dp /usr/bin',
+    'ls -i /usr | grep "^ *[0-9][0-9]* ash-ls.sh$" || exit 37',
+    'if ls /no-such-ls-entry; then exit 38; fi',
+    'echo standalone ls passed',
+    '',
+  ].join('\n')],
   ['ash-fd.sh', [
     'exec 5>/usr/ash-fd-out',
     'send() { echo "$1" >&"$target"; }',
@@ -177,6 +190,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'cat /usr/ash-sort.txt | sort -n | uniq -c'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', '/usr/ash /usr/ash-ls.sh',
   '--command', '/usr/ash /usr/ash-fd.sh',
   '--command', '/usr/ash /usr/ash-lines.sh',
   '--command', '/usr/ash /usr/ash-case.sh',
@@ -209,6 +223,8 @@ assert.match(output, /\r\nhead-line\r\n/);
 assert.match(output, /\r\n +2 3\r\n +1 10\r\n +1 20\r\n/);
 assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
 assert.match(output, /\r\nlarge case passed\r\n/);
+assert.match(output, /\r\n\/usr\/bin\/\r\n/);
+assert.match(output, /\r\nstandalone ls passed\r\n/);
 assert.match(output, /\r\nunchanged-stdout\r\n/);
 assert.match(output, /\r\ndescriptor operands passed\r\n/);
 assert.doesNotMatch(output, /\r\n(?:discarded|invalid-target|closed-target)\r\n/);
