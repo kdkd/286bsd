@@ -46,6 +46,27 @@ put('subc-library.c', library);
 const data = join(scratch, 'subc-data.txt');
 writeFileSync(data, 'disk\n');
 put('subc-data.txt', data);
+for (const [name, contents] of [
+  ['module-a.c', `static int local[] = { 20, 1 };
+static int step(int reading) { return local[0] + local[1] + reading; }
+int helper(int reading);
+int main(void) { return step(10) + helper(3); }
+`],
+  ['module-b.c', `static int local[] = { 7, 1 };
+static int step(int reading);
+int helper(int reading) { return step(reading); }
+static int step(int reading) { return local[0] + local[1] + reading; }
+`],
+  ['subc-link.s', `%include "subc-286.inc"
+%include "module-a.s"
+%include "module-b.s"
+subc_program_end:
+`],
+]) {
+  const path = join(scratch, name);
+  writeFileSync(path, contents);
+  put(name, path);
+}
 const larger = Array.from({length: 36}, (_, i) => `
 static int station${i}(int reading)
 {
@@ -83,6 +104,11 @@ const commands = [
   './subc subc-library.c > subc-library.s',
   'as -O -b -o subc-library subc-library.s',
   './subc-library',
+  './subc -c 1 module-a.c > module-a.s',
+  './subc -c 2 module-b.c > module-b.s',
+  'as -O -b -o subc-linked subc-link.s',
+  './subc-linked; test "$?" -eq 42',
+  './subc -c 1000 module-a.c; test "$?" -eq 2',
   './subc subc-invalid.c > subc-invalid.s; test "$?" -eq 1',
 ];
 const result = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image', disk, '--ram', '4M',
@@ -93,4 +119,4 @@ const largeText = result.match(/\r\n(\d+) 0 0 +subc-large\r\n/);
 assert.ok(largeText && Number(largeText[1]) > 3392, result);
 assert.match(result, /\r\nstdio: disk 0286\r\ncharacters: d k %\r\n/);
 assert.match(result, /error: subc-invalid\.c: 1: .*undeclared_name/);
-console.log(`Passed: SubC built a structure example, a ${largeText[1]}-byte executable, and a program that used stdio and the heap.`);
+console.log(`Passed: SubC built a ${largeText[1]}-byte executable, used stdio and the heap, and linked two C files with independent static symbols.`);

@@ -9,22 +9,38 @@ void cleanup(void)
     /* The caller owns the assembly output on standard output. */
 }
 
+static int module_number(char *text)
+{
+    int number = 0;
+
+    for (; *text; text++) {
+        if (*text < '0' || *text > '9' || number > 99) return 0;
+        number = number * 10 + *text - '0';
+    }
+    return number;
+}
+
 int main(int argc, char **argv)
 {
     FILE *input;
     int failed;
+    char *source;
     char platform[] = "__286BSD__=1";
 
-    if (argc != 2) {
-        fputs("usage: subc source.c\n", stderr);
+    if (argc == 2) {
+        source = argv[1];
+    } else if (argc == 4 && !strcmp(argv[1], "-c") && (Module_number = module_number(argv[2]))) {
+        source = argv[3];
+    } else {
+        fputs("usage: subc [-c module] source.c\n", stderr);
         return 2;
     }
-    input = fopen(argv[1], "r");
+    input = fopen(source, "r");
     if (!input) {
-        perror(argv[1]);
+        perror(source);
         return 1;
     }
-    program(argv[1], input, stdout, platform);
+    program(source, input, stdout, platform);
     failed = ferror(input);
     if (fclose(input) || failed || ferror(stdout) || Errors) return 1;
     return 0;

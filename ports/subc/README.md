@@ -33,15 +33,38 @@ The example prints a message and returns 42. Keep `subc-286.inc` in
 the current directory, or pass its directory to `as -I`. It is generated
 from the same shell build as the compiler and contains the worker entry
 addresses. Generated programs can call `puts` and use `argc` and `argv`.
-Compile one C source file per executable. The test suite also compiles a
-7,618-byte C source file to a native executable entirely in the guest.
-The port provides space for 320 symbols and 4 KiB of symbol names.
+The test suite compiles a 7,618-byte C source file to a native executable
+entirely in the guest. The compiler provides space for 320 symbols and
+4 KiB of symbol names in each source file.
 
 Copy the headers from `build/ia16-subc/include` to
 `/usr/local/share/subc/include` to use `<stdio.h>` and `<stdlib.h>`.
 The headers expose file streams and heap allocation through 286BSD's
 shared libc. Call `printf`, `fprintf`, and `snprintf` by name so the
 compiler can pass the number of arguments to the formatter.
+
+## Build from several C files
+
+Compile each file with a distinct module number from 1 through 999.
+
+```sh
+./subc -c 1 main.c > main.s
+./subc -c 2 helper.c > helper.s
+```
+
+Put the runtime and the generated files in an assembly source such as
+`program.s`. One C source file must define `main`.
+
+```asm
+%include "subc-286.inc"
+%include "main.s"
+%include "helper.s"
+subc_program_end:
+```
+
+Run `as -O -b -o program program.s` to combine the files and resolve
+references between them. Each module has its own static symbols, so
+two files can use the same static variable or function name.
 
 The port includes the front end and 8086 backend from the public domain
 source archive, with the CC0 notice. Archive SHA-256
