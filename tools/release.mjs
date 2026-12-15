@@ -712,6 +712,12 @@ async function packagePrograms(image, seed, names, {
   for (const name of ['egrep', 'fgrep', 'mkdep', 'pico', 'shar']) {
     cpSync('ports/' + name + '.sh', join(programs, name));
   }
+  const extraPrograms = process.env.BSD286_EXTRA_PORT_BIN_DIR;
+  if (net && extraPrograms) {
+    for (const name of readdirSync(extraPrograms)) {
+      cpSync(join(extraPrograms, name), join(programs, name), { force: false, errorOnExist: true });
+    }
+  }
   const installed = readDosPartition(disk);
   const repacked = buildImage('cf-boot', image + '.repacked', { net, split: 1, vtSwap, programs });
   transferInstalledState(repacked, seed, installed, 'build/shell-' + (net ? '' : 'at-') + 'cf-split.bin');

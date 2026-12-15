@@ -13,8 +13,13 @@ function put(name, path) {
 put('ash', program);
 const variableStress = Array.from({ length: 320 }, (_, index) =>
   `demo${index}=a_value_of_twenty_chars`).join('\n') + '\n';
+const dosHeader = '#!/bin/sh\r\n';
+// Put the following CR in the last byte of the 512-byte input buffer.
+const dosScript = dosHeader + '#' + 'x'.repeat(510 - dosHeader.length) + '\r\n' +
+  "if true\r\nthen\r\n    echo DOS script passed\r\n    echo 'literal\rCR'\r\nfi\r\n";
 for (const [name, content] of [
   ['ash-heap.sh', variableStress],
+  ['ash-dos.sh', dosScript],
   ['ash-test.sh', `for item in first second; do
     echo "loop $item"
 done
@@ -112,15 +117,18 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', 'cat /usr/src/lib/libc/process.c /usr/ash-api.c > /usr/ash-api-build.c',
   '--command', 'cc -o /usr/ash-api /usr/ash-api-build.c',
   '--command', '/usr/ash-api',
-  '--command', '/usr/ash -c "echo native Almquist shell"',
+  '--command', 'ash -c "echo native Almquist shell"',
+  '--command', 'ash -c "man -w ash"',
   '--command', '/usr/ash -c "uname -a"',
   '--command', "/usr/ash -c 'env -i PATH=/usr/bin uname -s'",
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', '/usr/ash -c "cat /usr/ash-output"',
+  '--command', '/usr/ash -c ". /usr/ash-dos.sh; echo restored input"',
   '--command', '/usr/ash /usr/ash-heap.sh; test "$?" -eq 2',
   '--check-status',
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nnative Almquist shell\r\n/);
+assert.match(output, /\r\n\/usr\/share\/man\/man1\/ash[.]1\r\n/);
 assert.match(output, /\r\nexecutable shell\r\n/);
 assert.match(output, /\r\nfirst shell\r\n/);
 assert.match(output, /\r\nsecond shell\r\n/);
@@ -131,5 +139,6 @@ assert.match(output, /\r\nloop first\r\nloop second\r\necho\r\ncommand lookup pa
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);
 assert.match(output, /\r\nplain\r\n/);
+assert.match(output, /\r\nDOS script passed\r\nliteral\rCR\r\nrestored input\r\n/);
 assert.match(output, /Out of space\r\n/);
 console.log('Passed: ash runs loops, pipelines, substitution, external commands, redirection and an exit trap.');

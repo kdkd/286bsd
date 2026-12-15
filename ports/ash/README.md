@@ -30,12 +30,20 @@ The kernel has no user signal handlers or terminal process groups.
 
 Use `make cf-ash` to build `build/cf-ash.img` with an executable at
 `/bin/sh` and the FreeBSD 2.2.8 `cat`, `env`, and `uname` in `/usr/bin`.
-Programs can launch the shell with `execve` or `execl`. The image starts
-the resident shell for console and Telnet logins. Run `man ash` for
-the executable shell's command reference.
+Run `ash -i` for an interactive shell or `man ash` for its command
+reference. The image includes a `man` command that works inside Ash.
+Programs can launch `/bin/sh` with `execve` or `execl`. Console and
+Telnet logins start the resident shell.
 
 ```sh
 make run-cf CF_NET=1 CF_RAM=4M DISK=build/cf-ash.img
+```
+
+Build and start the populated server image with the same shell and tools.
+
+```sh
+make cf-ash-server
+make run-server DISK=build/cf-server-ash.img CF_RAM=4M
 ```
 
 Copyright 1989 by Kenneth Almquist. The source distribution includes
