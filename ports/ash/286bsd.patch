@@ -20,7 +20,12 @@
  	    goto filebit;	/* true if (stat.st_mode & i) != 0 */
        case ISFILE:
  	    i = S_IFREG;
-@@ -340,14 +336,7 @@
+@@ -337,0 +334,4 @@
++      case ISEXISTS:
++	    if (fs->rcode >= 0)
++		  goto true;
++	    goto false;
+@@ -340,14 +340,7 @@
  	    sp->type = INTEGER;
  	    break;
        case NEWER:
@@ -667,10 +672,18 @@
 @@ -102 +102 @@
 -	    argv[argc - 1] = NULL;
 +	    argv[--argc] = NULL;
-@@ -105,0 +106,6 @@
+@@ -105,0 +106,10 @@
++      if (!print && argc == 2)
++	    return ap[0][0] == '\0';
++      if (!print && argc == 3 && equal(ap[0], "!"))
++	    return ap[1][0] != '\0';
 +      if (!print && argc == 4) {
 +	    if (equal(ap[1], "="))
 +		  return !equal(ap[0], ap[2]);
 +	    if (equal(ap[1], "!="))
 +		  return equal(ap[0], ap[2]);
 +      }
+--- a/bltin/unary_op
++++ b/bltin/unary_op
+@@ -12,0 +13 @@
++ISEXISTS -e	12   OP_FILE

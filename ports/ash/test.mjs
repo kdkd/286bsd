@@ -124,13 +124,17 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', 'ash -c "man -w ash"',
   '--command', "/usr/ash -c 'case ash in *[!a-z]*) exit 1;; esac; case ash- in *[!a-z]*) echo bracket-match;; *) exit 2;; esac'",
   '--command', "/usr/ash -c 'test -w = -w && [ -w != -r ] && echo option-shaped strings'",
+  '--command', "/usr/ash -c 'test -e /bin/sh && [ -e /usr ] && test ! -e /no-such-ash-file && echo existence tests'",
+  '--command', "/usr/ash -c 'test \"(\" && [ \"(\" ] && test ! \"\" && echo single-operand tests'",
   '--command', '/usr/ash -c "uname -a"',
   '--command', "/usr/ash -c 'env -i PATH=/usr/bin uname -s'",
   '--command', "/usr/ash -c 'echo unit286 | sed \"s/[0-9][0-9]*/[&]/\"'",
   '--command', "/usr/ash -c 'echo grep286 | grep -Ex \"grep[0-9]+\"'",
+  '--command', "/usr/ash -c 'echo one two three | wc -w'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', '/usr/ash /usr/ash-case.sh',
+  '--command', "/usr/ash -c 'cat /usr/ash-output | grep -x plain | wc -l'",
   '--command', '/usr/ash -c "cat /usr/ash-output"',
   '--command', '/usr/ash -c ". /usr/ash-dos.sh; echo restored input"',
   '--command', '/usr/ash /usr/ash-heap.sh; test "$?" -eq 2',
@@ -140,6 +144,8 @@ assert.match(output, /\r\nnative Almquist shell\r\n/);
 assert.match(output, /\r\n\/usr\/share\/man\/man1\/ash[.]1\r\n/);
 assert.match(output, /\r\nbracket-match\r\n/);
 assert.match(output, /\r\noption-shaped strings\r\n/);
+assert.match(output, /\r\nexistence tests\r\n/);
+assert.match(output, /\r\nsingle-operand tests\r\n/);
 assert.match(output, /\r\nexecutable shell\r\n/);
 assert.match(output, /\r\nfirst shell\r\n/);
 assert.match(output, /\r\nsecond shell\r\n/);
@@ -148,8 +154,10 @@ assert.match(output, /\r\n286BSD at286 ([0-9.]+) 286BSD \1 #0: AT GENERIC i286\r
 assert.match(output, /\r\n286BSD\r\n/);
 assert.match(output, /\r\nunit\[286\]\r\n/);
 assert.match(output, /\r\ngrep286\r\n/);
+assert.match(output, /\r\n +3\r\n/);
 assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
 assert.match(output, /\r\nlarge case passed\r\n/);
+assert.match(output, /wc -l'\r\n +1\r\n/);
 assert.match(output, /\r\nloop first\r\nloop second\r\necho\r\ncommand lookup passed\r\npipe 286\r\ncommand substitution passed\r\n/);
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);
 assert.match(output, /\r\n\/usr\r\nexit trap\r\n/);

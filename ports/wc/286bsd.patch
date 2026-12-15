@@ -1,0 +1,23 @@
+--- a/wc.c
++++ b/wc.c
+@@ -117 +117 @@
+-			(void)printf(" %7ld", tlinect);
++			(void)printf(" %7lu", tlinect);
+@@ -119 +119 @@
+-			(void)printf(" %7ld", twordct);
++			(void)printf(" %7lu", twordct);
+@@ -121 +121 @@
+-			(void)printf(" %7ld", tcharct);
++			(void)printf(" %7lu", tcharct);
+@@ -137 +137 @@
+-	u_char buf[MAXBSIZE];
++	u_char buf[DEV_BSIZE];
+@@ -156 +156 @@
+-			while ((len = read(fd, buf, MAXBSIZE))) {
++			while ((len = read(fd, buf, DEV_BSIZE))) {
+@@ -187 +187 @@
+-				(void)printf(" %7qu", sb.st_size);
++				(void)printf(" %7lu", sb.st_size);
+@@ -196 +196 @@
+-word:	for (gotsp = 1; (len = read(fd, buf, MAXBSIZE));) {
++word:	for (gotsp = 1; (len = read(fd, buf, DEV_BSIZE));) {

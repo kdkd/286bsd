@@ -13,6 +13,11 @@ arithmetic. The AT reset follows the keyboard-controller path of
 FreeBSD's `cpu_reset()`.
 The packaged `bcd` retains the original 48-column card layout and
 punch patterns from FreeBSD 2.2.8.
+
+The optional Ash images run FreeBSD 2.2.8 `wc` with 512-byte input
+blocks and 32-bit counters. Its `-c` path uses the size from `fstat`
+for regular files. [FreeBSD 2.2.8 wc source](https://cgit.freebsd.org/src/tree/usr.bin/wc/wc.c?id=8eb115465a9db8d2a05eaf5244d6e5e8a54087c2)
+
 The optional [Wumpus port](../ports/wump/README.md) runs the FreeBSD 2.2.8
 cave game from a split CF image with extended memory.
 The packaged `pig` adapts the original text filter for the native compiler.

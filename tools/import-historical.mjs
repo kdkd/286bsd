@@ -59,6 +59,8 @@ const paths = [
   'usr.bin/uniq/uniq.c',
   'usr.bin/wall/wall.c',
   'usr.bin/wall/ttymsg.c',
+  'usr.bin/wc/wc.1',
+  'usr.bin/wc/wc.c',
   'lib/libc/string/strlen.c',
   'lib/libc/string/strcmp.c',
   'lib/libc/stdio/fputs.c',

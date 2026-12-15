@@ -1026,4 +1026,9 @@ The native `grep` counted 128 matches in a 15,552-byte file. With
 one byte at a time took 12.24 seconds on the same input. Ash ran the
 installed `/usr/local/bin/grep` in a pipeline over Telnet.
 
+With FreeBSD 2.2.8 `wc` installed, Ash ran a three-stage pipeline from
+`printf` through `grep` to `wc -l`. It counted one line in 1.47 seconds.
+The `wc -c` fast path reported all 36,466 bytes in the installed BSD
+`sed` executable.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
