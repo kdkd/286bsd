@@ -20,8 +20,7 @@ cc_switch:
     jc cc_switch_entry_error
     call cc_right_paren
     jc cc_switch_entry_error
-    mov bx, U(token_open)
-    call cc_token
+    cc_match_token token_open
     jc cc_switch_entry_error
     call cc_room
     jc cc_switch_entry_error
@@ -37,14 +36,11 @@ cc_switch:
     mov [bx+SWITCH_COUNT], ax
     stosw
 .body:
-    mov bx, U(token_close)
-    call cc_token
+    cc_match_token token_close
     jnc .dispatch
-    mov bx, U(cc_case_token)
-    call cc_token
+    cc_match_token cc_case_token
     jnc .case
-    mov bx, U(cc_default_token)
-    call cc_token
+    cc_match_token cc_default_token
     jnc .default
     call cc_statement
     jc .bad
@@ -57,8 +53,7 @@ cc_switch:
 %endif
     jc .bad
     push ax
-    mov bx, U(cc_colon_token)
-    call cc_token
+    cc_match_token cc_colon_token
     pop ax
     jc .bad
     mov bx, [U(cc_switch_base)]
@@ -79,8 +74,7 @@ cc_switch:
     inc word [bx+SWITCH_COUNT]
     jmp .body
 .default:
-    mov bx, U(cc_colon_token)
-    call cc_token
+    cc_match_token cc_colon_token
     jc .bad
     mov bx, [U(cc_switch_base)]
     cmp word [bx+SWITCH_DEFAULT], 0

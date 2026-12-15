@@ -1780,6 +1780,32 @@ async function checkArrayInitializers(command) {
   await command('/spool/array-init', prompt);
   await command('echo $?', '\r\n73\r\n');
   console.log('Passed: string array initializers preserve embedded bytes, zero-fill the tail and accept a string without room for its terminator.');
+  const macroString = String.raw`#define TEXT "a\000b"`;
+  await command('write ' + source + ' ' + macroString, prompt);
+  for (const line of [
+    'char global[] = TEXT; char padded[6] = TEXT;',
+    'int main(void) { char local[] = TEXT; char exact[3] = TEXT;',
+    'if (sizeof(TEXT)!=4 || sizeof(global)!=4 || sizeof(local)!=4) return 1;',
+    "if (global[0]!='a' || global[1] || global[2]!='b' || global[3]) return 2;",
+    "if (local[0]!='a' || local[1] || local[2]!='b' || local[3]) return 3;",
+    "if (exact[0]!='a' || exact[1] || exact[2]!='b' || padded[5]) return 4;",
+    'return 75; }',
+  ]) {
+    await command('append ' + source + ' ' + line, prompt);
+  }
+  await command('cc -o /spool/array-init ' + source, 'cc: wrote /spool/array-init');
+  await command('/spool/array-init', prompt);
+  await command('echo $?', '\r\n75\r\n');
+  for (const invalid of [
+    'char bytes[2] = TEXT; int main(void) { return 0; }',
+    'int main(void) { char bytes[2] = TEXT; return 0; }',
+  ]) {
+    await command('write ' + source + ' ' + macroString, prompt);
+    await command('append ' + source + ' ' + invalid, prompt);
+    await command('cc -o /spool/array-init ' + source, 'unsupported syntax');
+    await command('echo $?', '\r\n1\r\n');
+  }
+  console.log('Passed: string macros initialize global and local byte arrays and retain their full size.');
   const mixed = [
     'int main(void) {',
     'int a[2]={3}, value=a[0]+4, *q=a, b[2]={value,8};',

@@ -169,8 +169,7 @@ cc_execv_expression:
     cmp byte [U(cc_has_args)], 0
     je .vector
     push si
-    mov bx, U(token_argv)
-    call cc_token
+    cc_match_token token_argv
     jc .pointer
     call skip_spaces
     cmp byte [si], ')'
@@ -874,8 +873,7 @@ cc_pointer_term:
     call cc_find_builtin
     jnc .library_function
 %endif
-    mov bx, U(token_address)
-    call cc_token
+    cc_match_token token_address
     jnc .indexed
 %ifdef CF_COMMAND_OVERLAYS
     push si

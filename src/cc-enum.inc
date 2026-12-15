@@ -7,8 +7,7 @@
 ; a brace after the keyword or after its optional tag.
 cc_enum_definition:
     push si
-    mov bx, U(token_enum)
-    call cc_token
+    cc_match_token token_enum
     jc .ordinary
     call skip_spaces
     cmp byte [si], '{'
@@ -69,8 +68,7 @@ cc_enum_body:
     call cc_enum_record
     jc .bad
     push bx
-    mov bx, U(token_equals)
-    call cc_token
+    cc_match_token token_equals
     jc .automatic
     call cc_constant_expression
     jc .bad_value

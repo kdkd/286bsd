@@ -425,8 +425,7 @@ cc_factor:
     cmp byte [si], 39
     je .character
 %ifdef CF_COMMAND_OVERLAYS
-    mov bx, U(token_sizeof)
-    call cc_token
+    cc_match_token token_sizeof
     jnc .sizeof
 %endif
     push si
@@ -434,23 +433,17 @@ cc_factor:
     jnc .constant
     pop si
 %ifndef CF_COMMAND_OVERLAYS
-    mov bx, U(token_atoi)
-    call cc_token
+    cc_match_token token_atoi
     jnc .atoi
-    mov bx, U(token_strlen)
-    call cc_token
+    cc_match_token token_strlen
     jnc .strlen
-    mov bx, U(token_strcmp)
-    call cc_token
+    cc_match_token token_strcmp
     jnc cc_strcmp
-    mov bx, U(token_fputs)
-    call cc_token
+    cc_match_token token_fputs
     jnc cc_fputs_expression
-    mov bx, U(token_putchar)
-    call cc_token
+    cc_match_token token_putchar
     jnc cc_putchar_expression
-    mov bx, U(token_sleep)
-    call cc_token
+    cc_match_token token_sleep
     jnc cc_sleep_expression
 %endif
 %ifdef CF_COMMAND_OVERLAYS
@@ -467,11 +460,9 @@ cc_factor:
 %endif
     cmp byte [U(cc_has_args)], 0
     je .local
-    mov bx, U(token_argv)
-    call cc_token
+    cc_match_token token_argv
     jnc cc_argv_character
-    mov bx, U(token_argc)
-    call cc_token
+    cc_match_token token_argc
     jc .local
     mov ax, W(worker_argc)
     jmp .read
@@ -786,8 +777,7 @@ cc_sizeof_type:
     jnc .word_type
     call cc_char_type
     jnc .character
-    mov bx, U(token_void)
-    call cc_token
+    cc_match_token token_void
     jc cc_sizeof_value
     xor ax, ax
     jmp .pointer
@@ -821,6 +811,10 @@ cc_sizeof_value:
     pop bx
     jnc .word
     mov si, bx
+    call cc_string_macro
+    jc .identifier
+    ret
+.identifier:
     call cc_identifier
     jc .invalid
     call cc_lookup
@@ -880,8 +874,7 @@ cc_sizeof_value:
     call cc_pp_descend
     pop di
     jc .index_error
-    mov bx, U(token_rbracket)
-    call cc_token
+    cc_match_token token_rbracket
     jc .index_error
     popf
     jmp .width
@@ -1095,8 +1088,7 @@ cc_declare:
 %endif
     call cc_identifier
     jc .done
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     jnc cc_declare_int_array
     call cc_register_local
     jc .done
@@ -1363,8 +1355,7 @@ cc_compound_ops:
 
 cc_local_equals:
     push ax
-    mov bx, U(token_equals)
-    call cc_token
+    cc_match_token token_equals
     pop ax
     ret
 

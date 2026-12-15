@@ -147,8 +147,10 @@ macro definitions into a 204-byte table. Alongside the two built-in
 definitions, it can hold 26 one-letter and eight two-letter names, or
 nine 15-character names. Macros from included headers share that space.
 Put macro definitions before C
-declarations. Use integer constants for expressions and array bounds,
-or string constants where a character pointer is expected.
+declarations. Use integer constants for expressions and array bounds.
+String macros work as character pointers, byte-array initializers, and
+operands of `sizeof`. The size includes any embedded NUL bytes and the
+terminating NUL.
 On that shell, a final unquoted `&` backgrounds a native command with
 arguments. Use `jobs` and `wait PID` to check the job and its exit status.
 On CF builds, `man cc`, `man sh`, and `man intro` load their entries

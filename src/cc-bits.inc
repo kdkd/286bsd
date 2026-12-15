@@ -50,8 +50,7 @@ cc_ternary_arms:
     push bx
     call cc_expression
     jc .discard
-    mov bx, U(cc_colon_token)
-    call cc_token
+    cc_match_token cc_colon_token
     jc .discard
     pop bx
     call cc_else_jump

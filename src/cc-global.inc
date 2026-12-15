@@ -101,8 +101,7 @@ cc_define_global:
     xor ax, ax
     mov ARRAY_LENGTH(bx), ax
     push bx
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     pop bx
     jnc .array
     mov cx, 2
@@ -192,16 +191,19 @@ cc_define_global_array:
     xor ax, ax
     rep stosb
     pop di
-    mov bx, U(token_rbracket)
-    call cc_token
+    cc_match_token token_rbracket
     jc .error
     call cc_local_equals
     jc .ready
     call skip_spaces
     cmp byte [si], '"'
     je .string
-    mov bx, U(token_open)
-    call cc_token
+    cmp byte [U(cc_array_type)], 0
+    jne .list
+    call cc_string_macro
+    jnc .copy_string
+.list:
+    cc_match_token token_open
     jc .error
 .element:
     cmp word [U(cc_init_remaining)], 0
@@ -237,6 +239,15 @@ cc_define_global_array:
     dec ax                   ; A full byte array can omit the final NUL.
     cmp ax, [U(cc_global_end)]
     ja .error
+    jmp .ready
+.copy_string:
+    call cc_string_initializer_size
+    jc .error
+    mov cx, ax
+    push si
+    mov si, dx
+    rep movsb
+    pop si
 .ready:
     pop di
     clc

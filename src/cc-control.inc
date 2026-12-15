@@ -9,8 +9,7 @@
 
 cc_block:
 .next:
-    mov bx, U(token_close)
-    call cc_token
+    cc_match_token token_close
     jnc .done
     call cc_statement
     jnc .next
@@ -21,8 +20,7 @@ cc_statement:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_register_hint
     jnc .storage
-    mov bx, U(token_auto)
-    call cc_token
+    cc_match_token token_auto
     jc .ordinary_type
 .storage:
     call cc_integer_type
@@ -103,8 +101,7 @@ cc_statement:
     call cc_control_body
     jc .error
     push bx
-    mov bx, U(token_else)
-    call cc_token
+    cc_match_token token_else
     jc .no_else
     pop bx
     call cc_else_jump
@@ -229,8 +226,7 @@ cc_do_statement:
     pop bx
     push dx
     call cc_patch
-    mov bx, U(token_while)
-    call cc_token
+    cc_match_token token_while
     jc .discard_body
     call cc_control_test
     jc .discard_body

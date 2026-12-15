@@ -20,8 +20,7 @@ cc_declare_array:
     mov byte [U(cc_array_type)], 0
     call cc_identifier
     jc cc_array_error
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     jc cc_array_error
     jmp cc_array_declared
 %endif
@@ -107,8 +106,7 @@ cc_array_declared:
 %ifdef CF_COMMAND_OVERLAYS
     push bx
 %endif
-    mov bx, U(token_rbracket)
-    call cc_token
+    cc_match_token token_rbracket
 %ifdef CF_COMMAND_OVERLAYS
     pop bx
 %endif
@@ -137,16 +135,19 @@ cc_array_size:
     call cc_local_equals
     jc .done
     call skip_spaces
-    cmp byte [si], '"'
-    jne .list
+    cmp byte [si], '{'
+    je .list
     cmp byte [U(cc_array_type)], 0
     jne .error
+    cmp byte [si], '"'
+    jne .macro
     call cc_sizeof_value.string
     jmp .done
+.macro:
+    call cc_string_macro
+    jmp .done
 .list:
-    mov bx, U(token_open)
-    call cc_token
-    jc .done
+    inc si
     call cc_array_count_items
     jmp .done
 .error:
@@ -232,8 +233,12 @@ cc_array_initialize:
     call skip_spaces
     cmp byte [si], '"'
     je .string
-    mov bx, U(token_open)
-    call cc_token
+    cmp byte [U(cc_init_width)], 0
+    jne .list
+    call cc_string_macro
+    jnc .copy_string
+.list:
+    cc_match_token token_open
     jc .bad
 .element:
     cmp word [U(cc_init_remaining)], 0
@@ -294,12 +299,9 @@ cc_array_initialize:
     jc .bad
     add ax, U(literal_buffer)
     sub ax, dx
-    cmp ax, [U(cc_init_remaining)]
-    jbe .copy
-    dec ax                    ; A character array may omit the final NUL.
-    cmp ax, [U(cc_init_remaining)]
-    jne .bad
-.copy:
+.copy_string:
+    call cc_string_initializer_size
+    jc .bad
     mov cx, ax
     sub [U(cc_init_remaining)], ax
     call cc_room
@@ -316,6 +318,17 @@ cc_array_initialize:
     mov ax, 0xa4f3             ; rep movsb
     stosw
     jmp .zero_rest
+
+; The terminating NUL may be omitted when the characters fill the array.
+cc_string_initializer_size:
+    cmp ax, [U(cc_init_remaining)]
+    jbe .ready
+    dec ax
+    cmp [U(cc_init_remaining)], ax
+    ret
+.ready:
+    clc
+    ret
 
 ; Set the runtime destination and the byte count for a string operation.
 cc_init_array_span:
@@ -485,8 +498,7 @@ cc_array_write:
 %ifdef CF_EXTENDED_IO
     push bx
 %endif
-    mov bx, U(token_equals)
-    call cc_token
+    cc_match_token token_equals
 %ifdef CF_COMMAND_OVERLAYS
     mov al, 0x88              ; mov [element], al or ax
     jnc .operation
@@ -615,16 +627,14 @@ cc_array_index:
 %ifdef CF_EXTENDED_IO
     push bx
 %endif
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     jc CC_ARRAY_VALUE_ERROR
 %ifdef CF_COMMAND_OVERLAYS
     push di
 %endif
     call cc_expression
     jc CC_INDEX_ERROR
-    mov bx, U(token_rbracket)
-    call cc_token
+    cc_match_token token_rbracket
     jc CC_INDEX_ERROR
     call cc_room
     jc CC_INDEX_ERROR

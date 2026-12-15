@@ -17,15 +17,12 @@ cc_slot_type cc_byte_symbol, cc_byte_slots
 cc_char_type:
     push si
     call cc_type_qualifiers
-    mov bx, U(token_unsigned)
-    call cc_token
+    cc_match_token token_unsigned
     call cc_type_qualifiers
-    mov bx, U(token_char)
-    call cc_token
+    cc_match_token token_char
     jnc .done
     ; FILE has no exposed members. A FILE pointer uses the scalar pointer ABI.
-    mov bx, U(token_FILE)
-    call cc_token
+    cc_match_token token_FILE
 .done:
     jmp cc_type_end
 
@@ -36,8 +33,7 @@ cc_declare_next_char:
     jnc cc_declare_pointer
     call cc_identifier
     jc cc_declare_pointer_error
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     jnc .array
     call cc_register_local
     jc cc_declare_pointer_error
@@ -52,8 +48,7 @@ cc_declare_next_char:
 cc_declare_pointer:
     call cc_identifier
     jc cc_declare_pointer_error
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     jc .register
     cmp byte [U(cc_declare_word)], 0
     jne cc_declare_pointer_error
@@ -169,8 +164,7 @@ cc_pointer_choice:
     call cc_pointer_value
     jc .discard
     pushf
-    mov bx, U(cc_colon_token)
-    call cc_token
+    cc_match_token cc_colon_token
     pop ax
     pop bx
     jc .done
@@ -229,13 +223,11 @@ cc_pointer_index:
     call cc_word_symbol
     pushf
     push ax
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     jc .error
     call cc_expression
     jc .error
-    mov bx, U(token_rbracket)
-    call cc_token
+    cc_match_token token_rbracket
     jc .error
     call cc_room
     jc .error
@@ -346,8 +338,7 @@ cc_write_pointee:
     jc .error
     mov al, 0x56               ; push si
     stosb
-    mov bx, U(token_equals)
-    call cc_token
+    cc_match_token token_equals
     jnc .value
     call cc_compound_opcode
     jc .error

@@ -137,8 +137,7 @@ cc_pp_line:
     mov byte [U(cc_pp_code)], 1
     jmp .keep
 .alias:
-    mov bx, U(token_typedef)
-    call cc_token
+    cc_match_token token_typedef
     jc .early_invalid
     call cc_define_alias
     jc .early_invalid
@@ -146,13 +145,11 @@ cc_pp_line:
 .other_directive:
     cmp byte [U(cc_pp_disabled)], 0
     jne .dropped
-    mov bx, U(cc_pp_error)
-    call cc_token
+    cc_match_token cc_pp_error
     jnc .error_message
     cmp byte [U(cc_pp_in_header)], 0
     jne .early_invalid
-    mov bx, U(cc_pp_include_token)
-    call cc_token
+    cc_match_token cc_pp_include_token
     jc .keep
     call skip_spaces
     cmp byte [si], '"'
@@ -455,11 +452,9 @@ cc_pp_unary:
     je .nested
     cmp al, '~'
     je .nested
-    mov bx, U(token_sizeof)
-    call cc_token
+    cc_match_token token_sizeof
     jnc .sizeof
-    mov bx, U(cc_pp_defined)
-    call cc_token
+    cc_match_token cc_pp_defined
     jnc .defined
     push si
     mov al, [U(cc_pp_skip_value)]

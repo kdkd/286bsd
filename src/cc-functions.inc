@@ -55,8 +55,7 @@ cc_define_helper:
     jc .error
     call cc_right_paren
     jnc .frame
-    mov bx, U(token_void)
-    call cc_token
+    cc_match_token token_void
     jnc .finish_parameters
     cc_parse_parameter
     jc .error
@@ -127,8 +126,7 @@ cc_define_helper:
     jc .error
     call cc_right_paren
     jnc .signature
-    mov bx, U(token_void)
-    call cc_token
+    cc_match_token token_void
     jnc .finish_parameters
     push si
     call cc_parameter_base

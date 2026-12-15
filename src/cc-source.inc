@@ -381,11 +381,19 @@ cc_define_macro:
 .value_start:
     cmp byte [si], '"'
     jne .number
+    add word [U(literal_used)], 2
     inc si
     push bx
     call cc_literal
     pop bx
     jc .discard
+    ; Retain the decoded length, including its terminating NUL.
+    push di
+    mov di, dx
+    sub ax, di
+    add ax, U(literal_buffer)
+    mov [di-2], ax
+    pop di
     mov ax, dx
     mov dl, 1
     jmp .end
@@ -539,8 +547,9 @@ cc_lookup_macro:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-; Return the local literal address for a defined string constant.
+; Return the literal address in DX and its byte length in AX.
 cc_string_macro:
+    push si
     call cc_macro_identifier
     jc .missing
     call cc_lookup_macro
@@ -548,9 +557,13 @@ cc_string_macro:
     cmp byte [bx+CC_MACRO_KIND], 1
     jne .missing
     mov dx, [bx+CC_MACRO_VALUE]
+    mov bx, dx
+    mov ax, [bx-2]
+    add sp, 2
     clc
     ret
 .missing:
+    pop si
     stc
     ret
 %endif

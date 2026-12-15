@@ -121,7 +121,8 @@ await run(async command => {
   await command('srcmount', /Mounted read-only/);
   const after = await command('cksum /usr/src/ports/extra/httpd.c', checksum);
   assert.equal(after.match(checksum)[1], source);
-  await command('write /tmp/slot.c int main(void){return 27;}');
+  await command('write /tmp/slot.c #define TAG "AT"');
+  await command("append /tmp/slot.c char tag[] = TAG; int main(void){return sizeof(TAG)==3 && tag[1]=='T' ? 27 : 1;}");
   await command('cc -o /tmp/slot /tmp/slot.c', /cc: wrote/, 90000);
   await command('/tmp/slot');
   await command('echo $?', /\r\n27\r\n/);

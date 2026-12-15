@@ -1,6 +1,16 @@
 %define CC_NAMED_PREFIX 5
 ; Compile the small C dialect to a flat 80286 program.
 %include "cc-layout.inc"
+; The overlay keeps each token address immediately after its call.
+%macro cc_match_token 1
+%ifdef CF_COMMAND_OVERLAYS
+    call cc_inline_token
+    dw U(%1)
+%else
+    mov bx, U(%1)
+    call cc_token
+%endif
+%endmacro
 %ifdef CF_COMMAND_OVERLAYS
     %define CC_IDENT_BYTES 16
     %define CC_LINE_MARKER 1
@@ -140,8 +150,7 @@ cc_options_entry:
     mov [U(cc_has_args)], al
 %endif
 .include:
-    mov bx, U(token_include)
-    call cc_token
+    cc_match_token token_include
     jc .define
     call cc_open_header
     jc .syntax
@@ -153,8 +162,7 @@ cc_options_entry:
     say newline
     jmp ok
 %else
-    mov bx, U(cc_define_token)
-    call cc_token
+    cc_match_token cc_define_token
     jc .main
     call cc_define_macro
     jc .syntax
@@ -277,8 +285,7 @@ cc_translation_unit:
 %ifdef CF_COMMAND_OVERLAYS
     call skip_spaces
     jz .end
-    mov bx, U(token_typedef)
-    call cc_token
+    cc_match_token token_typedef
     jc .declaration
     call cc_define_alias
     jnc cc_translation_unit
@@ -288,8 +295,7 @@ cc_translation_unit:
     jc .enum_done
     test ax, ax
     jnz .enum
-    mov bx, U(cc_static_token)
-    call cc_token
+    cc_match_token cc_static_token
     xor ax, ax
     mov [U(cc_has_args)], al
     mov [U(cc_pointer_slots)], ax
@@ -318,8 +324,7 @@ cc_translation_unit:
     jmp .helper_result
 .integer_name:
 %endif
-    mov bx, U(token_main)
-    call cc_token
+    cc_match_token token_main
     jnc .entry
 %ifdef CF_COMMAND_OVERLAYS
     push si
@@ -346,8 +351,7 @@ cc_translation_unit:
     ret
 .main_name:
 %ifdef CF_COMMAND_OVERLAYS
-    mov bx, U(token_void)
-    call cc_token
+    cc_match_token token_void
     mov dl, CC_FUNC_RET_VOID
     jnc .helper_result
     call cc_char_type
@@ -356,8 +360,7 @@ cc_translation_unit:
     jc .char_global
     mov dl, CC_FUNC_RET_POINTER
 .helper_result:
-    mov bx, U(token_main)
-    call cc_token
+    cc_match_token token_main
     jnc .invalid
     mov [U(cc_return_type)], dl
     jmp .helper
@@ -369,8 +372,7 @@ cc_translation_unit:
     ret
 .implicit_int:
 %endif
-    mov bx, U(token_main)
-    call cc_token
+    cc_match_token token_main
 %ifdef CF_COMMAND_OVERLAYS
     jc .helper
 %else
@@ -418,8 +420,7 @@ cc_translation_unit:
     ret
 
 cc_function_body:
-    mov bx, U(token_open)
-    call cc_token
+    cc_match_token token_open
     jc .done
     call cc_block
     jc .done
@@ -478,8 +479,7 @@ cc_return_code:
     ret
 
 cc_parameters:
-    mov bx, U(token_void)
-    call cc_token
+    cc_match_token token_void
     jnc .close
     call cc_right_paren
     jnc .done
@@ -513,15 +513,13 @@ cc_parameters:
     jc .done
     call .integer
     jc .done
-    mov bx, U(token_argc)
-    call cc_token
+    cc_match_token token_argc
     jc .done
     call cc_semi
     jc .done
     call .argv_type
     jc .done
-    mov bx, U(token_argv)
-    call cc_token
+    cc_match_token token_argv
     jc .done
     call cc_semi
     jc .done
@@ -561,11 +559,9 @@ cc_parameters:
     jc .done
     jmp cc_declarator_star
 %else
-    mov bx, U(token_char)
-    call cc_token
+    cc_match_token token_char
     jc .done
-    mov bx, U(token_star)
-    call cc_token
+    cc_match_token token_star
     jc .done
     jmp cc_token
 %endif
@@ -603,8 +599,7 @@ cc_fputs_expression:
     jc cc_call_error
     call cc_comma
     jc cc_call_error
-    mov bx, U(token_stdout)
-    call cc_token
+    cc_match_token token_stdout
     jc cc_call_error
     call cc_right_paren
     jc cc_call_error
@@ -716,8 +711,7 @@ cc_string_start:
 cc_string_arg:
     call cc_room
     jc .bad
-    mov bx, U(token_quote)
-    call cc_token
+    cc_match_token token_quote
     jc .argument
 %ifdef CF_COMMAND_OVERLAYS
     call cc_literal
@@ -783,18 +777,15 @@ cc_string_arg:
     cmp byte [U(cc_has_args)], 0
     je .bad
 %ifdef CF_EXTENDED_IO
-    mov bx, U(token_address)
-    call cc_token
+    cc_match_token token_address
     jnc .address
 %endif
-    mov bx, U(token_argv)
-    call cc_token
+    cc_match_token token_argv
     jc .bad
     jmp cc_argv_pointer
 %ifdef CF_EXTENDED_IO
 .address:
-    mov bx, U(token_argv)
-    call cc_token
+    cc_match_token token_argv
     jc .bad
     call cc_argv_pointer
     jc .bad
@@ -818,8 +809,7 @@ cc_emit_string_address equ cc_string_arg.emit_address
 
 ; Parse argv[expression]. Unused and out-of-range entries point at a NUL.
 cc_argv_pointer:
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     jc .invalid
     push si
     call cc_number
@@ -827,8 +817,7 @@ cc_argv_pointer:
     cmp ax, EXEC_ARG_COUNT
     jae .indexed
     push ax
-    mov bx, U(token_rbracket)
-    call cc_token
+    cc_match_token token_rbracket
     pop dx
     jc .indexed
     add sp, 2
@@ -846,8 +835,7 @@ cc_argv_pointer:
     pop si
     call cc_expression
     jc .invalid
-    mov bx, U(token_rbracket)
-    call cc_token
+    cc_match_token token_rbracket
     jc .invalid
     mov bx, U(cc_argv_index_code)
     mov cx, cc_argv_index_end-cc_argv_index_code
@@ -878,8 +866,7 @@ cc_argv_character:
     jmp cc_argv_char_emit
 cc_argv_subscript:
 %endif
-    mov bx, U(token_lbracket)
-    call cc_token
+    cc_match_token token_lbracket
     jc cc_argv_character_error
     call cc_room
     jc cc_argv_character_error
@@ -887,8 +874,7 @@ cc_argv_subscript:
     stosb
     call cc_expression
     jc cc_argv_character_error
-    mov bx, U(token_rbracket)
-    call cc_token
+    cc_match_token token_rbracket
 %ifdef CF_EXTENDED_IO
     ret
 cc_argv_char_emit:
@@ -1113,6 +1099,18 @@ cc_token:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; Read the token address after a call and resume after the address.
+cc_inline_token:
+    push bp
+    mov bp, sp
+    mov bx, [bp+2]
+    add word [bp+2], 2
+    mov bx, [cs:bx]
+    pop bp
+    jmp cc_token
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
 cc_register_hint:
     mov bx, U(token_register)
     jmp cc_token
@@ -1125,8 +1123,7 @@ cc_type_qualifiers:
     call skip_spaces
     cmp word [si], 'co'
     jne .done
-    mov bx, U(token_const)
-    call cc_token
+    cc_match_token token_const
     jnc cc_type_qualifiers
 .done:
     clc
@@ -1140,8 +1137,7 @@ cc_type_end:
     ret
 
 cc_declarator_star:
-    mov bx, U(token_star)
-    call cc_token
+    cc_match_token token_star
     jnc cc_type_qualifiers
     ret
 %endif
@@ -1153,38 +1149,26 @@ cc_integer_type:
     call .word
     jmp cc_type_end
 .word:
-%endif
-    mov bx, U(token_int)
-    call cc_token
+    mov bx, U(cc_word_types)
+    push dx
+    xor dx, dx                ; No value field follows each spelling.
+    call cc_find_token_stride
+    pop dx
     jnc .done
-    mov bx, U(token_off_t)
-%ifdef CF_COMMAND_OVERLAYS
-    call cc_token
-    jnc .done
-    mov bx, U(token_ssize_t)
-    call cc_token
-    jnc .done
-    mov bx, U(token_size_t)
-    call cc_token
-    jnc .done
-    mov bx, U(token_pid_t)
-    call cc_token
-    jnc .done
-    mov bx, U(token_short)
-    call cc_token
+    cc_match_token token_short
     jnc .optional_int
-    mov bx, U(token_signed)
-    call cc_token
+    cc_match_token token_signed
     jc .enum
     call cc_type_qualifiers
-    mov bx, U(token_short)
-    call cc_token
+    cc_match_token token_short
 .optional_int:
     call cc_type_qualifiers
-    mov bx, U(token_int)
-    call cc_token
+    cc_match_token token_int
     clc
 %else
+    cc_match_token token_int
+    jnc .done
+    mov bx, U(token_off_t)
     jmp cc_token
 %endif
 .done:
@@ -1192,8 +1176,7 @@ cc_integer_type:
 %ifdef CF_COMMAND_OVERLAYS
 .enum:
     push si
-    mov bx, U(token_enum)
-    call cc_token
+    cc_match_token token_enum
     jc .alias
     call cc_find_enum_tag
     jc .alias
@@ -1456,13 +1439,18 @@ cc_headers:
 %ifdef CF_COMMAND_OVERLAYS
 %include "cc-pointer.inc"
 %endif
+%ifdef CF_COMMAND_OVERLAYS
+cc_word_types:
 token_int db "int",0
 token_off_t db "off_t",0
-%ifdef CF_COMMAND_OVERLAYS
 token_ssize_t db "ssize_t",0
 token_size_t db "size_t",0
 token_pid_t db "pid_t",0
+    db 0
 token_short db "short",0
+%else
+token_int db "int",0
+token_off_t db "off_t",0
 %endif
 token_char db "char",0
 %ifdef CF_COMMAND_OVERLAYS
