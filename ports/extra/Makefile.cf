@@ -5,7 +5,7 @@ all: shared $(B)/pax $(B)/stat $(B)/tar $(B)/untar
 server: $(B)/cron $(B)/syslogd $(B)/fetch $(B)/nc $(B)/telnet
 shared: buildworld $(B)/diff $(B)/du patch texttools
 texttools: $(B)/awk $(B)/comm $(B)/getconf $(B)/hd $(B)/install $(B)/look $(B)/tsort $(B)/tput $(B)/yes encoding
-encoding: $(B)/gzip $(B)/unexpand $(B)/uudecode
+encoding: $(B)/unexpand $(B)/uudecode
 /spool/bin/awk: $(S)/awk.c
 /spool/bin/dd: $(S)/dd-cf.c
 /spool/bin/comm: $(S)/comm.c
@@ -16,7 +16,6 @@ encoding: $(B)/gzip $(B)/unexpand $(B)/uudecode
 	make -f $(S)/Makefile.fetch $@
 /spool/bin/ftpget: $(S)/ftpget.c
 /spool/bin/getconf: $(S)/getconf.c
-/spool/bin/gzip: $(S)/gzip.c
 /spool/bin/hd: $(S)/hd.c
 /spool/bin/install: $(S)/install.c
 /spool/bin/look: $(S)/look.c
