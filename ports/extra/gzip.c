@@ -4,11 +4,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static unsigned char crc_table[] =
-    "\x00\x00\x00\x00\x64\x10\xb7\x1d\xc8\x20\x6e\x3b\xac\x30\xd9\x26"
-    "\x90\x41\xdc\x76\xf4\x51\x6b\x6b\x58\x61\xb2\x4d\x3c\x71\x05\x50"
-    "\x20\x83\xb8\xed\x44\x93\x0f\xf0\xe8\xa3\xd6\xd6\x8c\xb3\x61\xcb"
-    "\xb0\xc2\x64\x9b\xd4\xd2\xd3\x86\x78\xe2\x0a\xa0\x1c\xf2\xbd\xbd";
+static int crc_words[32] = {
+    0x0000, 0x1064, 0x20c8, 0x30ac, 0x4190, 0x51f4, 0x6158, 0x713c,
+    0x8320, 0x9344, 0xa3e8, 0xb38c, 0xc2b0, 0xd2d4, 0xe278, 0xf21c,
+    0x0000, 0x1db7, 0x3b6e, 0x26d9, 0x76dc, 0x6b6b, 0x4db2, 0x5005,
+    0xedb8, 0xf00f, 0xd6d6, 0xcb61, 0x9b64, 0x86d3, 0xa00a, 0xbdbd
+};
 static unsigned char reverse_nibble[16] = {
     0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15
 };
@@ -112,31 +113,35 @@ static void deflate_chunk(unsigned char *input, int size)
     }
 }
 
-static void checksum(unsigned char *crc, unsigned char *input, int size)
+/* Shift the reflected CRC four bits at a time using two 16-bit words. */
+static void checksum(int *crc, unsigned char *input, int size)
 {
     int i, nibble, index;
+    int low = crc[0], high = crc[1];
 
     for (i = 0; i < size; i++) {
-        crc[0] = crc[0] ^ input[i];
+        low ^= input[i];
         for (nibble = 0; nibble < 2; nibble++) {
-            index = (crc[0] & 15) * 4;
-            crc[0] = ((crc[0] >> 4) | ((crc[1] & 15) << 4)) ^ crc_table[index];
-            crc[1] = ((crc[1] >> 4) | ((crc[2] & 15) << 4)) ^ crc_table[index + 1];
-            crc[2] = ((crc[2] >> 4) | ((crc[3] & 15) << 4)) ^ crc_table[index + 2];
-            crc[3] = (crc[3] >> 4) ^ crc_table[index + 3];
+            index = low & 15;
+            low = (((low >> 4) & 4095) | ((high & 15) << 12)) ^ crc_words[index];
+            high = ((high >> 4) & 4095) ^ crc_words[index + 16];
         }
     }
+    crc[0] = low;
+    crc[1] = high;
 }
 
 static int compress_stream(int fd, int destination)
 {
-    unsigned char input[256], crc[4], length[4];
+    unsigned char input[256], length[4];
+    int crc[2];
     char *header = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff";
     int i, count, received, carry;
 
     output_fd = destination;
     queued = pending = pending_bits = failed = 0;
-    memset(crc, 255, 4);
+    crc[0] = 65535;
+    crc[1] = 65535;
     memset(length, 0, 4);
     for (i = 0; i < 10; i++) emit_byte(header[i]);
     emit_bits(3, 3);             /* One final block with fixed Huffman codes. */
@@ -161,7 +166,10 @@ static int compress_stream(int fd, int destination)
     }
     emit_code(0, 7);             /* End of block. */
     if (pending_bits) emit_byte(pending);
-    for (i = 0; i < 4; i++) emit_byte(crc[i] ^ 255);
+    for (i = 0; i < 2; i++) {
+        emit_byte((crc[i] & 255) ^ 255);
+        emit_byte(((crc[i] >> 8) & 255) ^ 255);
+    }
     for (i = 0; i < 4; i++) emit_byte(length[i]);
     flush_output();
     return failed;

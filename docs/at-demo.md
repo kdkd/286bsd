@@ -816,4 +816,9 @@ Both archives matched the checksums of the host-generated files. The
 input and the first archive remained intact when the guest repeated
 the named compression command.
 
+The same AT rebuilt an encoder that updates the CRC in two 16-bit words.
+It took 6.38 seconds for the 12 KiB file and 12.39 seconds for two members.
+The archives had the same byte counts and checksums as the first run, and
+the native executable shrank from 3,542 to 3,410 bytes.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
