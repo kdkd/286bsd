@@ -292,7 +292,7 @@ echo 12345678 | ./fold 3
 
 The guest-buildable `fold` adapts the FreeBSD 2.2.8 display-column logic
 and accepts its width as a positional argument. The split CF install
-also includes a streaming `fold` in `/spool/bin`. Use `fold -w 72 file`
+also includes a streaming `fold` in `/usr/bin`. Use `fold -w 72 file`
 to set the width or `fold -bw 72 file` to count bytes.
 
 Run `du -sk /spool` for a directory total in 1 KiB units. By default `du`

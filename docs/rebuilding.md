@@ -1092,7 +1092,7 @@ from arguments. `man 1 printf` lists the conversions and byte escapes.
 
 Build the arithmetic game with `make -f /usr/src/ports/games/Makefile.cf`
 after creating `/spool/bin`. Both packaged CF images install it. Run
-`/spool/bin/arithmetic` on the console or in a Telnet session. The
+`arithmetic` on the console or in a Telnet session. The
 `-o` and `-r` options follow the BSD game conventions.
 [BSD arithmetic(6)](https://man.openbsd.org/arithmetic.6)
 
@@ -1107,7 +1107,7 @@ or standard input. A zero ends the run. The native build stores each
 integer in four base-256 digits and performs trial division using 16-bit
 arithmetic. Try `factor 4294967295` or `time factor 4294967291`.
 
-The same Makefile builds `zinfo`. Run `/spool/bin/zinfo /mnt/dos/STORY.Z3`
+The same Makefile builds `zinfo`. Run `zinfo /mnt/dos/STORY.Z3`
 to inspect a version 3 Z-machine story and verify its checksum directly
 from the CF card. Both packaged CF images install it.
 [Z-machine header format](https://www.inform-fiction.org/zmachine/standards/z1point1/sect11.html)
@@ -1120,7 +1120,7 @@ uses the evaluation stack, and runs word arithmetic and `store` in memory.
 The variable encoding of `je` can compare its first operand with up to
 three other operands.
 On a packaged image, run
-`/spool/bin/zrun /spool/midnight.z3`. The archive also includes
+`zrun /usr/midnight.z3`. The archive also includes
 `build/MIDNIGHT.Z3` for copying to a DOS disk.
 [Z-machine text encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect03.html)
 [Z-machine branch encoding](https://www.inform-fiction.org/zmachine/standards/z1point1/sect04.html)

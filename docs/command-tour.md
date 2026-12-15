@@ -215,7 +215,7 @@ replaces nonprintable bytes, and saves up to 72 characters per record in the
 same persistent eight-entry log as `logger`.
 
 Use `crontab -e` on the server's root console to schedule native jobs.
-For example, `0 2 * * * /spool/bin/backup /spool/data` runs a backup at
+For example, `0 2 * * * /usr/local/bin/backup /usr/data` runs a backup at
 02:00 UTC. Run `crontab -l` to list the schedule or `crontab FILE` to
 check and install a table from a file. The default `/etc/rc.local`
 starts cron at boot when `/root/crontab` exists.
@@ -774,7 +774,7 @@ to set them together.
 Use `export "$entry"` when a variable holds a complete `NAME=value` pair.
 Use `env` to display exported shell variables. `HOME`, `PWD`, and `TERM`
 follow the login, current directory, and terminal. `PATH` can be assigned
-using its current value, for example `PATH="$PATH:/spool/bin"`.
+using its current value, for example `PATH="$HOME/bin:$PATH"`.
 Use `printenv PATH` to read one exported value or `printenv` to list the
 environment passed to native programs.
 [FreeBSD 2.2.8 printenv(1)](https://man.freebsd.org/cgi/man.cgi?manpath=FreeBSD+2.2.8-RELEASE&query=printenv&sektion=1)
@@ -816,7 +816,7 @@ echo "$MESSAGE"
 ```
 
 The disk-loaded `test` and `[` accept quoted and empty operands, `!`,
-string comparisons, signed 16-bit integer comparisons, and file checks
+string comparisons, signed 32-bit integer comparisons, and file checks
 such as `[ -x /bin/sh ]` and `[ -s /etc/passwd ]`. Use `[ -x /etc ]` to
 check whether a directory is searchable. Use `-nt` and `-ot` to
 compare recorded modification times on `/spool` and `/mnt/dos`. See `man 1 test`.

@@ -106,9 +106,12 @@ try {
   await command('mkdir /spool/bin', 'at286% ');
   await checkHttpFiles();
   if (lua) {
-    await command('mv /spool/lua-test /spool/bin/lua10', 'at286% ');
-    await command('/spool/bin/lua10', 'usage: lua10');
-    await command('echo test input | /spool/bin/lua10 /usr/src/examples/lua/filter.lua',
+    await command('mkdir -p /usr/local/bin', 'at286% ');
+    await command('mv /usr/lua-test /usr/local/bin/lua10', 'at286% ');
+    await command('chmod +x /usr/local/bin/lua10', 'at286% ');
+    await command('command -v lua10', '\r\n/usr/local/bin/lua10\r\n');
+    await command('lua10', 'usage: lua10');
+    await command('echo test input | lua10 /usr/src/examples/lua/filter.lua',
       '\r\ninput: test input\r\n');
   }
   await command('cc -o /spool/bin/httpd /usr/src/ports/extra/httpd.c', 'cc: wrote /spool/bin/httpd');
