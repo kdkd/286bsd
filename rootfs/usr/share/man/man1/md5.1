@@ -4,15 +4,18 @@ NAME
      md5 - calculate an MD5 message digest
 
 SYNOPSIS
-     md5 [-q] [-r] [file]
-     md5 [-q] [-r] -s string
+     md5 [-p] [-q] [-r] [-s string] [file ...]
      md5 -t
 
 DESCRIPTION
-     Read a file or redirected standard input and print its MD5 digest.
-     Use -q for the digest alone and -r for the digest followed by the
-     file name. A pipe or input redirection prints the digest alone.
-     The command reads disk files incrementally.
+     Print an MD5 digest for each file, or for piped or redirected
+     standard input when invoked without operands. A file operand of
+     - selects standard input. Use -q for the digest alone and -r for
+     the digest followed by the file name. The command reads disk files
+     incrementally and proceeds to the next file after a read error.
+     A read error makes the command return status 1.
+
+     -p copies standard input to standard output and appends its digest.
 
      -s hashes the bytes of a string, without a newline. Enclose a
      string with spaces in quotes.
@@ -21,7 +24,7 @@ DESCRIPTION
      63. Use the shell's time command to report elapsed time.
 
 EXAMPLES
-     md5 /spool/archive.tar
+     md5 /usr/archive.tar /usr/backup.tar
      md5 -q < /mnt/dos/IMAGE.BIN
      md5 -s 'two words'
      time md5 -t

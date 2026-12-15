@@ -1,4 +1,12 @@
+%define MD5_QUIET 1
+%define MD5_REVERSE 2
+%define MD5_STRING 4
+%define MD5_ECHO 8
+%define MD5_SEEN_INPUT 16
+%define MD5_ACTION 32
+
 overlay_md5:
+    mov word [U(md5_flags)], 0
 .option:
     cmp word [si], '-q'
     je .quiet
@@ -6,31 +14,63 @@ overlay_md5:
     je .trial
     cmp word [si], '-s'
     je .string
+    cmp word [si], '-p'
+    je .passthrough
+    cmp word [si], '--'
+    je .end_options
     cmp word [si], '-r'
     jne .operand
     cmp byte [si+2], ' '
     ja .operand
-    or byte [U(md5_flags)], 2
+    or byte [U(md5_flags)], MD5_REVERSE
     jmp .skip
 .quiet:
     cmp byte [si+2], ' '
     ja .operand
-    or byte [U(md5_flags)], 1
+    or byte [U(md5_flags)], MD5_QUIET
 .skip:
     add si, 2
     call skip_spaces
     jmp .option
+.end_options:
+    cmp byte [si+2], ' '
+    ja .operand
+    add si, 2
+    call skip_spaces
 .operand:
     cmp byte [si], 0
-    je .stdin
+    jne .file
+    test byte [U(md5_flags)], MD5_ACTION
+    jnz .status
+    jmp .hash_file
+.file:
     call shell_path_word
     jc .usage
-    cmp byte [si], 0
-    jne .usage
+    push si
     mov si, dx
+    call .hash_file
+    pop si
+    cmp ax, 130
+    je .return
+    or [U(md5_status)], al
+    cmp byte [si], 0
+    jne .file
+.status:
+    xor ax, ax
+    mov al, [U(md5_status)]
+.return:
+    ret
+
+.hash_file:
+    call md5_reset
+    cmp byte [si], 0
+    je .stdin
     cmp word [si], '-'
     jne .named
 .stdin:
+    test byte [U(md5_flags)], MD5_SEEN_INPUT
+    jnz .digest
+    or byte [U(md5_flags)], MD5_SEEN_INPUT
     call disk_input_operand
     cmp word [si], '-'
     jne .open
@@ -53,7 +93,7 @@ overlay_md5:
     jc file_error
     test cx, cx
     jz .digest
-    call md5_update
+    call md5_hash_bytes
     jmp .chunk
 .interrupt:
     mov byte [U(script_stop)], 1
@@ -63,7 +103,19 @@ overlay_md5:
     pop si
     call open_file
     jc file_error
-    jmp .bytes
+    call md5_hash_bytes
+    jmp .digest
+.passthrough:
+    cmp byte [si+2], ' '
+    ja .operand
+    add si, 2
+    call skip_spaces
+    push si
+    or byte [U(md5_flags)], MD5_ECHO
+    mov si, U(md5_empty)
+    call .hash_file
+    and byte [U(md5_flags)], ~MD5_ECHO
+    jmp short .action
 .string:
     cmp byte [si+2], ' '
     ja .operand
@@ -71,9 +123,10 @@ overlay_md5:
     call skip_spaces
     call shell_string_word
     jc .usage
-    jne .usage
+    push si
+    call md5_reset
     mov [U(md5_label)], dx
-    or byte [U(md5_flags)], 4
+    or byte [U(md5_flags)], MD5_STRING
     mov di, dx
     mov cx, -1
     xor al, al
@@ -81,9 +134,16 @@ overlay_md5:
     not cx
     dec cx
     mov si, dx
-.bytes:
     call md5_update
-    jmp .digest
+    call .digest
+    and byte [U(md5_flags)], ~MD5_STRING
+.action:
+    pop si
+    cmp ax, 130
+    je .return
+    or [U(md5_status)], al
+    or byte [U(md5_flags)], MD5_ACTION
+    jmp .option
 .trial:
     cmp byte [si+2], ' '
     ja .operand
@@ -91,6 +151,7 @@ overlay_md5:
     call skip_spaces
     cmp byte [si], 0
     jne .usage
+    call md5_reset
     say md5_trial_label
     mov di, U(md5_block)
     xor ax, ax
@@ -109,13 +170,15 @@ overlay_md5:
     call md5_transform
     loop .trial_hash
     mov word [U(md5_count)+2], 1
+    call .digest
+    jmp .status
 .digest:
     call md5_finish
     test word [U(md5_label)], -1
     jz .plain
-    test byte [U(md5_flags)], 1
+    test byte [U(md5_flags)], MD5_QUIET
     jnz .plain
-    test byte [U(md5_flags)], 2
+    test byte [U(md5_flags)], MD5_REVERSE
     jnz .reverse
     say md5_open_label
     call .label
@@ -131,14 +194,14 @@ overlay_md5:
     say newline
     jmp ok
 .label:
-    test byte [U(md5_flags)], 4
+    test byte [U(md5_flags)], MD5_STRING
     jz .label_name
     mov al, '"'
     call print_char
 .label_name:
     mov si, [U(md5_label)]
     call print
-    test byte [U(md5_flags)], 4
+    test byte [U(md5_flags)], MD5_STRING
     jz .label_done
     mov al, '"'
     jmp print_char
@@ -148,6 +211,28 @@ overlay_md5:
     say md5_usage
     mov ax, 1
     ret
+
+md5_reset:
+    push si
+    mov si, U(md5_initial)
+    mov di, U(md5_state)
+    mov cx, 8
+    rep movsw
+    xor ax, ax
+    mov di, U(md5_count)
+    mov cx, (md5_flags-md5_count)/2
+    rep stosw
+    pop si
+    ret
+
+md5_hash_bytes:
+    test byte [U(md5_flags)], MD5_ECHO
+    jz md5_update
+    push cx
+    mov dx, si
+    mov bx, cx
+    call write_bytes
+    pop cx
 
 ; Digest DS:SI in 64-byte blocks, retaining the last partial block.
 md5_update:
@@ -421,7 +506,8 @@ md5_round4:
 md5_rounds_end:
 %unmacro md5_step 3
 
-md5_state dd 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
+md5_initial dd 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
+md5_state times 4 dd 0
 md5_work:
 MD5_A dd 0
 MD5_B dd 0
@@ -431,10 +517,11 @@ md5_count times 4 dw 0
 md5_used dw 0
 md5_label dw 0
 md5_flags db 0
+md5_status db 0
 md5_block times 64 db 0
 md5_hex times 32 db 0
 md5_empty db 0
-md5_usage db "usage: md5 [-qr] [FILE | -s STRING] or md5 -t",13,10,0
+md5_usage db "usage: md5 [-p] [-q] [-r] [-s STRING] [FILE ...] or md5 -t",13,10,0
 md5_open_label db "MD5 (",0
 md5_close_label db ") = ",0
 md5_trial_label db "MD5 time trial: 64 KiB",13,10,0

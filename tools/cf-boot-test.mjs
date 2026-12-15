@@ -5104,9 +5104,23 @@ async function checkMd5(serial, fixture) {
     await command('md5 -r /spool/host.bin', `\r\n${binary} /spool/host.bin\r\n`);
     await command('md5 < /spool/host.bin', `\r\n${binary}\r\n`);
     await command('echo abc | md5', '\r\n' + hash('abc\n') + '\r\n');
+    const empty = hash('');
+    const last = hash(fixture.subarray(0, 65));
+    await command('md5 -q "/spool/md5 0" "/spool/md5 65" /spool/host.bin',
+      `\r\n${empty}\r\n${last}\r\n${binary}\r\n`);
+    const missing = await command('md5 -q "/spool/md5 0" /spool/no-md5 "/spool/md5 65"', prompt);
+    assert.match(missing, new RegExp(`\\r\\n${empty}\\r\\n[^\\n]*No such file[^\\n]*\\r\\n${last}\\r\\n`));
+    await command('echo $?', '\r\n1\r\n');
+    await command('echo abc | md5 -q "/spool/md5 0" - -', `\r\n${empty}\r\n${hash('abc\n')}\r\n${empty}\r\n`);
+    await command('echo abc | md5 -p', `\r\nabc\r\n${hash('abc\n')}\r\n`);
+    const passthrough = 'md5 -p < /spool/host.bin > /spool/md5-echo';
+    await command(passthrough, prompt);
+    await command('md5 -q /spool/md5-echo', `\r\n${hash(Buffer.concat([fixture, Buffer.from(binary + '\r\n')]))}\r\n`);
+    await command('rm /spool/md5-echo', prompt);
     const literal = 'word '.repeat(14) + 'ok';
     await command(`md5 -r -s '${literal}'`, `\r\n${hash(literal)} "${literal}"\r\n`);
     await command("md5 -q -s ''", `\r\n${hash('')}\r\n`);
+    await command("md5 -q -s 'one' -s 'two' -- /spool/host.bin", `\r\n${hash('one')}\r\n${hash('two')}\r\n${binary}\r\n`);
     const trial = Buffer.from(Array.from({ length: 65536 }, (_, index) => index % 64));
     const timing = await command('time md5 -t', '\r\nMD5 time trial: 64 KiB\r\n' + hash(trial) + '\r\n');
     assert.match(timing, /\r\nreal \d+\.\d\d\r\n/);

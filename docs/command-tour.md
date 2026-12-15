@@ -623,7 +623,8 @@ files. `wc -m` counts characters using the single-byte C locale.
 [FreeBSD wc(1)](https://man.freebsd.org/cgi/man.cgi?query=wc&sektion=1)
 Use `cksum FILE ...` for POSIX CRCs, `cksum -o 3` for reflected CRC-32,
 or `sum FILE ...` for historical BSD checksums and block counts.
-Use `md5 FILE` for a file checksum or `md5 -q FILE` for the digest alone.
+Use `md5 FILE ...` to hash files or `md5 -q FILE ...` for digests alone.
+`md5 -p` copies standard input and appends its digest.
 Packaged CF images also include `sha256`. Use `sha256 -r FILE ...` to
 print each digest followed by its file name, or `sha256 -c DIGEST FILE`
 to check a file against a known digest. `time md5 -t` and
