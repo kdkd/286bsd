@@ -1209,4 +1209,18 @@ and descending ranges from omitted operands, handled combined flags,
 and kept the seeded sequence and fixed-width formatting. The XTIDE
 driver reported zero transfer errors.
 
+### Full XTIDE release with the updated command set
+
+The packaged `84fc5e93` build booted on the 6 MHz IBM AT using
+`ZETNET.COM /B:9600 /I:ZETNEW.IMG`. FreeDOS verified the transfer CRC,
+and SPOOLGET verified the new image and merged the previous writable
+files. The AT obtained its DHCP lease and its clock was within two
+seconds of the serial bridge.
+
+The bundled SubC compiled the example to a split object in 8.55 seconds
+and linked it in 23.06 seconds. The program printed its message and
+returned status 42. A Telnet login checked the installed `getent`,
+`jot`, `ls`, and `tput` commands. The AT served the demo page over
+HTTP with status 200 and recorded zero ATA transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
