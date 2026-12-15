@@ -13,6 +13,9 @@ DESCRIPTION
      return to the calling shell. Use -e to stop on untested failures
      and -x to print commands as they run.
 
+     Backspace erases one character, Ctrl-W erases a word, and Ctrl-U
+     clears the line. Ctrl-D exits when the input line is empty.
+
      In a script, $0 is the script name, $# is the number of arguments,
      and "$@" expands the arguments. With -c, the first word following
      the command string supplies $0. Scripts can use Unix or DOS line
@@ -23,9 +26,9 @@ DESCRIPTION
      see which command ash would run. Use trap 'command' 0 to run a
      command when the shell exits.
 
-     The CF image offers executable versions of cat, env, and uname
-     in /usr/bin. The resident login shell runs 286BSD's built-in
-     administrative and development commands.
+     The optional CF image includes basename, cat, dirname, env, grep,
+     head, sed, uname, and wc in /usr/bin. The resident login shell runs
+     286BSD's built-in administrative and development commands.
 
 EXAMPLES
      ash -c 'echo "Machine: $(uname -m)"'

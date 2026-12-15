@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 
 const [scratch, program] = process.argv.slice(2);
 const disk = join(scratch, 'disk.img');
@@ -176,3 +177,43 @@ assert.match(output, /\r\nplain\r\n/);
 assert.match(output, /\r\nDOS script passed\r\nliteral\rCR\r\nrestored input\r\n/);
 assert.match(output, /Out of space\r\n/);
 console.log('Passed: ash runs loops, pipelines, substitution, external commands, redirection and an exit trap.');
+
+const guest = spawn(process.env.QEMU || 'qemu-system-i386', [
+  '-machine', 'isapc', '-cpu', '486', '-m', '4M',
+  '-drive', `file=${disk},if=ide,format=raw,snapshot=on`,
+  '-display', 'none', '-monitor', 'none', '-no-reboot', '-serial', 'stdio', '-nic', 'none',
+], { stdio: ['pipe', 'pipe', 'inherit'] });
+let received = '', fault;
+const stopped = new Promise(resolve => guest.once('close', resolve));
+guest.on('error', error => { fault = error; });
+guest.stdin.on('error', error => { fault = error; });
+guest.stdout.setEncoding('latin1').on('data', chunk => { received = (received + chunk).slice(-4096); });
+
+async function expectSerial(pattern, timeout = 12000) {
+  const deadline = Date.now() + timeout;
+  while (!pattern.test(received)) {
+    if (fault) throw fault;
+    assert.ok(guest.exitCode === null && guest.signalCode === null && Date.now() < deadline, received);
+    await pause(25);
+  }
+}
+
+async function serialInput(line, pattern) {
+  received = '';
+  guest.stdin.write(line);
+  await expectSerial(pattern);
+}
+
+try {
+  await expectSerial(/at286% $/, 30000);
+  await serialInput('/usr/ash -i\r', /(?:# |\$ )$/);
+  await serialInput('echo draft\x15echo edited\r', /\r\nedited\r\n(?:# |\$ )$/);
+  await serialInput('echo kept discard  \x17ok\r', /\r\nkept ok\r\n(?:# |\$ )$/);
+  await serialInput('echo deletx\x7fed\r', /\r\ndeleted\r\n(?:# |\$ )$/);
+  await serialInput('echo still\x04 here\r', /\r\nstill here\r\n(?:# |\$ )$/);
+  await serialInput('\x04', /at286% $/);
+  console.log('Passed: the Ash serial prompt handles backspace, line erase, word erase and EOF.');
+} finally {
+  if (guest.exitCode === null && guest.signalCode === null) guest.kill('SIGTERM');
+  await stopped;
+}

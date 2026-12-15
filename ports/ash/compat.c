@@ -28,8 +28,19 @@ ssize_t ash_read_command(char *buffer, size_t capacity)
             write(STDERR_FILENO, "\n", 1);
             break;
         }
-        if (ch == '\b' || ch == 127) {
-            if (count) {
+        if (ch == 4 && !count) return 0;
+        if (ch == '\b' || ch == 127 || ch == 21 || ch == 23) {
+            size_t keep = count;
+
+            if (ch == 21) {
+                keep = 0;
+            } else if (ch == 23) {
+                while (keep && buffer[keep - 1] == ' ') --keep;
+                while (keep && buffer[keep - 1] != ' ') --keep;
+            } else if (keep) {
+                --keep;
+            }
+            while (count > keep) {
                 --count;
                 write(STDERR_FILENO, "\b \b", 3);
             }

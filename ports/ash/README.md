@@ -25,9 +25,10 @@ license to the CF card. For example, after placing the executable at
 /usr/ash -i
 ```
 
-The interactive prompt supports echo and backspace. The port uses the
-kernel's ten file descriptors and supports `command -v` and the exit
-trap. Use the resident login shell for the commands built into 286BSD.
+The interactive prompt supports backspace, Ctrl-W to erase a word,
+Ctrl-U to erase the line, and Ctrl-D to exit from an empty line. The
+port uses the kernel's ten file descriptors and supports `command -v`
+and the exit trap. Use the resident login shell for the commands built into 286BSD.
 The kernel has no user signal handlers or terminal process groups.
 
 Use `make cf-ash` to build `build/cf-ash.img` with an executable at
