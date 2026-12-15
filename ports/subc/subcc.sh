@@ -8,25 +8,6 @@ usage()
     exit 2
 }
 
-run_subc()
-{
-    input=$1
-    shift
-    remaining=$#
-    while [ "$remaining" -gt 0 ]; do
-        case "$1" in
-            -D*|-I*) set -- "$@" "$1" ;;
-        esac
-        shift
-        remaining=$((remaining - 1))
-    done
-    if [ "$mode" = -E ]; then
-        subc "$@" -E "$input"
-    else
-        subc "$@" -c "$module" "$input"
-    fi
-}
-
 link_object()
 {
     if ! read -r signature < "$1" || [ "$signature" != "$object_format" ]; then
@@ -40,8 +21,7 @@ link_object()
 
 output=
 mode=link
-sources=0
-objects=0
+files=0
 remaining=$#
 while [ "$remaining" -gt 0 ]; do
     arg=$1
@@ -61,44 +41,43 @@ while [ "$remaining" -gt 0 ]; do
             mode=$arg
             ;;
         -o*) output=${arg#-o} ;;
-        -D*|-I*) set -- "$@" "$arg" ;;
+        -D*|-I*) set -- "$@" "$arg" || exit 1 ;;
         -*)
             echo "subcc: unsupported option $arg" >&2
             exit 2
             ;;
-        *.c)
-            sources=$((sources + 1))
-            set -- "$@" "$arg"
-            ;;
-        *.o)
-            objects=$((objects + 1))
-            set -- "$@" "$arg"
+        *.c|*.o)
+            files=$((files + 1))
+            # Keep paths outside the positional compiler flags. Expand the
+            # quoted path only when eval executes the numbered assignment.
+            eval "file_$files=\"\$arg\"" || exit 1
             ;;
         *) usage ;;
     esac
 done
-[ "$((sources + objects))" -gt 0 ] || usage
+[ "$files" -gt 0 ] || usage
 if [ "$mode" != link ]; then
-    [ "$sources" -eq 1 ] && [ "$objects" -eq 0 ] || usage
+    [ "$files" -eq 1 ] || usage
+    case "$file_1" in *.c) ;; *) usage ;; esac
 fi
 
-for input in "$@"; do
+index=1
+while [ "$index" -le "$files" ]; do
+    eval "input=\"\$file_$index\"" || exit 1
     if [ "$input" = "$output" ]; then
         echo "subcc: output path is also an input file" >&2
         exit 2
     fi
+    index=$((index + 1))
 done
 
 if [ "$mode" != link ]; then
-    for source in "$@"; do
-        case "$source" in -D*|-I*) continue ;; esac
-        break
-    done
+    source=$file_1
     if [ "$mode" = -c ]; then
         leaf=${source##*/}
         output=${output:-${leaf%.c}.o}
     elif [ -z "$output" ]; then
-        run_subc "$source" "$@"
+        subc "$@" -E "$source"
         exit "$?"
     fi
     if [ -d "$output" ]; then
@@ -116,10 +95,11 @@ object_format='; 286BSD SubC object 1'
 if [ "$mode" != link ]; then
     staged=$work/module.out
     if [ "$mode" = -c ]; then
-        module=999
         echo "$object_format" > "$staged" || exit 1
+        subc "$@" -c 999 "$source" >> "$staged" || exit 1
+    else
+        subc "$@" -E "$source" > "$staged" || exit 1
     fi
-    run_subc "$source" "$@" >> "$staged" || exit 1
     mv -f "$staged" "$output"
     exit "$?"
 fi
@@ -127,10 +107,10 @@ fi
 link=$work/link.s
 echo '%include "/usr/src/ports/subc/subc-286.inc"' > "$link" || exit 1
 module=1
-for source in "$@"; do
+while [ "$module" -le "$files" ]; do
+    eval "source=\"\$file_$module\"" || exit 1
     case "$source" in
-        -D*|-I*) continue ;;
-        *.c) run_subc "$source" "$@" > "$work/module$module.s" || exit 1 ;;
+        *.c) subc "$@" -c "$module" "$source" > "$work/module$module.s" || exit 1 ;;
         *.o) link_object "$source" > "$work/module$module.s" || exit 1 ;;
     esac
     echo "%include \"$work/module$module.s\"" >> "$link" || exit 1
