@@ -599,7 +599,8 @@ function writeSourceTree(fd, {
     file('README.md', '/usr/src/README.md');
     const archiveDocs = new Set(['at-demo.md', 'backlog.md', 'ia16.md', 'ibm-at-transcript.txt', 'verification.md']);
     tree('docs', '/usr/src/docs', path => {
-      if (!cfWide) return path === '/usr/src/docs/command-tour.md';
+      if (!cfWide) return path === '/usr/src/docs/command-tour.md' ||
+        path === '/usr/src/docs/boot-reference.md';
       // Keep native build instructions on the image and host notes in the source archive.
       return !portBin || !archiveDocs.has(basename(path));
     });
