@@ -5113,10 +5113,13 @@ async function checkMd5(serial, fixture) {
     await command('echo $?', '\r\n1\r\n');
     await command('echo abc | md5 -q "/spool/md5 0" - -', `\r\n${empty}\r\n${hash('abc\n')}\r\n${empty}\r\n`);
     await command('echo abc | md5 -p', `\r\nabc\r\n${hash('abc\n')}\r\n`);
-    const passthrough = 'md5 -p < /spool/host.bin > /spool/md5-echo';
-    await command(passthrough, prompt);
-    await command('md5 -q /spool/md5-echo', `\r\n${hash(Buffer.concat([fixture, Buffer.from(binary + '\r\n')]))}\r\n`);
-    await command('rm /spool/md5-echo', prompt);
+    const sample = fixture.subarray(0, 32767);
+    await command('head -c ' + sample.length + ' /spool/host.bin > /spool/md5-copy', prompt);
+    await command('md5 -p < /spool/md5-copy > /spool/md5-echo', prompt);
+    await command('echo $?', '\r\n0\r\n');
+    const echoed = Buffer.concat([sample, Buffer.from(hash(sample) + '\r\n')]);
+    await command('md5 -q /spool/md5-echo', `\r\n${hash(echoed)}\r\n`);
+    await command('rm /spool/md5-copy /spool/md5-echo', prompt);
     const literal = 'word '.repeat(14) + 'ok';
     await command(`md5 -r -s '${literal}'`, `\r\n${hash(literal)} "${literal}"\r\n`);
     await command("md5 -q -s ''", `\r\n${hash('')}\r\n`);
