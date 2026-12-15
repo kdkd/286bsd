@@ -112,6 +112,14 @@ function writeLayout(directory) {
   const restoreStack = stackBytes ? `
     pop dx
     mov sp, dx` : '';
+  // A split program can use the low text reservation in its data segment.
+  const clearLowBss = splitText ? `
+    extern __low_bss_size
+    mov cx, __low_bss_size
+    mov di, ${lowBssAddress}
+    xor ax, ax
+    cld
+    rep stosb` : '';
   const crt = `bits 16
 cpu 286
 
@@ -119,7 +127,7 @@ extern main, __ia16_finish, exit
 section .text.entry progbits alloc exec nowrite align=1
 global _start
 global __ia16_finish_default
-_start:${reserveBss}${reserveStack}
+_start:${clearLowBss}${reserveBss}${reserveStack}
     push bp
     mov bp, sp
     sub sp, ${2 * (Number(constant('EXEC_ARG_COUNT')) + 1)}
@@ -983,8 +991,9 @@ stderr dw 3
   ASSERT(ADDR(.bss) + SIZEOF(.bss) <= ${heapEnd}, "286BSD extended BSS is too large")` : '';
   const codeAddress = largeText || splitText ? largeOrigin : textAddress;
   const codeLimit = splitText ? splitCodeLimit : largeText ? largeImageLimit - 8 : textLimit;
-  const lowBssSection = largeText ? `
+  const lowBssSection = largeText || splitText ? `
   .bss.low ${lowBssAddress} (NOLOAD) : { *(.bss.low .bss.low.*) }
+  __low_bss_size = SIZEOF(.bss.low);
   ASSERT(SIZEOF(.bss.low) <= ${lowBssLimit}, "286BSD low BSS is too large")` : '';
   const fileLimit = splitText ? splitImageLimit : largeImageLimit;
   const imageLimit = largeText || splitText ? `
@@ -1151,7 +1160,7 @@ function packElf(elf) {
     } else if (!data && address === programDataAddress && !(flags & SHF_EXECINSTR) &&
         (initialized || !splitText && type === SHT_NOBITS) && size <= programDataLimit) {
       data = initialized ? elf.subarray(offset, offset + size) : Buffer.alloc(size);
-    } else if (large && !splitText && !lowBss && address === lowBssAddress && size <= lowBssLimit &&
+    } else if (large && !lowBss && address === lowBssAddress && size <= lowBssLimit &&
         flags === (SHF_WRITE | SHF_ALLOC) && type === SHT_NOBITS) {
       lowBss = true;
     } else if (!bss && flags === (SHF_WRITE | SHF_ALLOC) && type === SHT_NOBITS) {

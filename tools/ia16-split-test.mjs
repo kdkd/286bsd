@@ -15,6 +15,7 @@ if (mode === 'fixture') {
 
 static volatile unsigned char initialized[6000] = { [0] = 23, [5999] = 167 };
 static volatile unsigned char zeroed[12000];
+static volatile unsigned char low_bss[3072] __attribute__((section(".bss.low")));
 static volatile unsigned long dividend = 51342, divisor = 222;
 extern unsigned late_code(unsigned argument);
 
@@ -42,11 +43,14 @@ static int replace_parent(void)
     int go[2], done[2], child;
     char byte, send_fd[8], receive_fd[8], child_id[8];
     char *args[6] = {"replacement", "check", send_fd, receive_fd, child_id, 0};
+    low_bss[0] = 19;
+    low_bss[3071] = 71;
     if (pipe(go) || pipe(done)) return 12;
     child = fork();
     if (child < 0) return 13;
     if (!child) {
         close(go[1]);
+        if (low_bss[0] != 19 || low_bss[3071] != 71) return 21;
         close(done[0]);
         if (read(go[0], &byte, 1) != 1 || byte != 'G' || late_code(19) != 42) return 14;
         return write(done[1], "Y", 1) != 1;
@@ -76,6 +80,7 @@ int main(int argc, char **argv)
     char name[256];
     char *copy;
 
+    if (low_bss[0] || low_bss[3071]) return 20;
     if (argc == 5 && !strcmp(argv[1], "check")) return check_replacement(argv);
     if (argc != 2) return 1;
     if (!strcmp(argv[1], "hold")) return hold_text();
