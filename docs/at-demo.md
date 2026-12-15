@@ -1169,4 +1169,12 @@ matched a file with a date set in 2001. `subcc` compiled the sample in
 6.64 seconds and linked it in 18.07 seconds. The XTIDE driver reported
 zero transfer errors during the checks.
 
+On the same boot, a Telnet guest copied in the `subcc` driver from
+`3660e515` and used the installed SubC and assembler. The two
+`subcc -msplit -c` operations took 8.06 and 7.47 seconds. Linking
+the objects took 24.38 seconds. The program had 1,316 bytes of code,
+8 bytes of initialized data, and 10,000 bytes of BSS. It printed its
+message and returned 42 in 0.08 seconds. The XTIDE driver reported
+zero transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
