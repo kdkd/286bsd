@@ -687,3 +687,44 @@
 +++ b/bltin/unary_op
 @@ -12,0 +13 @@
 +ISEXISTS -e	12   OP_FILE
+--- a/nodetypes
++++ b/nodetypes
+@@ -114,0 +115 @@
++	lineno	  int			# source line of the word
+--- a/parser.c
++++ b/parser.c
+@@ -352,0 +353 @@
++				n2->narg.lineno = startlinno;
+@@ -370,0 +372 @@
++			n2->narg.lineno = startlinno;
+@@ -398,0 +401 @@
++		n2->narg.lineno = startlinno;
+@@ -412,0 +416 @@
++				ap->narg.lineno = startlinno;
+@@ -506,0 +511 @@
++			n->narg.lineno = startlinno;
+@@ -585,0 +591 @@
++		n->narg.lineno = startlinno;
+@@ -611,0 +618 @@
++		n->narg.lineno = startlinno;
+--- a/expand.c
++++ b/expand.c
+@@ -156,0 +157,2 @@
++STATIC int expansion_lineno;
++
+@@ -163,0 +166 @@
++	int saved_lineno = expansion_lineno;
+@@ -171,0 +175 @@
++	expansion_lineno = arg->narg.lineno;
+@@ -172,0 +177 @@
++	expansion_lineno = saved_lineno;
+@@ -336,0 +342 @@
++	char lineno[6];
+@@ -350 +356,6 @@
+-		val = lookupvar(var);
++		if (strncmp(var, "LINENO=", 7) == 0) {
++			fmtstr(lineno, sizeof lineno, "%u", (unsigned)expansion_lineno);
++			val = lineno;
++		} else {
++			val = lookupvar(var);
++		}

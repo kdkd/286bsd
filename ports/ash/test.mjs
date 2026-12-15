@@ -29,6 +29,18 @@ for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
   ['ash-case.sh', largeCase],
+  ['ash-lines.sh', [
+    'echo "first=$LINENO"',
+    'previous=$LINENO',
+    'echo "second=$previous/$LINENO/${LINENO:+set}"',
+    'report() {',
+    '    echo "function=$LINENO"',
+    '}',
+    'report',
+    'echo "nested=$(echo "$LINENO")/$LINENO"',
+    'case "$LINENO" in 9) echo case-line ;; esac',
+    '',
+  ].join('\n')],
   ['ash-sort.txt', '20\n3\n10\n3\n'],
   ['ash-test.sh', `for item in first second; do
     echo "loop $item"
@@ -146,6 +158,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'cat /usr/ash-sort.txt | sort -n | uniq -c'",
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
+  '--command', '/usr/ash /usr/ash-lines.sh',
   '--command', '/usr/ash /usr/ash-case.sh',
   '--command', "/usr/ash -c 'cat /usr/ash-case.sh | head -n 1'",
   '--command', "/usr/ash -c 'cat /usr/ash-output | grep -x plain | wc -l'",
@@ -175,6 +188,7 @@ assert.match(output, /\r\nhead-line\r\n/);
 assert.match(output, /\r\n +2 3\r\n +1 10\r\n +1 20\r\n/);
 assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
 assert.match(output, /\r\nlarge case passed\r\n/);
+assert.match(output, /\r\nfirst=1\r\nsecond=2\/3\/set\r\nfunction=5\r\nnested=8\/8\r\ncase-line\r\n/);
 assert.match(output, /\r\ncase target in\r\n/);
 assert.doesNotMatch(output, /\r\n(?:cat: stdout|Broken pipe)/);
 assert.match(output, /wc -l'\r\n +1\r\n/);
