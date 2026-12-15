@@ -653,6 +653,13 @@ ran a C program using `<stddef.h>`. The ATA driver reported zero errors.
 `diskctl partitions` reported a bootable FAT16 partition starting at
 sector 63 and spanning 1,008,945 sectors on the 512 MB XTIDE card.
 
+A Telnet guest timed two native `m4` builds on the same 6 MHz AT.
+Each read a template that included a second file twice through a parent
+include. With output saved to CF, the original took 10.64 to 10.67 seconds.
+Buffering each input stream cut the time to 4.50 to 4.54 seconds and the
+measured system calls from about 21,200 to 3,160. Both produced the same
+15,388 bytes, and the drive reported zero transfer errors.
+
 ## Full native server rebuild
 
 The 6 MHz IBM AT rebuilt the server shell, kernel, and DOS repacker
