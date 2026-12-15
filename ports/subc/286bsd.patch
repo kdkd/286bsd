@@ -404,7 +404,41 @@
 @@ -543 +543 @@
 -				genname(name);
 +				genname(name, clss);
-@@ -764,0 +765 @@
+@@ -749 +749 @@
+-void defarg(char *s) {
++static void defarg(char *s) {
+@@ -750,0 +751,2 @@
++	char	*value;
++	int	y;
+@@ -752,3 +754,9 @@
+-	if (NULL == s) return;
+-	if ((p = strchr(s, '=')) != NULL)
+-		*p++ = 0;
++	p = strchr(s, '=');
++	value = "1";
++	if (p) {
++		*p = 0;
++		value = p + 1;
++	}
++	y = findmac(s);
++	if (y)
++		Mtext[y] = globname(value);
+@@ -756,3 +764,2 @@
+-		p = "";
+-	addglob(s, 0, TMACRO, 0, 0, 0, globname(p), 0);
+-	if (*p) *--p = '=';
++		addglob(s, 0, TMACRO, 0, 0, 0, globname(value), 0);
++	if (p) *p = '=';
+@@ -761 +768,3 @@
+-void program(char *name, FILE *in, FILE *out, char *def) {
++void program(char *name, FILE *in, FILE *out, char **defs, int count) {
++	int	i;
++
+@@ -763 +772,2 @@
+-	defarg(def);
++	for (i = 0; i < count; i++)
++		defarg(defs[i]);
+@@ -764,0 +775 @@
 +	reset_input();
 --- a/decl.h
 +++ b/decl.h
@@ -418,6 +452,9 @@
 +int	genflush(void);
 +int	read_input(void);
 +void	reset_input(void);
+@@ -128 +131 @@
+-void	program(char *name, FILE *in, FILE *out, char *def);
++void	program(char *name, FILE *in, FILE *out, char **defs, int count);
 --- a/error.c
 +++ b/error.c
 @@ -32 +32 @@
@@ -599,34 +636,90 @@
 +	cgcall(gsym(Names[y]), arguments);
 --- a/prep.c
 +++ b/prep.c
-@@ -17,4 +17,7 @@
+@@ -9,0 +10,3 @@
++extern char *Include_dirs[];
++extern int Include_count;
++
+@@ -17 +20 @@
 -	int	k;
--
++	int	c, k = 0;
+@@ -19,3 +22,6 @@
 -	if (fgets(buf, max, Infile) == NULL) return 0;
 -	k = strlen(buf);
-+	int	c, k = 0;
-+
+-	if (k) buf[--k] = 0;
 +	while (k < max - 1 && (c = read_input()) != EOF) {
 +		buf[k++] = c;
 +		if (c == '\n') break;
 +	}
 +	buf[k] = 0;
-@@ -84 +87,8 @@
--	if ((inc = fopen(path, "r")) == NULL)
-+	inc = fopen(path, "r");
-+	if (!inc && c == '>' && k + strlen(SCCFALLBACK) + 9 <= sizeof(path)) {
-+		strcpy(path, SCCFALLBACK);
-+		strcat(path, "/include/");
-+		strcat(path, file);
-+		inc = fopen(path, "r");
++	if (k && '\n' == buf[k-1]) buf[--k] = 0;
+@@ -62,0 +69,38 @@
++static FILE *open_in_dir(char *path, char *dir, int length, char *name) {
++	int	slash;
++
++	slash = length && dir[length - 1] != '/';
++	if (length + slash + strlen(name) > TEXTLEN)
++		return NULL;
++	memcpy(path, dir, length);
++	if (slash) path[length++] = '/';
++	strcpy(path + length, name);
++	return fopen(path, "r");
++}
++
++static FILE *open_header(char *path, char *name, int quoted) {
++	FILE	*inc;
++	char	*p;
++	int	i, length;
++
++	if (*name == '/') {
++		strcpy(path, name);
++		return fopen(path, "r");
 +	}
++	if (quoted) {
++		length = 0;
++		for (p = File; *p; p++)
++			if (*p == '/') length = p - File + 1;
++		inc = open_in_dir(path, File, length, name);
++		if (inc) return inc;
++	}
++	for (i = 0; i < Include_count; i++) {
++		p = Include_dirs[i];
++		inc = open_in_dir(path, p, strlen(p), name);
++		if (inc) return inc;
++	}
++	inc = open_in_dir(path, SCCDIR "/include", strlen(SCCDIR "/include"), name);
++	if (inc) return inc;
++	return open_in_dir(path, SCCFALLBACK "/include", strlen(SCCFALLBACK "/include"), name);
++}
++
+@@ -72 +116 @@
+-	k = getln(file, TEXTLEN-strlen(SCCDIR)-9);
++	k = getln(file, sizeof(file));
+@@ -74 +118 @@
+-	if (!k || file[k-1] != c)
++	if ((c != '"' && c != '>') || !k || file[k-1] != c) {
+@@ -76,7 +120 @@
+-	if (k) file[k-1] = 0;
+-	if (c == '"')
+-		strcpy(path, file);
+-	else {
+-		strcpy(path, SCCDIR);
+-		strcat(path, "/include/");
+-		strcat(path, file);
++		return;
+@@ -84,2 +122,4 @@
+-	if ((inc = fopen(path, "r")) == NULL)
+-		error("cannot open include file: %s", path);
++	file[k-1] = 0;
++	inc = open_header(path, file, c == '"');
 +	if (!inc)
-@@ -87 +96,0 @@
++		error("cannot open include file: %s", file);
+@@ -87 +126,0 @@
 -		Inclev++;
-@@ -95,0 +105,2 @@
+@@ -95,0 +135,2 @@
 +		Inclev++;
 +		reset_input();
-@@ -177 +188,3 @@
+@@ -177 +218,3 @@
 -	while (!feof(Infile) && fgetc(Infile) != '\n')
 +	int c;
 +

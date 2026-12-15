@@ -4,6 +4,12 @@
 #undef extern_
 #include "decl.h"
 
+#define MAX_CMDDEFS 8
+#define MAX_INCLUDEDIRS 8
+
+char *Include_dirs[MAX_INCLUDEDIRS];
+int Include_count;
+
 void cleanup(void)
 {
     if (Split_data) fclose(Split_data);
@@ -22,23 +28,69 @@ static int module_number(char *text)
 
 static char platform[] = "__286BSD__=1";
 
+static int valid_definition(char *definition)
+{
+    int length = 0;
+    char *p;
+
+    p = definition;
+    if (!isalpha(*p) && *p != '_') return 0;
+    while (*p && *p != '=') {
+        if (!isalnum(*p) && *p != '_') return 0;
+        length++;
+        p++;
+    }
+    return length <= NAMELEN && strlen(p) <= TEXTLEN;
+}
+
+static int usage(void)
+{
+    fputs("usage: subc [-D name[=value]] [-I dir] [-c module] source.c\n"
+          "       subc [-D name[=value]] [-I dir] -s module source.c data.s\n", stderr);
+    return 2;
+}
+
 int main(int argc, char **argv)
 {
     FILE *input;
+    char *definitions[MAX_CMDDEFS + 1];
+    int definition_count = 1;
+    int split = 0;
+    int arg = 1;
     int failed;
     char *source;
+    char *option;
+    char *value;
+    char *data_output = NULL;
 
-    if (argc == 2) {
-        source = argv[1];
-    } else if (((argc == 4 && !strcmp(argv[1], "-c")) ||
-                (argc == 5 && !strcmp(argv[1], "-s"))) &&
-               (Module_number = module_number(argv[2]))) {
-        source = argv[3];
-    } else {
-        fputs("usage: subc [-c module] source.c\n       subc -s module source.c data.s\n", stderr);
-        return 2;
+    definitions[0] = platform;
+    while (arg < argc && argv[arg][0] == '-') {
+        option = argv[arg++];
+        if (!strcmp(option, "--")) break;
+        if (!strcmp(option, "-c") || !strcmp(option, "-s")) {
+            if (arg == argc || Module_number) return usage();
+            Module_number = module_number(argv[arg++]);
+            if (!Module_number) return usage();
+            split = option[1] == 's';
+        } else if (option[1] == 'D' || option[1] == 'I') {
+            value = option + 2;
+            if (!*value && arg < argc) value = argv[arg++];
+            if (!*value) return usage();
+            if (option[1] == 'D') {
+                if (definition_count > MAX_CMDDEFS || !valid_definition(value)) return usage();
+                definitions[definition_count++] = value;
+            } else {
+                if (Include_count == MAX_INCLUDEDIRS || strlen(value) >= TEXTLEN) return usage();
+                Include_dirs[Include_count++] = value;
+            }
+        } else {
+            return usage();
+        }
     }
-    if (argc == 5 && !strcmp(source, argv[4])) {
+    if (argc - arg != (split ? 2 : 1)) return usage();
+    source = argv[arg++];
+    if (split) data_output = argv[arg];
+    if (data_output && !strcmp(source, data_output)) {
         fputs("subc: source and data output need distinct paths\n", stderr);
         return 2;
     }
@@ -47,15 +99,15 @@ int main(int argc, char **argv)
         fprintf(stderr, "subc: cannot open %s\n", source);
         return 1;
     }
-    if (argc == 5) {
-        Split_data = fopen(argv[4], "w");
+    if (data_output) {
+        Split_data = fopen(data_output, "w");
         if (!Split_data) {
-            fprintf(stderr, "subc: cannot write %s\n", argv[4]);
+            fprintf(stderr, "subc: cannot write %s\n", data_output);
             fclose(input);
             return 1;
         }
     }
-    program(source, input, stdout, platform);
+    program(source, input, stdout, definitions, definition_count);
     failed = ferror(input);
     if (genflush()) {
         fputs("subc: cannot write assembly output\n", stderr);

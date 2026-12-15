@@ -49,6 +49,17 @@ The startup code allocates a 4 KiB stack for C functions. Define
 `SUBC_STACK_BYTES` before including `subc-286.inc` when a program needs
 a different stack size.
 
+Pass build-time definitions with `-DNAME` or `-DNAME=value` and header
+directories with `-I dir` or `-Idir`. Each invocation accepts up to eight
+definitions and eight directories. A bare definition has value `1`.
+Quoted includes search the including file's directory first. Includes
+then search the `-I` directories in order before using the bundled headers.
+
+```sh
+subc -DVERSION=2 -I include src/main.c > main.s
+as -O -b -o program main.s
+```
+
 The compiler buffers assembly output in 512-byte chunks. In a 4 MiB QEMU
 guest, compiling one source to 35,777 bytes of assembly took 0.15 seconds
 and wrote 141 ATA sectors. The preceding compiler took 25.63 seconds and
