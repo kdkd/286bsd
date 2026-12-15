@@ -785,7 +785,7 @@ MX, and TXT records from a test resolver over the NE2000. The ATA and
 NE2000 counters showed zero transfer errors and overruns. The test
 removed its temporary programs and source files.
 
-The AT now boots `ZDVNET.COM /B:9600 /I:ZDVNEW.IMG`. FreeDOS verified
+The AT also booted `ZDVNET.COM /B:9600 /I:ZDVNEW.IMG`. FreeDOS verified
 the incoming archive and `SPOOLGET /R` retained the writable files.
 The preceding loader and image remain available. The AT compiled and
 ran a C program with sixteen arguments and ran a shell script using a
@@ -796,5 +796,17 @@ directory's `hello.c`. Removing the temporary input copy before
 extracting freed a slot in the guest's eight-entry home filesystem.
 `cmp` and `cksum` confirmed the restored bytes. The same build served
 the home page over HTTP and reported zero ATA transfer errors.
+
+The AT now boots `ZEBNET.COM /B:9600 /I:ZEBNEW.IMG`. FreeDOS verified
+the archive before the updater merged the writable files. The preceding
+`ZEA` loader and image remain bootable. The kernel detected the 80287,
+estimated the CPU at 6 MHz, and read the FAT16 partition through XTIDE.
+The system clock was within two seconds of the serial bridge.
+
+The new build created a 1 KiB temporary file under `/usr/tmp`, reported a
+56-byte writable filename limit, and compiled a C program that verified
+an unsigned file-scope `char` wraps from 255 to zero. The retained Lua
+example ran, a guest logged in over Telnet, and HTTP returned the same
+home page. The ATA transfer error and NE2000 overrun counters were zero.
 
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
