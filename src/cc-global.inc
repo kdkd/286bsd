@@ -105,8 +105,6 @@ cc_define_global:
     call cc_token
     pop bx
     jnc .array
-    cmp byte ARRAY_TYPE(bx), 0
-    je .invalid
     mov cx, 2
     call cc_reserve_global
     jc .done
@@ -123,6 +121,10 @@ cc_define_global:
     xor ax, ax
 .scalar_ready:
     pop bx
+    cmp byte ARRAY_TYPE(bx), 0
+    jne .scalar_store
+    xor ah, ah
+.scalar_store:
     mov [di], ax
     pop di
     jmp .allocated
@@ -139,7 +141,9 @@ cc_define_global:
     mov ax, [U(cc_global_end)]
     mov [U(literal_used)], ax
     call cc_comma
-    jnc short cc_define_global
+    jc .last
+    jmp near cc_define_global
+.last:
     jmp cc_end_statement
 .invalid:
     stc
@@ -260,6 +264,12 @@ cc_find_scalar_global:
     jc cc_find_global.library
     cmp word ARRAY_LENGTH(bx), 0
     jne cc_call_error
+    cmp byte ARRAY_TYPE(bx), 0
+    jne .word
+    ; The upper bit of a scalar lvalue records its one-byte type.
+    or ah, CC_GLOBAL_BYTE
+.word:
+    clc
     ret
 
 cc_global_record:
@@ -312,11 +322,18 @@ cc_update_global:
 .store:
     call cc_room
     jc .done
-.store_word:
-    push ax
+    mov dx, ax
+    and dh, 255 ^ CC_GLOBAL_BYTE
+    test ah, CC_GLOBAL_BYTE
     mov al, 0xa3               ; mov [disp16], ax
+    jz .store_opcode
+    dec ax                    ; mov [disp16], al
+.store_opcode:
     stosb
-    pop ax
+    xchg ax, dx
+    stosw
+    jz .done
+    mov ax, 0xe430             ; promote the stored unsigned byte
     stosw
     ret
 .bump:
@@ -332,6 +349,11 @@ cc_update_global:
     add si, 2
     call cc_room
     jc .done
+    test ah, CC_GLOBAL_BYTE
+    jz .emit_word
+    dec dx                    ; inc or dec byte [disp16]
+    and ah, 255 ^ CC_GLOBAL_BYTE
+.emit_word:
     xchg ax, dx
     stosw
     mov ax, dx

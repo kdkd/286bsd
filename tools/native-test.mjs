@@ -131,6 +131,26 @@ export async function checkLocalArrays(command) {
 export async function checkFileArrays(command) {
   const prompt = 'at286% ';
   const source = '/spool/file-arrays.c';
+  const scalarBytes = [
+    'static unsigned char counter=511; static char blank; static int sentinel=500;',
+    'int main(void){unsigned char *p=&counter; int *q=&sentinel;',
+    'if(sizeof counter!=1 || sizeof blank!=1 || sizeof sentinel!=2) return 1;',
+    'if(counter!=255 || blank || *p!=255 || *q!=500) return 2;',
+    'if(counter++!=255 || counter || --counter!=255 || counter!=255) return 3;',
+    'if((counter+=2)!=1 || counter--!=1 || counter || ++counter!=1) return 4;',
+    'counter=300; if(counter!=44 || sentinel!=500) return 5;',
+    '*p=73; *q=600; blank=257;',
+    'return counter==73 && sentinel==600 && blank==1 ? 42 : 6;}',
+  ];
+  for (const [index, line] of scalarBytes.entries()) {
+    await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
+  }
+  await command('cc -o /spool/array-probe ' + source, 'cc: wrote /spool/array-probe');
+  for (let run = 0; run < 2; run++) {
+    await command('/spool/array-probe', prompt);
+    await command('echo $?', '\r\n42\r\n');
+  }
+  console.log('Passed: native file-scope byte variables truncate on assignment, wrap on updates, and support addresses and sizeof.');
   const lines = [
     'static const char banner[] = "IB" "M";',
     'static char mark[6] = "AT", exact[2] = "OK";',

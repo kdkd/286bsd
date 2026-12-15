@@ -5,6 +5,7 @@
 %endmacro
 
 %ifdef CF_COMMAND_OVERLAYS
+%define CC_GLOBAL_BYTE 0x80
 %define CC_PRINTF_TARGET 0xffea
 %define CC_FPRINTF_TARGET 0xffeb
 %define CC_SNPRINTF_TARGET 0xffec

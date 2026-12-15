@@ -542,7 +542,18 @@ cc_factor:
 .read:
     push ax
     mov al, 0xa1               ; mov ax, [address]
+%ifdef CF_COMMAND_OVERLAYS
+    stosb
+    pop ax
+    push ax
+    and ah, 255 ^ CC_GLOBAL_BYTE
+    stosw
+    pop ax
+    clc
+    ret
+%else
     jmp short .emit_word
+%endif
 .done:
     ret
 .constant:
@@ -723,16 +734,12 @@ cc_prefix_bump:
 .global:
     call cc_find_scalar_global
     jc .bad
+    call cc_factor.read
     mov dx, ax
-    mov al, 0xa1               ; mov ax, [disp16]
-    stosb
-    mov ax, dx
-    stosw
     pop ax
     stosb
     mov ax, dx
-    clc
-    jmp cc_update_global.store_word
+    jmp cc_update_global.store
 .bad:
     pop ax
     stc
@@ -820,8 +827,12 @@ cc_sizeof_value:
     jnc .local
     call cc_find_array
     je .array_value
-    call cc_find_global
-    jnc .word
+    call cc_find_scalar_global
+    jc .arguments
+    test ah, CC_GLOBAL_BYTE
+    jnz .byte_size
+    jmp .word
+.arguments:
     cmp byte [U(cc_has_args)], 0
     je .invalid
     push si

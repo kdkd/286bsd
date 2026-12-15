@@ -941,6 +941,9 @@ Compare a byte pointer with an array name to check whether it points to
 the first element of that array.
 Omit the bound in `int values[] = {1, 2}` or `char msg[] = "hello"` to
 let the compiler count the elements. An inferred string size includes its NUL.
+File-scope `char` and `unsigned char` variables store byte values.
+Initializers and assignments keep the low eight bits, and updates wrap
+through zero. `sizeof` returns one byte, and programs can take their addresses.
 File-scope enums supply signed word constants for expressions, array bounds,
 initializers, and cases. Declare `enum Mode { Quiet, Verbose };` and use
 `enum Mode` as a word type. Typedefs accept named or anonymous enum types.

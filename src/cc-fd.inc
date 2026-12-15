@@ -946,12 +946,12 @@ cc_pointer_term:
 %ifdef CF_COMMAND_OVERLAYS
     call cc_identifier
     jc .bad
+    call cc_room
+    jc .bad
     call cc_lookup
     jc .array_address
     call cc_pointer_symbol
     jnz cc_pointer_index
-    call cc_room
-    jc .bad
     push ax
     mov ax, 0x768d             ; lea si, [bp+disp8]
     stosw
@@ -963,7 +963,7 @@ cc_pointer_term:
     ret
 .array_address:
     call cc_find_array
-    jne .bad
+    jne .global_address
 %else
     call cc_fd_object_name
     jc .bad
@@ -1001,6 +1001,11 @@ cc_pointer_term:
 .array_width:
     test byte ARRAY_TYPE(bx), 1
     ret
+.global_address:
+    call cc_global_record
+    jc .bad
+    mov dx, ax
+    jmp .constant_index
 %else
     mov ax, 0xc689             ; mov si, ax
     stosw
