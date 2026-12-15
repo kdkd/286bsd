@@ -6118,7 +6118,18 @@ async function checkPreprocessor(serial) {
       'printf("%d %d %u %u\\n", least, INT_MAX, UINT_MAX, USHRT_MAX);',
       'return STATUS;', '}', '',
     ].join('\n')],
+    ['pp-stddef.c', [
+      '#include <stddef.h>', '#include <limits.h>', '#include <stddef.h>',
+      '#ifndef NULL', '#error missing NULL', '#endif',
+      'int main(void) {',
+      'size_t bytes=sizeof(ptrdiff_t); ptrdiff_t delta=-2;',
+      'wchar_t wide=44; char *end=NULL;',
+      'if (bytes!=2 || sizeof(wchar_t)!=2 || end!=NULL) return 1;',
+      'return delta+wide;', '}', '',
+    ].join('\n')],
     ['pp-missing.c', '#include "absent.h"\nint main(void) { return 8; }\n'],
+    ['pp-dep.c', '#include "pp=dep.h"\nint main(void) { return LEVEL; }\n'],
+    ['pp=dep.h', '#define LEVEL 42\n'],
     ['pp-loop.c', '#include "pp-loop.h"\nint main(void) { return 8; }\n'],
     ['pp-loop.h', '#include "pp-loop.h"\n'],
     ['pp-types.c', [
@@ -6243,12 +6254,26 @@ async function checkPreprocessor(serial) {
     await command('echo $?', '\r\n11\r\n');
     await command('cc -M -Ifirst main/angle.c',
       'angle.o: main/angle.c first/conf.h');
+    await command('cc /spool/pp-dep.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    await command('cc -M /spool/pp-dep.c', 'cc: invalid dependency name');
+    await command('echo $?', '\r\n1\r\n');
     await command('cc --version', '286BSD cc');
     await command('cc -M -DSTATUS=43 /spool/pp-limits.c',
       'pp-limits.o: /spool/pp-limits.c /usr/include/limits.h');
     await command('cc -DSTATUS=43 /spool/pp-limits.c', 'bytes of 80286 code');
     await command('./a.out', '\r\n-32768 32767 65535 65535\r\n');
     await command('echo $?', '\r\n43\r\n');
+    await command('cc -M /spool/pp-stddef.c',
+      'pp-stddef.o: /spool/pp-stddef.c /usr/include/stddef.h /usr/include/limits.h /usr/include/stddef.h');
+    await command('cc /spool/pp-stddef.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n42\r\n');
+    await command('cc -E /spool/pp-stddef.c > /spool/pp-expanded.c', prompt);
+    await command('cc /spool/pp-expanded.c', 'bytes of 80286 code');
+    await command('./a.out', prompt);
+    await command('echo $?', '\r\n42\r\n');
   });
   writeFileSync(disk, clean);
   console.log('Passed: native C selects #elif branches, shares -D and -U with headers, reuses macro slots, and reports #error.');
@@ -6256,6 +6281,7 @@ async function checkPreprocessor(serial) {
   console.log('Passed: cc -I searches configuration headers in order and gives the source directory precedence.');
   console.log('Passed: angle-bracket project headers use -I and appear in cc -M output.');
   console.log('Passed: the bundled compiler reads limits.h and reports the 80286 integer and byte limits.');
+  console.log('Passed: stddef.h supplies the native scalar types and NULL and survives preprocessing and recompilation.');
   console.log('Passed: quoted headers define integer aliases that survive subsequent reads and stay local to the translation unit.');
 }
 

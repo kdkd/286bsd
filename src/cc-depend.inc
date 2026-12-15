@@ -57,19 +57,9 @@ cc_dependency_name:
     jz .valid
     cmp al, ' '
     jbe .invalid
-    cmp al, '#'
-    je .invalid
-    cmp al, '$'
-    je .invalid
-    cmp al, ':'
-    je .invalid
-    cmp al, ';'
-    je .invalid
-    cmp al, '!'
-    je .invalid
-    cmp al, '='
-    je .invalid
-    cmp al, 92
+    mov di, U(cc_dependency_metacharacters)
+    mov cx, cc_dependency_metacharacters_end-cc_dependency_metacharacters
+    repne scasb
     jne .next
 .invalid:
     pop si
@@ -84,3 +74,5 @@ cc_dependency_name:
 cc_dependency_space db ' ',0
 cc_dependency_suffix db ".o: ",0
 cc_dependency_error db "cc: invalid dependency name",13,10,0
+cc_dependency_metacharacters db '#$:;!=',92
+cc_dependency_metacharacters_end:

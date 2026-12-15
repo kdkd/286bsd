@@ -161,14 +161,15 @@ cc_pp_line:
     jne .keep
     push si
     inc si
-    mov bx, U(cc_pp_limits)
-    call asm_prefix
-    jnc .include_limits
+    mov bx, U(cc_pp_file_headers)
+    xor dx, dx
+    call cc_find_token_stride
+    jnc .include_file
     call cc_match_header
     pop si
     jnc .keep
     jmp .include
-.include_limits:
+.include_file:
     pop si
 .include:
     cmp byte [U(cc_pp_code)], 0
@@ -807,7 +808,8 @@ cc_pp_defined db "defined",0
 cc_pp_error db "error",0
 cc_pp_error_prefix db "cc: #error ",0
 cc_pp_include_token db "include",0
-cc_pp_limits db "limits.h>",0
+; These headers supply declarations to the native compiler directly.
+cc_pp_file_headers db "limits.h>",0,"stddef.h>",0,0
 cc_pp_lint db "lint",0
 cc_pp_disabled db 0
 cc_pp_else_seen db 0

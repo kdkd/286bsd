@@ -31,10 +31,12 @@ takes precedence over a builtin of the same name.
 On disk-loaded builds, #if and #elif accept defined(NAME), signed
 comparisons, !, &&, ||, and grouping, with eight levels of nesting.
 Use #define or -DNAME[=VALUE]. Alongside __286BSD__ and __i286__, the
-table fits 14 short names or eight 15-character names. Empty
+table fits 34 one- and two-letter names or nine 31-character names. Empty
 definitions are 1. Use #undef or -UNAME to remove
 a macro. Active #error stops compilation. Quoted headers allow 1023
-bytes. Disk-loaded cc -E FILE.c prints preprocessed source. Use
+bytes. The disk-loaded <stddef.h> defines NULL and the native 16-bit
+types size_t, ptrdiff_t, and wchar_t. Disk-loaded cc -E FILE.c prints
+preprocessed source. Use
 cc -M FILE.c to print a make rule for FILE.o with the selected quoted
 and system headers. Use -D, -U and -I with -M as for a compile.
 Dependency filenames cannot contain whitespace or make metacharacters.
