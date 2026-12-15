@@ -156,8 +156,13 @@ org 0x100
 %endif
 %ifdef CF_RAM_CACHE
     %assign RAM_CACHE_BANK EXEC_HEAP_STAGE_BANK+1
-    %define RAM_CACHE_BANKS 4
-    %define RAM_CACHE_KIB (64*RAM_CACHE_BANKS)
+    %ifndef RAM_CACHE_KIB
+        %define RAM_CACHE_KIB 256
+    %endif
+    %if RAM_CACHE_KIB < 64 || RAM_CACHE_KIB > 1024 || (RAM_CACHE_KIB & (RAM_CACHE_KIB-1))
+        %error Extended RAM cache capacity must be a power of two from 64 to 1024 KiB
+    %endif
+    %define RAM_CACHE_BANKS (RAM_CACHE_KIB/64)
     %define RAM_CACHE_REQUIRED ((RAM_CACHE_BANK+RAM_CACHE_BANKS-0x10)*64)
     %if RAM_CACHE_BANK+RAM_CACHE_BANKS > 0x100
         %error Extended RAM cache exceeds the 286 address space

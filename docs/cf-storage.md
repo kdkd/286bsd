@@ -169,9 +169,12 @@ make cf-ram-cache
 make run-cf DISK=build/cf-ram-cache.img CF_RAM=6M
 ```
 
-The cache reserves 256 KiB above the process, assembler, and executable
-staging arenas when the BIOS reports enough extended RAM. It caches
+The cache reserves 256 KiB by default above the process, assembler, and
+executable staging arenas. Choose 64, 128, 256, 512, or 1024 KiB with
+`RAM_KIB`, for example `make cf-ram-cache RAM_KIB=1024`. The kernel
+enables the cache when the BIOS reports enough extended RAM. It caches
 read-only root and source sectors through kernel-only 286 segments.
+Caches of 256 KiB and up need one byte of tags per 512-byte sector.
 `dmesg` reports activation, `meminfo` reports the reservation, and
 `diskctl cache` reports hits and capacity. The same image boots with
 1 MiB and reads its files from disk.
@@ -179,11 +182,14 @@ read-only root and source sectors through kernel-only 286 segments.
 Compare consecutive reads of `/usr/src/sys/kern/kernel.asm` with
 `diskctl ram off` and `diskctl ram on`. These commands clear the cache.
 Use `diskctl io` to measure ATA sectors read between checksums.
-In QEMU, the repeated checksum used 59 ATA sector reads with the cache
-and 546 with it disabled. Both results matched. `make test-ram-cache`
-checks the low-memory boot, cache hits, and the contents of writable files.
+On a 6 MiB QEMU guest, a second pass over ten source files totaling
+403,792 bytes used 4,067 ATA sector reads with the cache off, 1,430
+with 256 KiB, and 828 with 1 MiB. The checksums matched in all cases.
+`make test-ram-cache RAM_KIB=1024` checks the low-memory boot, cache
+hits, and the contents of writable files at the larger capacity.
 
 For FreeDOS on an XTIDE workstation, run `make dos-cf-xtide-ram-cache`.
+Use the same `RAM_KIB` setting to select the capacity.
 Copy the matching `286DOS.COM` and `286BSD.IMG` from `build/xtide-ram`
 to the card and launch `286DOS.COM` from DOS.
 

@@ -15,6 +15,7 @@ CGI_PORT ?=
 NE2K_BASE ?= 0x300
 NE2K_IRQ ?= 9
 XTIDE_NE2K_BASE ?= 0x320
+RAM_KIB ?= 256
 EMS_PORT ?= 0x260
 EMS_FRAME ?= 0xe0000
 EMS_KIB ?= 256
@@ -261,14 +262,19 @@ build/xtide/286NET.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-cf-spli
 	@printf '%s\n' "$(XTIDE_NE2K_BASE)" > "$@.ne2k-base"
 
 build/xtide-vga/286DOS.COM: XTIDE_WORKSTATION_FLAGS = -DCF_VGA_CACHE=1
-build/xtide-ram/286DOS.COM: XTIDE_WORKSTATION_FLAGS = -DCF_RAM_CACHE=1
+build/xtide-ram/286DOS.COM: XTIDE_WORKSTATION_FLAGS = -DCF_RAM_CACHE=1 '-DRAM_CACHE_KIB=$(RAM_KIB)'
 build/xtide-ems/286DOS.COM: XTIDE_WORKSTATION_FLAGS = -DCF_EMS_CACHE=1 '-DEMS_PAGE_PORT=$(EMS_PORT)' '-DEMS_PAGE_FRAME=$(EMS_FRAME)' '-DEMS_CACHE_KIB=$(EMS_KIB)'
 build/xtide/286DOS.COM build/xtide-vga/286DOS.COM build/xtide-ram/286DOS.COM build/xtide-ems/286DOS.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
 	@mkdir -p "$(@D)"
 	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_VT_SWAP=1 -DCF_XTIDE=1 $(XTIDE_WORKSTATION_FLAGS) \
 	    '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l "$(@D)/kernel-at.lst" -o $@ $<
+	@if test "$@" = build/xtide-ram/286DOS.COM; then printf '%s\n' "$(RAM_KIB)" > "$@.ram-kib"; fi
 
 build/xtide-ems/286DOS.COM: rebuild-xtide-kernel
+
+ifneq ($(RAM_KIB),$(shell cat build/xtide-ram/286DOS.COM.ram-kib 2>/dev/null))
+build/xtide-ram/286DOS.COM: rebuild-xtide-kernel
+endif
 
 ifneq ($(XTIDE_NE2K_BASE),$(shell cat build/xtide/286NET.COM.ne2k-base 2>/dev/null))
 build/xtide/286NET.COM: rebuild-xtide-kernel
@@ -372,13 +378,18 @@ cf-ram-cache:
 	    DISK="$(or $(DISK),build/cf-ram-cache.img)"
 
 build/286ATRAMCF.COM: src/kernel.asm $(wildcard src/*.inc) build/shell-at-cf-split.inc | build
-	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_RAM_CACHE=1 \
+	$(NASM) -DCF_ROOT=1 -DNO_NIC=1 -DCF_SPLIT_SHELL=1 -DCF_RAM_CACHE=1 '-DRAM_CACHE_KIB=$(RAM_KIB)' \
 	    '-DSHELL_INCLUDE="shell-at-cf-split.inc"' -I src/ -I build/ -f bin -l build/kernel-at-ram-cf.lst -o $@ $<
+	@printf '%s\n' "$(RAM_KIB)" > "$@.ram-kib"
+
+ifneq ($(RAM_KIB),$(shell cat build/286ATRAMCF.COM.ram-kib 2>/dev/null))
+build/286ATRAMCF.COM: rebuild-xtide-kernel
+endif
 
 test-ram-cache:
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-ram-cache DISK="$$scratch/disk.img" && \
-	    $(NODE) tools/ram-cache-test.mjs "$(QEMU)" "$$scratch/disk.img"
+	    $(NODE) tools/ram-cache-test.mjs "$(QEMU)" "$$scratch/disk.img" "$(RAM_KIB)"
 
 
 .PHONY: test-source-cache dos-cf-source-cache dos-cf-xtide-source-cache

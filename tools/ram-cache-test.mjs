@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const [, , qemu, image] = process.argv;
+const [, , qemu, image, capacity = '256'] = process.argv;
 assert.ok(qemu && image, 'Pass QEMU and the extended RAM cache image');
 const scratch = mkdtempSync(join(tmpdir(), '286bsd-ram-cache-'));
 const source = '/usr/src/sys/kern/kernel.asm';
@@ -38,7 +38,7 @@ try {
     'srcmount', 'diskctl io', 'cksum ' + source, 'diskctl io',
   ]);
   assert.match(high, /disk0: extended RAM read cache enabled/);
-  assert.match(high, /CF read cache: +256 KiB extended/);
+  assert.match(high, new RegExp(`CF read cache: +${capacity} KiB extended`));
   assert.match(high, /RAM CF cache disabled/);
   assert.match(high, /\nbefore\n/);
   assert.match(high, /\nafter\n/);
@@ -48,7 +48,7 @@ try {
   const rootSums = checksums(high, root);
   assert.equal(rootSums.length, 2, high);
   assert.equal(rootSums[0], rootSums[1], high);
-  const hits = [...high.matchAll(/RAM CF cache hits (\d+), capacity 256 KiB/g)].map(match => Number(match[1]));
+  const hits = [...high.matchAll(new RegExp(`RAM CF cache hits (\\d+), capacity ${capacity} KiB`, 'g'))].map(match => Number(match[1]));
   assert.equal(hits.length, 5, high);
   assert.ok(hits[2] > hits[1] && hits[3] > hits[2] && hits[4] === hits[3], high);
   const reads = [...high.matchAll(/(\d+) sectors read/g)].map(match => Number(match[1]));
