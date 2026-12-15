@@ -5,6 +5,8 @@ DU(1)  286BSD General Commands
      Print the total size for each directory visited. Each regular
      file contributes its length rounded up to a 512-byte block.
      The default operand is the current directory.
+     A missing operand is reported on standard error. The command
+     continues with any other operands and exits with status 1.
 
      -a        Print the size of each file as well as directory totals.
      -c        Print one combined total after the individual operands.

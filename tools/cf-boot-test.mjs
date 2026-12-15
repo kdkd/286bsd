@@ -13385,6 +13385,11 @@ try {
         assert.ok(!limited.includes('/spool/du-tree/inner/second'));
         const one = await command('/spool/du -d 0 /spool/du-tree', '\r\n' + (blocks + 1) + '\t/spool/du-tree\r\n');
         assert.ok(!one.includes('/spool/du-tree/inner'));
+        const partial = await command('/spool/du -sc /spool/no-du /spool/du-tree /spool/du-tree/first',
+          '\r\n' + (blocks + 2) + '\ttotal\r\n');
+        assert.match(partial, /du: cannot read or total \/spool\/no-du\r\n/);
+        assert.match(partial, /\r\n1\t\/spool\/du-tree\/first\r\n/);
+        await command('echo $?', '\r\n1\r\n');
         await command('/spool/du -d 32768 /spool/du-tree', 'usage: du');
         await command('echo $?', '\r\n2\r\n');
         await command('cd /spool/du-tree', prompt);
@@ -13396,7 +13401,7 @@ try {
         await command('rmdir /spool/du-tree/inner', prompt);
         await command('rmdir /spool/du-tree', prompt);
         await command('rm /spool/du', prompt);
-        console.log('Passed: native du reports rounded sizes, limits display depth, and totals operands.');
+        console.log('Passed: native du rounds sizes, limits display depth, and totals accessible operands after errors.');
       }
       await command('edit /usr/src/ports/extra/comm.c', 'Ctrl-W Save  Ctrl-X Exit', false);
       guest.stdin.write('\x0f/spool/editor.txt\r');
