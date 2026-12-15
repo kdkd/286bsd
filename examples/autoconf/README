@@ -34,9 +34,10 @@ On an image with SubC and subcc installed, select that compiler with
 these settings before running configure.
 
     export CC=subcc
-    export CPP=/lib/cpp
+    export CPP="subc -E"
 
-This build measures the same two-byte integer and pointer sizes.
+This build uses the SubC preprocessor to check the headers and measures
+the same two-byte integer and pointer sizes.
 
 To regenerate configure on a host with GNU Autoconf 2.13, run
 sh regenerate.sh. The script installs the generator's output as-is.
