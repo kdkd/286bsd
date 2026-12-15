@@ -464,14 +464,7 @@ proc_jobctl:
 .terminate:
     cmp word [active+bx], PROC_DONE
     je syscall.invalid
-    mov [ss:WORKER_STATUS_OFFSET+bx], ax
-%ifdef CF_COMMAND_OVERLAYS
-    sub ax, 128
-    mov [ss:WORKER_TERMSIG_OFFSET+bx], ax
-%endif
-    call vfs_close_worker
-    call swap_release
-    mov word [active+bx], PROC_DONE
+    call worker_terminate
     jmp .ok
 .stop:
 %ifdef CF_NATIVE_SOCKETS
@@ -512,6 +505,19 @@ proc_jobctl:
     mov word [active+bx], PROC_RUN
 .ok:
     jmp vfs_empty
+
+; AX holds the shell status, 128 plus the terminating signal number.
+worker_terminate:
+    mov [ss:WORKER_STATUS_OFFSET+bx], ax
+%ifdef CF_COMMAND_OVERLAYS
+    sub ax, 128
+    mov [ss:WORKER_TERMSIG_OFFSET+bx], ax
+%endif
+worker_finish:
+    call vfs_close_worker
+    call swap_release
+    mov word [active+bx], PROC_DONE
+    ret
 
 proc_wait:
     call select_child
@@ -555,8 +561,7 @@ proc_wait:
     cmp word [capture_size+di], PIPE_CAPACITY
     jbe syscall.invalid
 .pipe_closed:
-    call vfs_close_worker
-    call swap_release
+    call worker_finish
     mov word [active+bx], 0
     mov ax, 141
     jmp sys_return
@@ -570,9 +575,7 @@ proc_exit:
     xor ax, ax
     mov al, [bp+F_BX]
     mov [ss:WORKER_STATUS_OFFSET+bx], ax
-    call vfs_close_worker
-    call swap_release
-    mov word [active+bx], PROC_DONE
+    call worker_finish
     jmp schedule
 
 proc_ps:

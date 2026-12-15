@@ -80,8 +80,8 @@ pipe_read:
     and bx, PIPE_QUEUE_MASK
     mov di, [bp+F_DX]
     push ds
-    mov ax, STORE_SEG
-    mov ds, ax
+    push word STORE_SEG
+    pop ds
 .byte:
     mov al, [bx+si]
     stosb
@@ -101,7 +101,7 @@ pipe_write:
     jz vfs_empty
     mov bx, [ss:di+2]
     test word [ss:bx+RAM_PIPE_FLAGS], PIPE_READER
-    jz syscall.invalid
+    jz .closed
     mov ax, PIPE_QUEUE_BYTES
     sub ax, [ss:bx+RAM_SIZE]
     jz syscall.retry
@@ -123,8 +123,8 @@ pipe_write:
     push ds
     push es
     pop ds
-    mov ax, STORE_SEG
-    mov es, ax
+    push word STORE_SEG
+    pop es
 .byte:
     lodsb
     mov [es:bx+di], al
@@ -134,15 +134,22 @@ pipe_write:
     pop ds
     pop ax
     jmp sys_return
+.closed:
+    mov bx, [current]
+    cmp bx, 2*TTY_COUNT
+    jb syscall.invalid
+    mov ax, 128+13              ; Default SIGPIPE action.
+    call worker_terminate
+    jmp schedule
 
 pipe_drop:
     mov bx, [ss:di+2]
     cmp byte [ss:di+VFS_MODE], O_WRONLY
     je .writer
-    and word [ss:bx+RAM_PIPE_FLAGS], ~PIPE_READER
+    and byte [ss:bx+RAM_PIPE_FLAGS+1], 0xff ^ (PIPE_READER >> 8)
     ret
 .writer:
-    and word [ss:bx+RAM_PIPE_FLAGS], ~PIPE_WRITER
+    and byte [ss:bx+RAM_PIPE_FLAGS+1], 0xff ^ (PIPE_WRITER >> 8)
     ret
 
 pipe_poll:
@@ -152,8 +159,8 @@ pipe_poll:
     je .write
     cmp word [ss:si+RAM_SIZE], 0
     je .writer
-    mov ax, [poll_events]
-    and ax, POLLIN
+    mov al, [poll_events]
+    and al, POLLIN
 .writer:
     test word [ss:si+RAM_PIPE_FLAGS], PIPE_WRITER
     jnz .done
@@ -165,8 +172,8 @@ pipe_poll:
     jz .error
     cmp word [ss:si+RAM_SIZE], PIPE_QUEUE_BYTES
     jae .done
-    mov ax, [poll_events]
-    and ax, POLLOUT
+    mov al, [poll_events]
+    and al, POLLOUT
     ret
 .error:
     mov ax, POLLERR

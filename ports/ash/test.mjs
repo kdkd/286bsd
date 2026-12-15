@@ -139,6 +139,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', "/usr/ash -c 'basename \"/usr/site files/demo.c/\" .c; dirname \"/usr/site files/demo.c/\"'",
   '--command', '/usr/ash /usr/ash-test.sh',
   '--command', '/usr/ash /usr/ash-case.sh',
+  '--command', "/usr/ash -c 'cat /usr/ash-case.sh | head -n 1'",
   '--command', "/usr/ash -c 'cat /usr/ash-output | grep -x plain | wc -l'",
   '--command', '/usr/ash -c "cat /usr/ash-output"',
   '--command', '/usr/ash -c ". /usr/ash-dos.sh; echo restored input"',
@@ -165,6 +166,8 @@ assert.match(output, /\r\n +3\r\n/);
 assert.match(output, /\r\nhead-line\r\n/);
 assert.match(output, /\r\ndemo\r\n\/usr\/site files\r\n/);
 assert.match(output, /\r\nlarge case passed\r\n/);
+assert.match(output, /\r\ncase target in\r\n/);
+assert.doesNotMatch(output, /\r\n(?:cat: stdout|Broken pipe)/);
 assert.match(output, /wc -l'\r\n +1\r\n/);
 assert.match(output, /\r\nloop first\r\nloop second\r\necho\r\ncommand lookup passed\r\npipe 286\r\ncommand substitution passed\r\n/);
 assert.match(output, /\r\none\r\nchild-environment\r\nnative exit 42\r\n/);

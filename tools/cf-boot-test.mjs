@@ -4928,7 +4928,10 @@ async function checkNativePipe(guest, expect, command) {
     'n=write(fd[1],b,n); if(n<1) return 38; at=at+n;}',
     'if(close(fd[1]) || waitpid(pid,st,0)!=pid || st[0]) return 39;',
     'if(poll(events,2,0)!=2 || events[2]!=POLLNVAL || events[5]!=POLLNVAL) return 42;',
-    'if(pipe(fd) || close(fd[0]) || write(fd[1],"x",1)!=-1 || close(fd[1])) return 40;',
+    'if(pipe(fd) || close(fd[0]) || write(fd[1],"",0)) return 40;',
+    'pid=fork(); if(pid<0) return 43;',
+    'if(!pid){ write(fd[1],"x",1); return 44; }',
+    'if(close(fd[1]) || waitpid(pid,st,0)!=pid || st[0]!=13) return 45;',
     'return 0;}',
   ];
   for (const [index, line] of lines.entries()) {
@@ -4939,6 +4942,7 @@ async function checkNativePipe(guest, expect, command) {
   await command('echo $?', '\r\n0\r\n');
   await command('rm ' + source, prompt);
   console.log('Passed: native pipe transfers 1,537 bytes across fork, and poll reports readiness and closed descriptors.');
+  console.log('Passed: a native writer receives SIGPIPE after the last reader closes.');
 
   const producer = '/spool/stream-writer';
   const consumer = '/spool/stream-reader';

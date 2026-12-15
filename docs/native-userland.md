@@ -70,7 +70,8 @@ without waiting.
 `pipe(fd)` gives native programs a read descriptor in `fd[0]` and a
 write descriptor in `fd[1]`. The two workers can transfer data concurrently
 through a 512-byte queue. Readers see EOF after the last writer closes
-and the queue drains.
+and the queue drains. A native worker that writes after the last reader
+closes receives `SIGPIPE`. Its parent can collect signal 13 with `waitpid`.
 On a `make cf-ash` image, add the process library to your C source to
 call `system(command)`, `popen(command, mode)`, and `pclose(stream)`.
 `system(NULL)` checks whether the executable shell runs. Use `r` to
