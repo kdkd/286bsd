@@ -11260,13 +11260,16 @@ async function checkNativeM4(serial) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'arity.m4', source]);
   writeFileSync(source, "define(`repeat_text', `$1$1$1')dnl\nrepeat_text(`" + 'x'.repeat(100) + "')\n");
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'oversized.m4', source]);
+  const includePadding = '# This included line crosses an input buffer boundary.\n'.repeat(6);
   const included = [
     ['template-include.m4', [
       "define(`read_part', `before;include(/spool/part1.m4)after')dnl",
       'read_part', 'read_part', 'INCLUDED', "sinclude(`/spool/m4-missing')quietly continued",
     ].join('\n')],
     ['part1.m4', "one;include(`/spool/part2.m4')two;"],
-    ['part2.m4', "included;define(`INCLUDED', `shared definitions')dnl\n"],
+    ['part2.m4', "include(`/spool/part3.m4')included;define(`INCLUDED', `shared definitions')dnl\n"],
+    ['part3.m4', "include(`/spool/part4.m4')" + includePadding],
+    ['part4.m4', includePadding],
     ['include-missing.m4', "include(`/spool/m4-missing')"],
     ['include-loop.m4', "include(`/spool/include-loop.m4')"],
     ['template-quotes.m4', [
@@ -11325,7 +11328,7 @@ async function checkNativeM4(serial) {
   }
   const output = join(scratch, 'm4-included');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'm4-included', output]);
-  assert.equal(readFileSync(output, 'utf8'), 'before;one;included;two;after\n'.repeat(2) +
+  assert.equal(readFileSync(output, 'utf8'), ('before;one;' + includePadding.repeat(2) + 'included;two;after\n').repeat(2) +
     'shared definitions\nquietly continued');
   const quoted = join(scratch, 'm4-quoted');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'get', disk, 'm4-quoted', quoted]);
