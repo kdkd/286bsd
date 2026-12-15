@@ -1126,4 +1126,26 @@ wrote the Makefile in 116.91 seconds. The build took 22.27 seconds.
 The original and staged executables both reported the configured value
 286 and the measured sizes. The AT reported zero ATA transfer errors.
 
+The December 15 update at commit `11f7664e` started with
+`ZEPNET.COM /B:9600 /I:ZEPNEW.IMG`. FreeDOS verified the archive
+CRC32 and the CF image before booting it. The earlier ZEO boot pair
+remains on the card. The updated server obtained its DHCP address
+and served the sample site. The serial clock check was within three
+seconds of the bridge.
+
+On this image, `subcc -c sample.c` took 6.57 seconds and `file`
+identified the output as a SubC link object. Linking the object
+took 14.46 seconds. The resulting program returned 42. A shell
+command substitution captured both the driver diagnostic and its
+exit status when asked for an unsupported option. The XTIDE error
+count stayed at zero.
+
+The same AT compiled the `getopt.c` module and the descriptor test
+from commit `be1fdbb7` in a guest Telnet session. The linked parser
+handled a cluster of options, an attached argument, and the option
+terminator. The descriptor test wrote binary data, read it back,
+and checked a file position of 40,000 bytes with `lseek32`.
+It compiled in 4.59 seconds and linked in 14.86 seconds. The XTIDE
+driver again reported zero transfer errors.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
