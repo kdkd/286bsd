@@ -5,8 +5,9 @@ import { join } from 'node:path';
 
 const [scratch, bundle] = process.argv.slice(2);
 const disk = join(scratch, 'subc.img');
-const headers = readdirSync(join(bundle, 'include'));
+const headers = readdirSync(join(bundle, 'include'), { recursive: true }).filter(name => name.endsWith('.h'));
 const include = '/usr/local/share/subc/include';
+const headerAlias = name => 'subc-' + name.replaceAll('/', '-');
 
 function put(name, source) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -16,7 +17,7 @@ for (const file of ['subc', 'subc-286.inc', 'subc-split.inc', 'link-subc.s', 'Su
   put(file, join(bundle, file));
 }
 for (const file of readdirSync(join(bundle, 'src'))) put(file, join(bundle, 'src', file));
-for (const header of headers) put(`subc-${header}`, join(bundle, 'include', header));
+for (const header of headers) put(headerAlias(header), join(bundle, 'include', header));
 put('sample.c', 'ports/subc/example.c');
 
 const optionSources = {
@@ -130,8 +131,8 @@ for (const [path, lines] of Object.entries(optionSources)) {
 }
 
 const commands = [
-  'cd /usr', `mkdir -p ${include}`,
-  ...headers.map(header => `mv subc-${header} ${include}/${header}`),
+  'cd /usr', `mkdir -p ${include}/sys`,
+  ...headers.map(header => `mv ${headerAlias(header)} ${include}/${header}`),
   'time make -f SubCmakefile rebuild',
   'mv subc subc.seed', 'mv subc.new subc',
   'time make -f SubCmakefile rebuild', 'cmp subc subc.new',
@@ -153,6 +154,9 @@ const commands = [
   'as -O -b -o initializers initializers.s', './initializers; test "$?" -eq 42',
   './subc.new options/location.c > location.s',
   'as -O -b -o location location.s', './location; test "$?" -eq 42',
+  './subc.new -E options/location.c > location-expanded.c',
+  './subc.new location-expanded.c > location.s',
+  'as -O -b -o location location.s', './location; test "$?" -eq 42',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -165,7 +169,7 @@ assert.ok(size && Number(size[1]) > 48 * 1024 && Number(size[3]) > 16 * 1024, lo
 assert.match(log, /invalid division in conditional/);
 assert.match(log, /'#elif' after '#else'/);
 assert.match(log, /identifier too long: configured_worker_resource_descriptor_0a/);
-assert.match(log, /\r\nSource locations passed\r\n/);
+assert.equal(log.match(/\r\nSource locations passed\r\n/g)?.length, 2, log);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
 console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');
 console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');

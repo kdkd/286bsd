@@ -137,9 +137,16 @@ from `<unistd.h>`. Use `lseek` for offsets that fit in a signed
 16-bit integer. For larger offsets, pass two words to `lseek32`
 with the least significant word first. On success it returns zero
 and updates both words with the resulting file position.
+The `stat` and `fstat` functions in `<sys/stat.h>` report the mode
+and the file size as `st_size[0]` and `st_size[1]`, low word first.
+
+`subc -E` expands includes, object-like macros, and conditional directives
+in SubC sources. It writes to standard output and accepts the same
+`-D` and `-I` options as a compile.
 
 `make test-subcc-configure` runs the bundled GNU Autoconf 2.13 example
-with `CC=subcc`, then builds, runs, and stages the resulting program.
+with `CC=subcc` and `CPP='subc -E'`, then builds, runs, and stages the
+resulting program.
 
 `__FILE__` and `__LINE__` refer to the active source file, including
 the location where a macro is expanded. A `#line` directive changes

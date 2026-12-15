@@ -22,6 +22,9 @@ DESCRIPTION
      Programs using getopt from <unistd.h> can link with
      /usr/src/ports/subc/getopt.c or a SubC object built from it.
 
+     Use subc -E to expand a C source file to standard output without
+     compiling it. Configure scripts can use CPP='subc -E'.
+
      Scratch assembly files go under /usr/tmp and are removed when
      the command finishes. A failed build preserves the previous
      output file.

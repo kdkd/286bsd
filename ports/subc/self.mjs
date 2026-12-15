@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, closeSync, copyFileSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, copyFileSync, cpSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shellBinary } from '../../tools/cf-layout.mjs';
@@ -13,7 +13,6 @@ const stage = resolve(stagePath);
 const output = resolve(outputPath);
 const runtime = fileURLToPath(new URL('runtime.mjs', import.meta.url));
 const headerDir = fileURLToPath(new URL('include/', import.meta.url));
-const headers = readdirSync(headerDir).filter(name => name.endsWith('.h'));
 const sourceHeaders = readdirSync(stage).filter(name => name.endsWith('.h'));
 const units = sources.map(source => source.slice(0, -2));
 const include = suffix => units.map(unit => `%include "${unit}-${suffix}.s"`);
@@ -21,8 +20,7 @@ const assembly = units.map((unit, index) => [
   '-s', String(index + 1), sources[index], `${unit}-data.s`,
 ]);
 
-mkdirSync(join(stage, 'include'));
-for (const name of headers) copyFileSync(join(headerDir, name), join(stage, 'include', name));
+cpSync(headerDir, join(stage, 'include'), { recursive: true });
 appendFileSync(join(stage, 'sys.h'), '#define SUBC_SELF_HOST 1\n');
 const host = join(stage, 'subc-host');
 execFileSync(process.env.HOST_CC || 'cc', [
@@ -66,9 +64,8 @@ assert.ok(image.readUInt16LE(0) === 0x286c && (image.readUInt16LE(4) & 0x8000) !
   `The SubC seed exceeds the split native executable format (${codeBytes} text bytes, ${image.length} file bytes)`);
 
 mkdirSync(join(output, 'src'), { recursive: true });
-mkdirSync(join(output, 'include'), { recursive: true });
 for (const name of [...sources, ...sourceHeaders]) copyFileSync(join(stage, name), join(output, 'src', name));
-for (const name of headers) copyFileSync(join(headerDir, name), join(output, 'include', name));
+cpSync(headerDir, join(output, 'include'), { recursive: true });
 for (const name of ['subc-286.inc', 'subc-split.inc', 'link-subc.s', 'SubCmakefile']) {
   copyFileSync(join(stage, name), join(output, name));
 }

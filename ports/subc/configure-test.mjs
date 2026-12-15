@@ -54,6 +54,7 @@ const descriptorFixture = join(dirname(disk), 'descriptor.c');
 writeFileSync(descriptorFixture, String.raw`#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 int main(void)
@@ -61,6 +62,7 @@ int main(void)
     int fd, offset[2];
     char data[8];
     char path[64];
+    struct stat info;
 
     if (!getcwd(path, sizeof(path)) || strcmp(path, "/usr/autoconf")) return 1;
     if (chdir("/usr")) return 2;
@@ -69,6 +71,8 @@ int main(void)
     fd = open("descriptor.bin", O_RDWR | O_CREAT | O_EXCL, 0600);
     if (fd < 0 || isatty(fd)) return 5;
     if (write(fd, "a\0b", 3) != 3 || lseek(fd, -2, SEEK_END) != 1) return 6;
+    if (stat("descriptor.bin", &info) || (info.st_mode & S_IFMT) != S_IFREG) return 14;
+    if (fstat(fd, &info) || info.st_size[0] != 3 || info.st_size[1]) return 15;
     if (read(fd, data, sizeof(data)) != 2 || data[0] || data[1] != 'b') return 7;
     if (read(fd, data, sizeof(data)) != 0) return 8;
     offset[0] = 40000;
@@ -90,7 +94,7 @@ const commands = [
     `cc -o /spool/bin/${name} /usr/src/ports/extra/${name}.c`),
   'export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/spool/bin',
   'cp -R /usr/src/examples/autoconf /usr', 'cd /usr/autoconf',
-  'export CC=subcc', 'export CPP=/lib/cpp',
+  'export CC=subcc', 'export CPP="subc -E"',
   'sh configure --prefix=/usr/local',
   'grep "^CC=subcc$" Makefile',
   'grep "SIZEOF_INT=2" Makefile', 'grep "SIZEOF_CHAR_P=2" Makefile',
@@ -105,7 +109,8 @@ const commands = [
   './options -x; test "$?" -eq 2',
   './options -n; test "$?" -eq 2',
   './options + -n; test "$?" -eq 2',
-  'subcc -o descriptor /spool/descriptor.c',
+  'subc -E /spool/descriptor.c > descriptor-expanded.c',
+  'subcc -o descriptor descriptor-expanded.c',
   './descriptor',
 ];
 const log = execFileSync(process.execPath, [
@@ -114,6 +119,8 @@ const log = execFileSync(process.execPath, [
 ], { encoding: 'latin1' });
 assert.match(log, /checking whether the C compiler \(subcc +\) works\.\.\. yes/);
 assert.match(log, /checking whether subcc accepts -g\.\.\. no/);
+assert.match(log, /checking how to run the C preprocessor\.\.\. subc -E/);
+assert.match(log, /checking for sys\/stat\.h\.\.\. yes/);
 assert.match(log, /checking size of int\.\.\. 2/);
 assert.match(log, /checking size of char \*\.\.\. 2/);
 assert.equal(log.match(/\r\nConfigured value 286\r\nConfigured C sizes: int 2, char \* 2\r\n/g)?.length, 2, log);

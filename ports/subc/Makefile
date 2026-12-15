@@ -12,6 +12,7 @@ PORT = ports/subc
 FLAGS = -std=gnu89 -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
 	-Os -ffreestanding -ffunction-sections -fdata-sections
 SOURCES = cg.c decl.c error.c expr.c gen.c main.c misc.c opt.c prep.c scan.c stmt.c sym.c tree.c
+HEADERS = $(wildcard $(PORT)/include/*.h $(PORT)/include/sys/*.h)
 SOURCE_INPUTS = $(PORT)/286bsd.patch $(PORT)/main.c $(PORT)/sys.h $(PORT)/condition.h \
 	$(wildcard $(UPSTREAM)/*.c $(UPSTREAM)/*.h $(UPSTREAM)/targets/cg/*)
 
@@ -23,7 +24,7 @@ patch -s -t -p1 -d "$(1)" < "$(PORT)/286bsd.patch"
 endef
 
 .PHONY: all
-all: $(BUILD)/subc $(BUILD)/subc-286.inc $(patsubst $(PORT)/%,$(BUILD)/%,$(wildcard $(PORT)/include/*.h))
+all: $(BUILD)/subc $(BUILD)/subc-286.inc $(patsubst $(PORT)/%,$(BUILD)/%,$(HEADERS))
 
 $(BUILD)/subc: $(SHELL_IMAGE) $(PORT)/Makefile $(SOURCE_INPUTS) \
 	tools/ia16.mjs $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
@@ -52,14 +53,14 @@ $(BUILD)/subc-286.inc: $(SHELL_IMAGE) $(PORT)/runtime.mjs $(PORT)/runtime.asm to
 	    mv "$$work" "$@"
 
 $(BUILD)/include/%.h: $(PORT)/include/%.h
-	@mkdir -p "$(BUILD)/include"
+	@mkdir -p "$(@D)"
 	cp "$<" "$@"
 
 .PHONY: self
 self: $(SELF_BUILD)/subc
 
 $(SELF_BUILD)/subc: $(SHELL_IMAGE) $(SOURCE_INPUTS) $(PORT)/Makefile $(PORT)/self.mjs \
-	$(PORT)/runtime.mjs $(PORT)/runtime.asm $(wildcard $(PORT)/include/*.h) \
+	$(PORT)/runtime.mjs $(PORT)/runtime.asm $(HEADERS) \
 	tools/cf-layout.mjs src/cc-layout.inc src/abi.inc src/worker-memory.inc
 	@mkdir -p "$(SELF_BUILD)"
 	@set -e; work=$$(mktemp -d "$(SELF_BUILD)/host.XXXXXX"); \

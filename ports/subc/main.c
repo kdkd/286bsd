@@ -46,7 +46,8 @@ static int valid_definition(char *definition)
 static int usage(void)
 {
     fputs("usage: subc [-D name[=value]] [-I dir] [-c module] source.c\n"
-          "       subc [-D name[=value]] [-I dir] -s module source.c data.s\n", stderr);
+          "       subc [-D name[=value]] [-I dir] -s module source.c data.s\n"
+          "       subc -E [-D name[=value]] [-I dir] source.c\n", stderr);
     return 2;
 }
 
@@ -68,10 +69,13 @@ int main(int argc, char **argv)
         option = argv[arg++];
         if (!strcmp(option, "--")) break;
         if (!strcmp(option, "-c") || !strcmp(option, "-s")) {
-            if (arg == argc || Module_number) return usage();
+            if (arg == argc || Module_number || Preprocess) return usage();
             Module_number = module_number(argv[arg++]);
             if (!Module_number) return usage();
             split = option[1] == 's';
+        } else if (!strcmp(option, "-E")) {
+            if (Module_number) return usage();
+            Preprocess = 1;
         } else if (option[1] == 'D' || option[1] == 'I') {
             value = option + 2;
             if (!*value && arg < argc) value = argv[arg++];
