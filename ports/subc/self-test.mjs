@@ -123,6 +123,25 @@ const optionSources = {
     'static int header_line = __LINE__ - 1;',
   ],
   'options/nested/location.h': ['static char nested_name[] = __FILE__;'],
+  'options/casts.c': [
+    'typedef char byte;',
+    'typedef int word;',
+    'typedef byte *bytes;',
+    'static int next(int *calls) { ++*calls; return 0x12ff; }',
+    'int main(void) {',
+    '    byte storage[2];',
+    '    int calls = 0;',
+    '    storage[0] = 0x8a;',
+    '    storage[1] = 0x78;',
+    '    if ((word)storage[0] != 0x8a) return 1;',
+    '    if ((word)(byte)0x12ff != 0xff) return 2;',
+    '    if ((word)(byte)next(&calls) != 0xff || calls != 1) return 3;',
+    '    if (*(bytes)(void *)storage != 0x8a) return 4;',
+    '    if (sizeof((byte)storage[0]) != 1 || sizeof((bytes)storage) != 2) return 5;',
+    '    return 42;',
+    '}',
+  ],
+  'options/cast-target.c': ['int main(void) { int x; (int)x = 1; return x; }'],
 };
 const input = join(scratch, 'options-input');
 for (const [path, lines] of Object.entries(optionSources)) {
@@ -157,6 +176,9 @@ const commands = [
   './subc.new -E options/location.c > location-expanded.c',
   './subc.new location-expanded.c > location.s',
   'as -O -b -o location location.s', './location; test "$?" -eq 42',
+  './subc.new options/casts.c > casts.s',
+  'as -O -b -o casts casts.s', './casts; test "$?" -eq 42',
+  './subc.new options/cast-target.c > rejected.s; test "$?" -eq 1',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -170,8 +192,10 @@ assert.match(log, /invalid division in conditional/);
 assert.match(log, /'#elif' after '#else'/);
 assert.match(log, /identifier too long: configured_worker_resource_descriptor_0a/);
 assert.equal(log.match(/\r\nSource locations passed\r\n/g)?.length, 2, log);
+assert.match(log, /lvalue expected in assignment/);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
 console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');
 console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');
 console.log('Automatic initializers called functions and ran in declaration order.');
 console.log('Source location macros tracked include files, macro invocations and #line directives.');
+console.log('Casts through typedefs load values at their original widths and narrow byte results.');

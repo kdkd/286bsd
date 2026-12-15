@@ -631,9 +631,41 @@
 @@ -152 +152 @@
 -				sprintf(msg, "wrong type in argument %d"
 +				snprintf(msg, sizeof(msg), "wrong type in argument %d"
-@@ -883,0 +884,18 @@
-+}
-+
+@@ -398 +398 @@
+-		prefix(lv);
++		cast(lv);
+@@ -526,4 +526,4 @@
+- *	| ( type ) prefix
+- *	| ( type * ) prefix
+- *	| ( type * * ) prefix
+- *	| ( INT ( * ) ( ) ) prefix
++ *	| ( type ) cast
++ *	| ( type * ) cast
++ *	| ( type * * ) cast
++ *	| ( INT ( * ) ( ) ) cast
+@@ -533 +533 @@
+-	int	t;
++	int	t, utype;
+@@ -538 +538,7 @@
+-		if (	INT == Token || CHAR == Token || VOID == Token ||
++		if (IDENT == Token && (utype = usertype(Text)) != 0) {
++			t = Prims[utype];
++			if (TARRAY == Types[utype])
++				error("cast to array type: %s", Text);
++			Token = scan();
++		}
++		else if (INT == Token || CHAR == Token || VOID == Token ||
+@@ -565,0 +572 @@
++		if (comptype(t)) error("cast requires a scalar or void type", NULL);
+@@ -567 +574,6 @@
+-		n = prefix(lv);
++		n = cast(lv);
++		n = rvalue(n, lv);
++		if (t != PVOID) notvoid(lv[LVPRIM]);
++		if (t == PCHAR && lv[LVPRIM] != PCHAR)
++			n = mkbinop(OP_BINAND, n, mkleaf(OP_LIT, 255));
++		lv[LVSYM] = 0;
+@@ -885,0 +898,18 @@
 +void initauto(int symbol) {
 +	node	*n;
 +	int	lv[LV], prim;
@@ -650,6 +682,8 @@
 +	n = mkbinop2(OP_ASSIGN, prim, symbol, mkleaf(OP_IDENT, symbol), n);
 +	emittree(n);
 +	clear(1);
++}
++
 --- a/gen.c
 +++ b/gen.c
 @@ -38,0 +39,39 @@
