@@ -1302,3 +1302,38 @@ at286% echo $?
 0
 at286% cksum new.pak
 3257257400 28047 new.pak
+
+IBM AT serial console after the ZEH update
+
+C:\>ZEHNET.COM /B:9600 /I:ZEHNEW.IMG
+rootfs: ZEHNEW.IMG on DOS CF, read-only files loaded on demand
+at286% cat /etc/build-id
+286BSD base source SHA-256 c39aca577a7ad061076f10f221f0163e8165dc19465ba828fef116a6fb597fd0
+at286% expr 65536 '>' 9999
+1
+at286% zinfo /usr/share/games/midnight.z3
+Z-machine version 3, release 42, serial 261207
+Start: 1024, static memory: 832, dictionary: 64
+Verified 1024 story words, checksum 12977
+at286% zrun /usr/share/games/midnight.z3
+Midnight Shift
+The relay clicks. A signal arrives @ 00:00.
+Channel 7. Outside temperature -42 F.
+at286% fsck_cf -n /mnt/dos/ZEGNEW.IMG
+Kernel: 127 sectors verified
+Directory: 16 groups verified
+
+At a Telnet guest prompt after preparing a Makefile and a script
+
+at286% export MAKEFLAGS=-n
+at286% make
+echo built
+at286% unset MAKEFLAGS
+at286% chmod +x program && cp -p program allowed
+at286% ./allowed
+mode-preserved
+at286% chmod -x program && cp -p program denied
+at286% ./denied
+sh: permission denied
+at286% echo $?
+126

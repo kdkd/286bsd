@@ -898,4 +898,18 @@ seconds. Both produced the same 28,047-byte file with checksum
 `3257257400`. The kernel recorded zero ATA transfer errors and NE2000
 overruns, and the guest removed the scratch directory afterward.
 
+The ZEH update booted `ZEHNET.COM /B:9600 /I:ZEHNEW.IMG` from release
+build `92fbfa2`. FreeDOS verified the archive and copied the writable
+state. The AT checked the 127 kernel sectors and 16 directory groups
+of the retained ZEG image. DHCP restored the lease, and the clock was
+two seconds behind the serial bridge after startup. HTTP returned the
+same 422-byte home page. The kernel recorded zero ATA transfer errors
+and NE2000 overruns during the serial checks.
+
+On the serial console, `expr` compared whole numbers above its
+arithmetic range, and `zinfo` and `zrun` read the bundled story from
+XTIDE CF. A Telnet guest applied a `diff -U0` patch, used exported
+`MAKEFLAGS=-n` to print a recipe without running it, and confirmed
+that `cp -p` preserved both executable and non-executable file modes.
+
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)

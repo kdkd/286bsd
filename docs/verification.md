@@ -216,6 +216,13 @@ GCC IA-16 program checked its embedded data when run directly and
 through native `exec` on writable CF and FAT16. The same program ran
 from both filesystems on the DOSBox-X 80286 model.
 
+The full release with the 48 KiB loader passed its QEMU checks. The
+extracted archive matched all 27 SHA-256 entries in its manifest.
+The optional BSD `m4` passed file inclusion, macro arithmetic, and
+CF-backed output diversions in QEMU with 4 MiB. It also ran on the
+DOSBox-X 80286 model. The fixture verifies signed 16-bit output and a
+diversion that spans several CF sectors.
+
 The native server runtime test builds a DOS loader and an edited worker
 runtime, checks recovery for a missing or truncated runtime file, then
 boots and checks the archive and NE2000 HTTP. The XTIDE variant checks
