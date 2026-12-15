@@ -474,6 +474,17 @@ start:
     smsw ax
     test al, 1
     jnz wrong_mode
+%ifdef CF_RECLAIM_ROOT_PROBE
+    ; The larger DOS loader leaves little space below the initial SP.
+    ; Use 256 bytes above the COM segment for BIOS calls and interrupts.
+    mov ax, cs
+    add ax, 0x1010
+    cmp ax, [2]
+    ja too_small
+    sub ax, 0x10
+    mov ss, ax
+    mov sp, 0x100
+%endif
     call probe_extended
     push ax
     push dx
@@ -1305,8 +1316,8 @@ reclaim_startup:
 %ifdef CF_RECLAIM_ROOT_PROBE
     push ds
     pop es
-    mov di, cf_root_boot
-    mov cx, root_probe_state_end-cf_root_boot
+    mov di, root_probe_state
+    mov cx, root_probe_state_end-root_probe_state
     xor ax, ax
     rep stosb
 %endif

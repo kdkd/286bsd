@@ -9,6 +9,18 @@ session_stamp_time resw TTY_COUNT
 session_input resw TTY_COUNT
 %endmacro
 
+%macro text_console_bss 0
+vga_state:
+vga_pos resw 1
+vga_saved resw 1
+vga_escape resb 1
+vga_attr resb 1
+vga_param resw 1
+vga_second resw 1
+vga_field resb 1
+VGA_STATE_BYTES equ $-vga_state
+%endmacro
+
 %macro kernel_devices_bss 0
 net_bss
 %ifdef CF_NATIVE_SOCKETS
@@ -61,10 +73,12 @@ cf_cache_hits resw 1
 cf_cache_misses resw 1
 psp_state_end:
 %ifdef CF_DOS_IMAGE
+%ifndef CF_RECLAIM_ROOT_PROBE
 %if psp_state_end > dos_image_report
     %error Protected-mode state overlaps the DOS image report
 %endif
 absolute dos_image_report_limit
+%endif
 %endif
 icmp_bss
 rtc_bss
@@ -72,6 +86,11 @@ rtc_weekday resb 1
 bootstrap_bss
 %ifdef CF_NATIVE_SOCKETS
 nic_rx_overruns resd 1
+%endif
+%ifdef CF_RECLAIM_ROOT_PROBE
+text_console_bss
+vga_graphics resb 1
+serial_divisor resb 1
 %endif
 psp_tail_state_end:
 %if psp_tail_state_end > 0x100
@@ -203,15 +222,9 @@ net_boot_state_end:
 %endif
 absolute session_bss_resume
 %endif
-vga_state:
-vga_pos resw 1
-vga_saved resw 1
-vga_escape resb 1
-vga_attr resb 1
-vga_param resw 1
-vga_second resw 1
-vga_field resb 1
-VGA_STATE_BYTES equ $-vga_state
+%ifndef CF_RECLAIM_ROOT_PROBE
+text_console_bss
+%endif
 %ifdef NO_NIC
     resb (TTY_COUNT-1)*VGA_STATE_BYTES
 vga_active resb 1
@@ -220,8 +233,8 @@ vga_active resb 1
 console_bell_ticks resb 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
-vga_graphics resb 1
 %ifndef CF_RECLAIM_ROOT_PROBE
+vga_graphics resb 1
 vga_session_bss
 %endif
 %ifndef PS2_IN_STARTUP
@@ -253,7 +266,9 @@ vt_overlay_checksum resw 1
 vt_overlay_mode resb 1
 %endif
 %endif
+%ifndef CF_RECLAIM_ROOT_PROBE
 serial_divisor resb 1
+%endif
 %ifdef SERIAL_BIOS_PORT
 serial_port resw 1
 %endif
@@ -360,7 +375,8 @@ TOP_CORE_KIB equ (CORE_PARAS+CORE_AUX_PARAS+(NETBUF_BYTES+15)/16+63)/64
 
 %ifdef CF_RECLAIM_ROOT_PROBE
 ; These fields become live after the boot volume probe returns.
-absolute cf_root_boot
+absolute dos_image_report_limit
+root_probe_state:
 active resw PROC_COUNT
 session_bss
 session_input_high resw TTY_COUNT

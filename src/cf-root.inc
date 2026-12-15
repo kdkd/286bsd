@@ -168,6 +168,9 @@ cf_root_boot:
     call dos_image_log_build
     mov si, dos_image_report
 .mounted:
+%ifdef CF_RECLAIM_ROOT_PROBE
+cf_root_boot_return equ $
+%endif
 %endif
     ret
 .bad_root:
