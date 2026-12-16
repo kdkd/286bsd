@@ -34,8 +34,10 @@ org 0x100
         %error Lo-tech EMS page frames must start at 0xc0000, 0xd0000, or 0xe0000
     %endif
     ; The full-board mode reserves the final eight pages for workers.
-    %if EMS_CACHE_KIB != 1920 && (EMS_CACHE_KIB < 16 || EMS_CACHE_KIB > 1024 || (EMS_CACHE_KIB & (EMS_CACHE_KIB-1)))
-        %error EMS cache capacity must be 1920 KiB or a power of two from 16 to 1024 KiB
+    %if EMS_CACHE_KIB != 1920
+        %if EMS_CACHE_KIB < 16 || EMS_CACHE_KIB > 1024 || (EMS_CACHE_KIB & (EMS_CACHE_KIB-1))
+            %error EMS cache capacity must be 1920 KiB or a power of two from 16 to 1024 KiB
+        %endif
     %endif
     %define CF_MEMORY_CACHE 1
 %elifdef CF_RAM_CACHE
