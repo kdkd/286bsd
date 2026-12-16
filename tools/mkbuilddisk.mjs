@@ -606,7 +606,8 @@ function writeSourceTree(fd, {
     }
   } else {
     file('README.md', '/usr/src/README.md');
-    const archiveDocs = new Set(['at-demo.md', 'backlog.md', 'ia16.md', 'ibm-at-transcript.txt', 'verification.md']);
+    const archiveDocs = new Set(['at-demo.md', 'at-native-rebuild.md', 'backlog.md',
+      'ia16.md', 'ibm-at-transcript.txt', 'verification.md']);
     tree('docs', '/usr/src/docs', path => {
       if (!cfWide) return path === '/usr/src/docs/command-tour.md' ||
         path === '/usr/src/docs/boot-reference.md';
