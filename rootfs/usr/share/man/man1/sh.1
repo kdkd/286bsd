@@ -3,6 +3,8 @@ SH(1)  286BSD General Commands
 Start jobs with &. Use jobs, fg, bg, stop, kill, and wait PID.
 On disk-loaded CF, wait returns the job status. With no PID, it collects
 all background jobs. A stopped job returns 148 and can still be resumed.
+On split-shell CF images, Ctrl-T shows the active build command and
+the shell's CPU time during assembler passes. The build continues.
 
 Use | for pipes and <, >, or >> for redirection. Put spaces around them.
 
