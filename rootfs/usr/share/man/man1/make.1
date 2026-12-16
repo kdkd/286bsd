@@ -91,9 +91,10 @@ EXAMPLES
     a .c prerequisite or as for a .s prerequisite.
 
     Set PROG and use .include <bsd.prog.mk> to build a small C program.
-    SRCS defaults to PROG.c and can also list headers. Use CFLAGS or
-    CPPFLAGS for native compiler options. make depend records active
-    headers in .depend, and make cleandepend removes that file.
+    SRCS defaults to PROG.c and can also list headers. Set CC=/usr/bin/cc
+    and list the C files in SRCS to build a program from several sources.
+    Use CFLAGS or CPPFLAGS for compiler options. make depend records active
+    headers from each source in .depend. make cleandepend removes that file.
     make install copies the
     executable to /usr/local/bin and an available section 1 manual page
     to /usr/man/man1. Override DESTDIR, PREFIX, BINDIR or MANDIR

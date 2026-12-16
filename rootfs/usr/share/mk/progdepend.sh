@@ -8,6 +8,6 @@ if [ "$3" = library ]; then
     sed 's/^[^:]*: \([^ ]*\) */#deps \1 : /' "$raw" >> "$tmp" || exit $?
     sed 's/^[^:]*: [^ ]* */_LIB_HEADERS+=/' "$raw" >> "$tmp" || exit $?
 else
-    sed 's/^[^:]*: /_BSD_HEADERS=/' "$raw" > "$tmp" || exit $?
+    sed 's/^[^:]*: /_BSD_HEADERS+=/' "$raw" > "$tmp" || exit $?
 fi
 mv -f "$tmp" "$file"

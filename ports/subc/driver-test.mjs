@@ -38,8 +38,9 @@ writeFileSync(libraryMakefile, [
 ].join('\n'));
 writeFileSync(programMakefile, [
   'PROG=linked',
+  'SRCS=linked.c offset.c',
   'CC=/usr/bin/cc',
-  'CPPFLAGS=-DRESULT=47 -DBUILD_BATCH',
+  'CPPFLAGS=-DRESULT=47',
   'LDFLAGS=-L.',
   'LDADD=-ldemo',
   'DPADD=libdemo.a',
@@ -61,6 +62,10 @@ for (const [name, contents] of [
   ['driver-lib-header.h', '#include "detail.h"\n'],
   ['driver-lib-detail.h', '#define LIB_VALUE 3\n'],
   ['driver-lib-next.h', '#define LIB_VALUE 9\n'],
+  ['driver-linked.c', '#include "bonus.h"\nint helper(void);\nint offset(void);\nint main(void) { return RESULT + BONUS + helper() + offset(); }\n'],
+  ['driver-offset.c', '#include "offset.h"\nint offset(void) { return OFFSET; }\n'],
+  ['driver-bonus.h', '#define BONUS 0\n'],
+  ['driver-offset.h', '#define OFFSET 0\n'],
 ]) {
   const path = join(work, name);
   writeFileSync(path, contents);
@@ -249,7 +254,8 @@ try {
   for (const [from, to] of [['Library.mk', 'Makefile'], ['driver-lib-src.c', 'helper.c'],
     ['driver-lib-unused.c', 'unused.c'], ['driver-lib-header.h', 'support.h'],
     ['driver-lib-detail.h', 'detail.h'], ['Program.mk', 'Program.mk'],
-    ['driver-probe.c', 'linked.c']]) {
+    ['driver-linked.c', 'linked.c'], ['driver-offset.c', 'offset.c'],
+    ['driver-bonus.h', 'bonus.h'], ['driver-offset.h', 'offset.h']]) {
     await command(`cp ${from} /usr/libdemo/${to}`);
     await status(0);
   }
@@ -279,7 +285,9 @@ try {
   await status(50);
   await command('make -C /usr/libdemo -f Program.mk depend');
   await status(0);
-  assert.match(await command('cat /usr/libdemo/.program-depend'), /_BSD_HEADERS=linked\.c/);
+  const programDependencies = await command('cat /usr/libdemo/.program-depend');
+  assert.match(programDependencies, /_BSD_HEADERS\+=linked\.c bonus\.h/);
+  assert.match(programDependencies, /_BSD_HEADERS\+=offset\.c offset\.h/);
   await command('sleep 2');
   await status(0);
   await command('make -C /usr/libdemo -f Program.mk');
@@ -288,6 +296,26 @@ try {
   await status(0);
   await command('/usr/libdemo/linked');
   await status(50);
+  await command('sleep 2');
+  await status(0);
+  await command("echo '#define BONUS 2' > /usr/libdemo/bonus.h");
+  await status(0);
+  await command('make -q -C /usr/libdemo -f Program.mk');
+  await status(1);
+  await command('make -C /usr/libdemo -f Program.mk');
+  await status(0);
+  await command('/usr/libdemo/linked');
+  await status(52);
+  await command('sleep 2');
+  await status(0);
+  await command("echo '#define OFFSET 4' > /usr/libdemo/offset.h");
+  await status(0);
+  await command('make -q -C /usr/libdemo -f Program.mk');
+  await status(1);
+  await command('make -C /usr/libdemo -f Program.mk');
+  await status(0);
+  await command('/usr/libdemo/linked');
+  await status(56);
   await command('rm /usr/libdemo/unused.o');
   await status(0);
   await command('cp /usr/libdemo/libdemo.a /usr/libdemo/libdemo.saved');
@@ -319,7 +347,7 @@ try {
   await command('make -q -C /usr/libdemo -f Program.mk');
   await status(0);
   await command('/usr/libdemo/linked');
-  await status(56);
+  await status(62);
   await command("ash -c 'cc driver-probe.o -L/usr/lib-stage/usr/local/lib -ldemo -o driver-library'");
   await status(0);
   await command('./driver-library');

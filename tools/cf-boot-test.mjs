@@ -7121,7 +7121,7 @@ async function checkBsdProgMake(serial) {
       await command('touch -t 202402291200.00 flag.c local.h', prompt);
       await command('cc -M -DFLAG=23 -UFLAG flag.c', '\r\nflag.o: flag.c /usr/include/unistd.h\r\n');
       await command('make -f flags.mk depend', prompt);
-      const dependency = '_BSD_HEADERS=flag.c /spool/local.h /usr/include/unistd.h\r\n';
+      const dependency = '_BSD_HEADERS+=flag.c /spool/local.h /usr/include/unistd.h\r\n';
       await command('cat .depend', dependency);
       await command('make -f flags.mk install', 'cc: wrote flagtest');
       await command('/usr/local/bin/flagtest', prompt);
@@ -7173,8 +7173,8 @@ async function checkBsdSubdirMake(serial) {
       }
       await command('make -C tree depend', '===> two');
       await command('echo $?', '\r\n0\r\n');
-      await command('cat tree/one/.depend', '\r\n_BSD_HEADERS=first.c\r\n');
-      await command('cat tree/two/.depend', '\r\n_BSD_HEADERS=second.c\r\n');
+      await command('cat tree/one/.depend', '\r\n_BSD_HEADERS+=first.c\r\n');
+      await command('cat tree/two/.depend', '\r\n_BSD_HEADERS+=second.c\r\n');
       const output = await command('make -C tree MAKE=/usr/bin/make DESTDIR=/spool/stage all install',
         'chmod +x "/spool/stage/usr/local/bin/second"');
       assert.match(output, /===> one\r\n[\s\S]*cc: wrote first\r\n===> two\r\n/);
