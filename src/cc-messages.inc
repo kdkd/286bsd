@@ -12,7 +12,9 @@ cc_diagnostic dw 0
 %include "cc-error-text.inc"
 %endif
 %ifdef CF_EXTENDED_IO
+%ifndef CF_COMMAND_OVERLAYS
 cc_near_line db "cc: source line ",0
+%endif
 %endif
 cc_written db "cc: wrote ",0
 code_bytes db " bytes of 80286 code",13,10,0

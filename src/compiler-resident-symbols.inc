@@ -15,6 +15,7 @@ compiler_import "cc_source", cc_source
 compiler_import "cpp_emit", cpp_emit
 compiler_import "cpp_usage", cpp_usage
 compiler_import "cpp_version", cpp_version
+compiler_import "cc_report_line", cc_report_line
 compiler_import "cc_switch_tables", cc_switch_tables
 compiler_import "copy_string", copy_string
 compiler_import "cwd_path", cwd_path
@@ -35,7 +36,7 @@ compiler_import "pipe_disk_name", pipe_disk_name
 compiler_import "print", print
 compiler_import "print_number", print_number
 compiler_import "print_stderr", print_stderr
-compiler_import "print_number_stderr", print_number_stderr
+compiler_import "script_stop", script_stop
 compiler_import "read_small_file", read_small_file
 compiler_import "resolve_path", resolve_path
 compiler_import "root_buffer_a", root_buffer_a

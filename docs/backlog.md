@@ -136,7 +136,8 @@
     message. Verify the public HTTPS deployment when it is set up.
 18. Make Ctrl-C interrupt the entire foreground command. The CF shell
     now checks for Ctrl-C while reading scripts, during assembler passes,
-    and before each make recipe. In QEMU, the VGA keyboard and serial
+    while preprocessing and compiling C, and before each make recipe.
+    In QEMU, the VGA keyboard and serial
     console interrupted `make buildworld` and returned status 130.
     Ctrl-C also stopped an assembler pass over Telnet while a second
     guest stayed connected.

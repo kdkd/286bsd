@@ -1,5 +1,6 @@
 ; Resident shell symbols used by the administration overlay.
 admin_import "CC_LINE_MARKER", CC_LINE_MARKER
+admin_import "CC_SOURCE_MAX", CC_SOURCE_MAX
 admin_import "CC_IDENT_BYTES", CC_IDENT_BYTES
 admin_import "CC_MACRO_KIND", CC_MACRO_KIND
 admin_import "CC_MACRO_NAME_BYTES", CC_MACRO_NAME_BYTES
@@ -30,6 +31,7 @@ admin_import "make_rule_text", make_rule_text
 admin_import "refresh_files", refresh_files
 admin_import "write_bytes", write_bytes
 admin_import "print_stderr", print_stderr
+admin_import "print_number_stderr", print_number_stderr
 admin_import "bsd_last_slash", bsd_last_slash
 admin_import "asm_number", asm_number
 admin_import "asm_prefix", asm_prefix

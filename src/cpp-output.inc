@@ -8,6 +8,52 @@ overlay_cpp_usage:
     mov ax, 1
     ret
 
+; SI marks the error in the preprocessed source. Honor logical line markers.
+overlay_cc_report_line:
+    mov di, si
+    mov si, U(cc_source)
+    cmp di, si
+    jb .failed
+    cmp di, U(cc_source)+CC_SOURCE_MAX
+    ja .failed
+    mov cx, 1
+.scan:
+    cmp si, di
+    jae .report
+    lodsb
+    test al, al
+    jz .report
+    cmp al, CC_LINE_MARKER
+    je .mapped
+    cmp al, 10
+    jne .scan
+    inc cx
+    jnz .scan
+    dec cx
+    jmp .scan
+.mapped:
+    xor bx, bx
+    mov cx, 4
+.digit:
+    lodsb
+    and ax, 15
+    shl bx, 4
+    or bx, ax
+    loop .digit
+    lea cx, [bx-1]
+    jmp .scan
+.report:
+    push cx
+    mov si, U(cc_near_line)
+    call print_stderr
+    pop ax
+    call print_number_stderr
+    mov si, U(newline)
+    call print_stderr
+.failed:
+    mov ax, 1
+    ret
+
 ; SI is the filtered source. CL counts the macros and BP ends the aliases.
 overlay_cpp_emit:
     test di, di
@@ -251,3 +297,4 @@ cpp_typedef_end db ";",13,10,0
 cpp_usage_text db "usage: cc [-E|-M] [-DNAME[=VALUE]] [-UNAME] [-I DIR] [-o PATH] FILE.c",13,10,0
 cpp_version_text db "286BSD cc ",BSD_RELEASE," (",BSD_MACHINE,")",13,10,0
 cpp_output_error db "cc: use standard output redirection with -E",13,10,0
+cc_near_line db "cc: source line ",0

@@ -61,6 +61,8 @@ cc_read_indented_source:
     dec bp
     mov dx, 1
 .chunk:
+    call cc_poll_break
+    jc .error
     push bp
     push di
     push dx

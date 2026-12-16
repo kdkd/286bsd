@@ -7,6 +7,7 @@ resident_symbol "overlay_chmod", overlay_chmod
 resident_symbol "overlay_cpp_emit", overlay_cpp_emit
 resident_symbol "overlay_cpp_usage", overlay_cpp_usage
 resident_symbol "overlay_cpp_version", overlay_cpp_version
+resident_symbol "overlay_cc_report_line", overlay_cc_report_line
 resident_symbol "overlay_basename", overlay_basename
 resident_symbol "overlay_dirname", overlay_dirname
 resident_symbol "overlay_dhclient", overlay_dhclient

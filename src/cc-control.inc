@@ -18,6 +18,8 @@ cc_block:
 
 cc_statement:
 %ifdef CF_COMMAND_OVERLAYS
+    call cc_poll_break
+    jc .done
     call cc_register_hint
     jnc .storage
     cc_match_token token_auto

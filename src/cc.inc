@@ -40,6 +40,7 @@ cc_options_entry:
     mov [U(cc_output)], ax
 %ifdef CF_COMMAND_OVERLAYS
     mov [U(literal_used)], ax
+    mov word [U(cc_break_counter)], 1
     mov word [U(cc_globals_next)], U(cc_globals)
     mov word [U(cc_functions_next)], U(cc_functions)
     mov [U(cc_enum_end)], ax
@@ -193,15 +194,23 @@ cc_options_entry:
     say code_bytes
     jmp ok
 .syntax:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(cc_interrupted)], 0
+    je .diagnostic
+    mov byte [U(script_stop)], 1
+    mov ax, 130
+    ret
+.diagnostic:
+    push si
+    mov si, [U(cc_diagnostic)]
+    call print_stderr
+    pop si
+    jmp cc_report_line
+%else
 %ifdef CF_EXTENDED_IO
     push si
 %endif
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, [U(cc_diagnostic)]
-    call print_stderr
-%else
     say syntax_msg
-%endif
 %ifdef CF_EXTENDED_IO
     pop di
     mov si, U(cc_source)
@@ -216,51 +225,21 @@ cc_options_entry:
     lodsb
     test al, al
     jz .line_number
-%ifdef CF_COMMAND_OVERLAYS
-    cmp al, CC_LINE_MARKER
-    je .mapped_line
-%endif
     cmp al, 10
     jne .source_line
     inc cx
-%ifdef CF_COMMAND_OVERLAYS
-    jnz .source_line
-    dec cx
-%endif
     jmp .source_line
-%ifdef CF_COMMAND_OVERLAYS
-.mapped_line:
-    ; The marker and four encoded digits are compiler whitespace.
-    xor bx, bx
-    mov cx, 4
-.line_digit:
-    lodsb
-    and ax, 15
-    shl bx, 4
-    or bx, ax
-    loop .line_digit
-    lea cx, [bx-1]
-    jmp .source_line
-%endif
 .line_number:
     push cx
-%ifdef CF_COMMAND_OVERLAYS
-    mov si, U(cc_near_line)
-    call print_stderr
-    pop ax
-    call print_number_stderr
-    mov si, U(newline)
-    call print_stderr
-%else
     say cc_near_line
     pop ax
     call print_number
     say newline
 %endif
-%endif
 .failed:
     mov ax, 1
     ret
+%endif
 .usage:
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [U(cc_diagnostic)], U(syntax_msg)
@@ -272,17 +251,40 @@ cc_options_entry:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
+; Poll at source boundaries without consuming ordinary terminal input.
+cc_poll_break:
+    dec byte [U(cc_break_counter)]
+    jnz .ready
+    mov byte [U(cc_break_counter)], 32
+    push ax
+    sys SYS_TTY_BREAK
+    cmp al, 3
+    pop ax
+    je .interrupt
+.ready:
+    clc
+    ret
+.interrupt:
+    mov byte [U(cc_interrupted)], 1
+    stc
+    ret
+
 cc_emit_preprocessed:
     mov cl, [U(cc_macro_count)]
     mov di, [U(cc_output)]
     mov bp, [U(cc_alias_end)]
     jmp cpp_emit
 cc_preprocess_only db 0       ; 1 emits preprocessed C, 2 emits dependencies
+; Reset both bytes together at the start of each compiler invocation.
+cc_break_counter db 0
+cc_interrupted db 0
 %include "cc-depend.inc"
 %endif
 
 cc_translation_unit:
 %ifdef CF_COMMAND_OVERLAYS
+    call cc_poll_break
+    jc .done
     call skip_spaces
     jz .end
     cc_match_token token_typedef

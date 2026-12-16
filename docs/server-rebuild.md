@@ -20,8 +20,9 @@ The assembler caches four label sectors in the shell's idle C compiler
 output buffer. It also keeps a bitmap of label hashes to skip reads
 when a label is absent. Possible matches still use the full name.
 These checks save work on both CF- and RAM-backed build extents.
-Press Ctrl-C at the console to stop the build during an assembler pass
-or before the next make recipe. The shell returns status 130.
+Press Ctrl-C at the console to stop the build during an assembler pass,
+during C compilation, or before the next make recipe. The shell returns
+status 130. Interrupting `cc -o` preserves the previous executable.
 
 To rebuild the bundled tools and network services on the running server,
 run `make ports` from `/usr/src`. The installer places the rebuilt

@@ -13,6 +13,7 @@ overlay_command cmd_cpp, 0, overlay_cpp
 overlay_command cpp_emit, 3, overlay_cpp_emit
 overlay_command cpp_usage, 3, overlay_cpp_usage
 overlay_command cpp_version, 3, overlay_cpp_version
+overlay_command cc_report_line, 3, overlay_cc_report_line
 overlay_command cmd_as, 4, overlay_as
 overlay_command cmd_od, CF_FILES_OVERLAY, overlay_od
 overlay_command cmd_run, CF_FILES_OVERLAY, overlay_run

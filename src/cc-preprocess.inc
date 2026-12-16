@@ -7,6 +7,8 @@ cc_preprocess_lines:
     mov [U(cc_pp_depth)], ax
     mov [U(cc_pp_taken)], al
 .line:
+    call cc_poll_break
+    jc .invalid
     mov bx, si
 .scan:
     mov al, [bx]
