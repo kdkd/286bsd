@@ -43,6 +43,10 @@ execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'Library.mk', 
 for (const [name, contents] of [
   ['driver-local.h', '#include "driver-leaf.h"\n#if 0\n#include "absent.h"\n#endif\n'],
   ['driver-leaf.h', '#define LOCAL 1\n'],
+  ['driver-lib-src.c', '#include "support.h"\nint helper(void) { return LIB_VALUE; }\n'],
+  ['driver-lib-header.h', '#include "detail.h"\n'],
+  ['driver-lib-detail.h', '#define LIB_VALUE 3\n'],
+  ['driver-lib-next.h', '#define LIB_VALUE 9\n'],
 ]) {
   const path = join(work, name);
   writeFileSync(path, contents);
@@ -228,11 +232,25 @@ try {
   await status(56);
   await command('mkdir /usr/libdemo');
   await status(0);
-  for (const [from, to] of [['Library.mk', 'Makefile'], ['driver-helper.c', 'helper.c'],
-    ['driver-unused.c', 'unused.c']]) {
+  for (const [from, to] of [['Library.mk', 'Makefile'], ['driver-lib-src.c', 'helper.c'],
+    ['driver-unused.c', 'unused.c'], ['driver-lib-header.h', 'support.h'],
+    ['driver-lib-detail.h', 'detail.h']]) {
     await command(`cp ${from} /usr/libdemo/${to}`);
     await status(0);
   }
+  await command('make -C /usr/libdemo depend');
+  await status(0);
+  assert.match(await command('cat /usr/libdemo/.depend'), /_LIB_HEADERS\+=support\.h detail\.h/);
+  await command('cp /usr/libdemo/.depend /usr/libdemo/depend.saved');
+  await status(0);
+  await command('mv /usr/libdemo/detail.h /usr/libdemo/detail.saved');
+  await status(0);
+  await command('make -C /usr/libdemo depend');
+  await status(1);
+  await command('cmp -s /usr/libdemo/.depend /usr/libdemo/depend.saved');
+  await status(0);
+  await command('mv /usr/libdemo/detail.saved /usr/libdemo/detail.h');
+  await status(0);
   await command('sleep 2');
   await status(0);
   await command('make -C /usr/libdemo');
@@ -244,7 +262,7 @@ try {
   await command('./driver-library');
   await status(50);
   await command('sleep 2');
-  await command('cp -f driver-replace.c /usr/libdemo/helper.c');
+  await command('cp -f driver-lib-next.h /usr/libdemo/detail.h');
   await status(0);
   await command('make -q -C /usr/libdemo');
   await status(1);
@@ -257,6 +275,10 @@ try {
   await command('make -C /usr/libdemo clean');
   await status(0);
   await command('test ! -e /usr/libdemo/libdemo.a');
+  await status(0);
+  await command('make -C /usr/libdemo cleandepend');
+  await status(0);
+  await command('test ! -e /usr/libdemo/.depend');
   await status(0);
   await command('cp -R /usr/src/examples/autoconf /usr');
   await status(0);

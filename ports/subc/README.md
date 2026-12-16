@@ -268,7 +268,8 @@ to link programs with separate instruction and data segments.
 For a static library, set `LIB`, `SRCS`, and `CC=/usr/bin/cc` in a
 Makefile and include `<bsd.lib.mk>`. Run `make` to build `lib${LIB}.a`,
 or `make DESTDIR=/usr/stage install` to stage it under
-`/usr/stage/usr/local/lib`.
+`/usr/stage/usr/local/lib`. Run `make depend` to record active headers
+in `.depend` so that editing a header triggers a library rebuild.
 
 `make test-ash-toolchain` also runs the bundled Autoconf 2.13 example
 with Ash, the standalone driver, and the split-text BSD `sed`.
