@@ -604,10 +604,11 @@ the shell using either short names or their system paths.
 Run `sleep 30 &` or `spin`, then use `jobs`, `ps`, `fg PID`, and
 `bg PID`. Ctrl-C terminates a foreground child and Ctrl-Z stops it.
 On disk-loaded CF images, `sleep .25` waits for a quarter second.
-`stop PID`, `kill PID`, and `wait PID` work from the prompt. `wait`
-collects the child's status and releases its slot. Job control is
-session-local and operates on individual children. Pipelines run
-sequentially through the buffer.
+`stop PID` stops one child. On disk-loaded CF images, `kill PID ...`
+sends a signal to each listed child. `wait PID ...` collects the jobs
+in order and returns the last status. Bare `wait` collects every
+child of the shell, including jobs in borrowed slots. Job control
+is session-local. Pipelines can run through the buffer.
 
 ### Compile and share a native program
 

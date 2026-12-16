@@ -1,0 +1,20 @@
+WAIT(1)                    286BSD Commands                    WAIT(1)
+
+NAME
+     wait - collect background jobs
+
+SYNOPSIS
+     wait [pid ...]
+
+DESCRIPTION
+     On the disk shell, wait collects the listed jobs in operand order
+     and returns the last status. A percent sign before a PID is
+     accepted. With no operands, wait collects every job started by the
+     current shell and returns zero if all can be collected.
+
+     A stopped job returns status 148 and can still be resumed. An
+     unavailable PID returns status 127. Ctrl-C interrupts wait with
+     status 130 and leaves the running jobs available for another wait.
+
+SEE ALSO
+     kill(1), sh(1), waitpid(2)

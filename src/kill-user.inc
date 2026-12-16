@@ -2,7 +2,11 @@
 cmd_kill:
     xor dx, dx
     cmp byte [si], '-'
-    jne do_jobctl
+    je .options
+    cmp byte [si], 0
+    je do_jobctl
+    jmp .targets
+.options:
     inc si
     mov bx, U(kill_list_option)
     call job_option
@@ -33,7 +37,62 @@ cmd_kill:
 .send:
     cmp byte [si], 0
     je kill_usage_error
-    jmp do_jobctl
+.targets:
+    xor ax, ax
+.next:
+    push ax
+    call job_number_word
+    jc .bad_target
+    push si
+    push dx
+    sys SYS_JOBCTL
+    test ax, ax
+    jns .signalled
+    push bx
+    mov si, U(kill_failure)
+    call print_stderr
+    pop ax
+    call print_number_stderr
+    mov si, U(newline)
+    call print_stderr
+    mov ax, 1
+.signalled:
+    pop dx
+    pop si
+    pop cx
+    or ax, cx
+    cmp byte [si], 0
+    jne .next
+    ret
+.bad_target:
+    pop ax
+    jmp kill_usage_error
+
+; Parse one PID or %PID, preserving the signal and the remaining words.
+job_number_word:
+    push dx
+    call shell_path_word
+    jc .done
+    push si
+    mov si, dx
+    cmp byte [si], '%'
+    jne .decimal
+    inc si
+.decimal:
+    call decimal_argument
+    jc .operand
+    cmp ax, PROC_COUNT
+    ja .invalid
+    mov bx, ax
+    clc
+    jmp .operand
+.invalid:
+    stc
+.operand:
+    pop si
+.done:
+    pop dx
+    ret
 
 kill_list:
     cmp byte [si], 0
@@ -125,7 +184,8 @@ kill_end_option db "-",0
 kill_signal_option db "s",0
 kill_sig_prefix db "SIG",0
 kill_names db "INT KILL TERM STOP CONT",13,10,0
-kill_usage db "usage: kill [-s signal | -signal] PID or kill -l [status]",13,10,0
+kill_usage db "usage: kill [-s signal | -signal] PID ... or kill -l [status]",13,10,0
+kill_failure db "kill: cannot signal PID ",0
 kill_int db "INT",0
 kill_kill db "KILL",0
 kill_term db "TERM",0

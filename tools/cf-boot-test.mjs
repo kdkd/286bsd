@@ -12250,13 +12250,18 @@ async function checkCmpSpans(serial) {
 async function checkShellWait(serial) {
   await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
+    await command('man -w kill', '\r\n/usr/share/man/man1/kill.1\r\n');
+    await command('man -w wait', '\r\n/usr/share/man/man1/wait.1\r\n');
     async function sleeper(duration) {
       const started = await command('sleep ' + duration + ' &', 'started PID ');
       return started.match(/started PID (\d+)/)[1];
     }
     const first = await sleeper(1);
     const second = await sleeper(2);
+    const borrowed = await sleeper(2);
     assert.notEqual(first, second);
+    assert.notEqual(borrowed, first);
+    assert.notEqual(borrowed, second);
     await command('wait; echo $?', '\r\n0\r\n');
     assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
     await command('wait ' + first + '; echo $?', '\r\n127\r\n');
@@ -12280,13 +12285,17 @@ async function checkShellWait(serial) {
     await command('kill ' + stopped, prompt);
     await command('wait ' + stopped + '; echo $?', '\r\n143\r\n');
     const continuing = await sleeper(30);
-    await command('wait ' + continuing, 'wait ' + continuing, false);
+    const alsoRunning = await sleeper(30);
+    const waiting = 'wait ' + continuing + ' ' + alsoRunning;
+    await command(waiting, waiting, false);
     guest.stdin.write('\x03');
     await expect(prompt);
     await command('echo $?', '\r\n130\r\n');
-    assert.match(await command('jobs', prompt), new RegExp('\\r\\n' + continuing + ' ttyv0 [RSW] '));
-    await command('kill ' + continuing, prompt);
-    await command('wait ' + continuing, prompt);
+    const remaining = await command('jobs', prompt);
+    for (const pid of [continuing, alsoRunning])
+      assert.match(remaining, new RegExp('\\r\\n' + pid + ' ttyv0 [RSW] '));
+    await command('kill ' + continuing + ' ' + alsoRunning, prompt);
+    await command(waiting, prompt);
     assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
     await command('kill -l', '\r\nINT KILL TERM STOP CONT\r\n');
     await command('kill -l 137', '\r\nKILL\r\n');
@@ -12306,13 +12315,26 @@ async function checkShellWait(serial) {
     await command('echo $?', '\r\n2\r\n');
     await command('kill -l 65545', 'usage: kill');
     await command('echo $?', '\r\n2\r\n');
+    const batchFirst = await sleeper(30);
+    const batchSecond = await sleeper(30);
+    const partialKill = await command('kill -s TERM "%' + batchFirst + '" 1 ' + batchSecond + '; echo $?', '\r\n1\r\n');
+    assert.match(partialKill, /\r\nkill: cannot signal PID 1\r\n/);
+    await command('wait 1 ' + batchFirst + ' ' + batchSecond + '; echo $?', '\r\n143\r\n');
+    assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
+    const interruptedChild = await sleeper(30);
+    const terminatedChild = await sleeper(30);
+    await command('kill -INT ' + interruptedChild, prompt);
+    await command('kill ' + terminatedChild, prompt);
+    await command('wait ' + interruptedChild + ' ' + terminatedChild + '; echo $?', '\r\n143\r\n');
+    assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
     const buffered = await sleeper(2);
     await command('wait ' + buffered, 'wait ' + buffered, false);
     guest.stdin.write('echo buffered input\r');
     await expect('\r\nbuffered input\r\n');
   });
-  console.log('Passed: wait collects both jobs, preserves stopped jobs, and handles Ctrl-C without killing a child.');
+  console.log('Passed: wait collects borrowed worker slots, preserves stopped jobs, and handles Ctrl-C without killing a child.');
   console.log('Passed: kill resolves BSD signal names and numbers, checks job ownership, and records INT and KILL statuses.');
+  console.log('Passed: kill and wait accept PID lists, and wait returns the last child status.');
 }
 
 async function checkShellParameters(serial) {

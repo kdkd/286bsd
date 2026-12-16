@@ -1,0 +1,27 @@
+KILL(1)                    286BSD Commands                    KILL(1)
+
+NAME
+     kill - signal shell jobs
+
+SYNOPSIS
+     kill [-s signal | -signal] pid ...
+     kill -l [number]
+
+DESCRIPTION
+     Send TERM by default. Use a signal name or number to select INT,
+     KILL, TERM, STOP, or CONT. A name can start with SIG. Signal 0
+     checks for a job without signalling it.
+
+     A job must belong to this terminal. Use jobs to see its PID.
+     A percent sign before a PID is accepted. The disk shell accepts
+     several PIDs and continues when a job is unavailable.
+
+     Use -l to list supported signals or to translate a signal number
+     or a shell status such as 143 into its signal name.
+
+EXIT STATUS
+     0 means every request succeeded, 1 means a job was unavailable,
+     and 2 means the command syntax was invalid.
+
+SEE ALSO
+     ps(1), sh(1), wait(1)

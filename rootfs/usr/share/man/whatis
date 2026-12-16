@@ -93,6 +93,7 @@ intro(1) - introduction to 286BSD commands
 irc(1) - chat on an Internet Relay Chat server
 join(1) - combine lines from sorted files on a common field
 jot(1) - print sequential or random data
+kill(1) - signal shell jobs
 lam(1) - laminate files side by side
 last(1) - display recent login sessions
 leave(1) - set a terminal reminder
@@ -183,6 +184,7 @@ uudecode(1) - recover a binary file from uuencoded text
 vi(1) - edit a text file with modal commands
 vis(1) - display nonprinting bytes as escapes
 w(1) - display active users and their commands
+wait(1) - collect background jobs
 waitpid(2) - collect a native child process
 wc(1) - count lines, words, and bytes
 what(1) - display SCCS identification strings

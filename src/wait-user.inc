@@ -1,48 +1,49 @@
 overlay_wait:
     cmp byte [si], 0
     je .all
-    call job_pid
+.next_pid:
+    call job_number_word
     jc .invalid
     test bx, bx
     jz .invalid
+    push si
+    call .one
+    pop si
+    jc .done
+    cmp byte [si], 0
+    jne .next_pid
+.done:
+    ret
+.one:
 .retry:
     call .poll
     jc .status
     call .pause
     jnc .retry
-    jmp wait_refresh
+    call wait_refresh
+    stc
+    ret
 .status:
     cmp ax, -3
     je .missing
     cmp ax, -2
     je .stopped
-    jmp wait_refresh
+    jmp .refresh
 .all:
-    ; The two worker slots have the shell PID plus one or two TTY rows.
-    xor bx, bx
-    sys SYS_GETID
-    add ax, TTY_COUNT
-    mov si, ax
-    add ax, TTY_COUNT
-    mov di, ax
     xor dx, dx
 .scan:
-    test si, si
-    jz .second
-    mov bx, si
-    call .poll
-    jnc .second
-    xor si, si
-.second:
-    test di, di
-    jz .pending
-    mov bx, di
-    call .poll
-    jnc .pending
+    ; The kernel filters out other sessions and workers with a parent.
+    mov bx, TTY_COUNT+1
     xor di, di
-.pending:
-    mov ax, si
-    or ax, di
+.slot:
+    call .poll
+    jc .advance
+    inc di
+.advance:
+    inc bx
+    cmp bx, PROC_COUNT
+    jbe .slot
+    test di, di
     jz .collected
     call .pause
     jnc .scan
@@ -52,9 +53,13 @@ overlay_wait:
     jmp wait_refresh
 .stopped:
     mov ax, 148
-    jmp wait_refresh
+.refresh:
+    call wait_refresh
+    clc
+    ret
 .missing:
     mov ax, 127
+    clc
     ret
 .invalid:
     mov ax, 2
