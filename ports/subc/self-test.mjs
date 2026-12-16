@@ -8,6 +8,7 @@ const disk = join(scratch, 'subc.img');
 const headers = readdirSync(join(bundle, 'include'), { recursive: true }).filter(name => name.endsWith('.h'));
 const include = '/usr/local/share/subc/include';
 const headerAlias = name => 'subc-' + name.replaceAll('/', '-');
+const compilerSources = readdirSync(join(bundle, 'src'));
 
 function put(name, source) {
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, source]);
@@ -16,7 +17,7 @@ function put(name, source) {
 for (const file of ['subc', 'subc-286.inc', 'subc-split.inc', 'link-subc.s', 'SubCmakefile']) {
   put(file, join(bundle, file));
 }
-for (const file of readdirSync(join(bundle, 'src'))) put(file, join(bundle, 'src', file));
+for (const file of compilerSources) put(file, join(bundle, 'src', file));
 for (const header of headers) put(headerAlias(header), join(bundle, 'include', header));
 put('sample.c', 'ports/subc/example.c');
 
@@ -189,6 +190,36 @@ const optionSources = {
     'int f(void) { return 0; }',
     'int main(void) { return sizeof f; }',
   ],
+  'options/prototype.h': [
+    'typedef int vector[2];',
+    'struct record { int value; };',
+    'int total(unsigned char, char *, int [], vector, struct record *);',
+    'int invoke(int (*)());',
+    'int check(char *, ...);',
+  ],
+  'options/prototype.c': [
+    '#include "prototype.h"',
+    'int total(unsigned char byte, char *key, int list[], vector pair, struct record *entry) {',
+    '    return byte + (*key == \'A\') + list[0] + pair[1] + entry->value;',
+    '}',
+    'int invoke(int (*callback)()) { return callback(); }',
+    'int check(char *text, ...) { return *text == \'B\'; }',
+    'static int ten(void) { return 10; }',
+    'int main(void) {',
+    '    int list[2];',
+    '    vector pair;',
+    '    struct record entry;',
+    '    list[0] = 7;',
+    '    pair[1] = 8;',
+    '    entry.value = 10;',
+    '    return total(5, "A", list, pair, &entry) + invoke(ten) + check("B", 9);',
+    '}',
+  ],
+  'options/prototype-mismatch.c': [
+    'int sample(char *);',
+    'int sample(int *value) { return *value; }',
+  ],
+  'options/prototype-definition.c': ['int missing(int) { return 0; }'],
 };
 const input = join(scratch, 'options-input');
 for (const [path, lines] of Object.entries(optionSources)) {
@@ -203,6 +234,10 @@ const commands = [
   'mv subc subc.seed', 'mv subc.new subc',
   'time make -f SubCmakefile rebuild', 'cmp subc subc.new',
   'file subc.new', 'size subc.new',
+  ...compilerSources.filter(file => file.endsWith('.c')).map(file => {
+    const module = file.slice(0, -2);
+    return 'rm ' + module + '-text.s ' + module + '-data.s';
+  }),
   './subc.new sample.c > sample.s', 'as -O -b -o sample sample.s',
   './sample; test "$?" -eq 42',
   'mkdir -p options/first options/second options/nested',
@@ -236,6 +271,10 @@ const commands = [
   './subc.new options/sizes.c > sizes.s',
   'as -O -b -o sizes sizes.s', './sizes; test "$?" -eq 42',
   './subc.new options/size-function.c > rejected.s; test "$?" -eq 1',
+  './subc.new options/prototype.c > prototype.s',
+  'as -O -b -o prototype prototype.s', './prototype; test "$?" -eq 42',
+  './subc.new options/prototype-mismatch.c > rejected.s; test "$?" -eq 1',
+  './subc.new options/prototype-definition.c > rejected.s; test "$?" -eq 1',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -252,6 +291,8 @@ assert.equal(log.match(/\r\nSource locations passed\r\n/g)?.length, 2, log);
 assert.match(log, /\r\nlocation\.o: options\/location\.c [^\r\n]* options\/location\.h options\/nested\/location\.h\r\n/);
 assert.match(log, /lvalue expected in assignment/);
 assert.match(log, /cannot compute sizeof object/);
+assert.match(log, /declaration does not match prior prototype: sample/);
+assert.match(log, /parameter name required in definition of: missing/);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
 console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');
 console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');
@@ -260,3 +301,4 @@ console.log('Source location macros tracked include files, macro invocations and
 console.log('Backslash continuations joined LF and CRLF source before tokenization and preprocessing.');
 console.log('Casts through typedefs load values at their original widths and narrow byte results.');
 console.log('sizeof handles arrays, string literals and unary operands without evaluating them.');
+console.log('Prototypes accept unnamed parameters and check later function definitions.');

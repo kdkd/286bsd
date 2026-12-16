@@ -433,7 +433,13 @@
 @@ -83 +83 @@
 -				sprintf(buf, "%d", v);
 +				snprintf(buf, sizeof(buf), "%d", v);
-@@ -289,9 +289,11 @@
+@@ -147,0 +148 @@
++ * Parameter names are optional in a prototype.
+@@ -276 +277,2 @@
+-		error("missing identifier at: %s", Text);
++		if (!pmtr || (Token != COMMA && Token != RPAREN && Token != LBRACK))
++			error("missing identifier at: %s", Text);
+@@ -289,9 +291,11 @@
 -		if (CTYPE == scls)
 -			error(unsupp, NULL);
 -		Token = scan();
@@ -454,23 +460,23 @@
 +				error("non-zero pointer initialization", NULL);
 +			*pinit = 1;
 +		}
-@@ -328,2 +330,2 @@
+@@ -328,2 +332,2 @@
 -					*psize = initlist(name, *pprim);
 -					if (CAUTO == scls)
 +					*psize = initlist(name, *pprim, scls);
 +					if (CAUTO == scls || CLSTATC == scls)
-@@ -397 +399 @@
+@@ -397 +401 @@
 -	int	pbase, rsize;
 +	int	pbase, rsize, storage, symbol;
-@@ -399 +400,0 @@
+@@ -399 +402,0 @@
 -	Nli = 0;
-@@ -446 +447,2 @@
+@@ -446 +449,2 @@
 -			type = declarator(0, CAUTO, name, &prim, &size,
 +			storage = stat ? CLSTATC : extn ? CEXTERN : CAUTO;
 +			type = declarator(0, storage, name, &prim, &size,
-@@ -455,0 +458 @@
+@@ -455,0 +460 @@
 +				if (ini) error("initialization of 'extern': %s", name);
-@@ -461,7 +464,4 @@
+@@ -461,7 +466,4 @@
 -				addloc(name, prim, type, CAUTO, size, addr, 0);
 -			}
 -			if (ini && !stat) {
@@ -482,15 +488,19 @@
 +				if (type == TVARIABLE && Token == ASSIGN) {
 +					Token = scan();
 +					initauto(symbol);
-@@ -469,2 +468,0 @@
+@@ -469,2 +470,0 @@
 -				LIaddr[Nli] = addr;
 -				LIval[Nli++] = val;
-@@ -519 +517 @@
+@@ -519 +519 @@
 -	int	lsize;
-+	int	lsize, frame;
-@@ -539 +536,0 @@
++	int	lsize, frame, parameter;
+@@ -533,0 +534,3 @@
++				for (parameter = Locs; parameter < NSYMBOLS; parameter++)
++					if (!*Names[parameter])
++						error("parameter name required in definition of: %s", name);
+@@ -539 +541,0 @@
 -				lsize = localdecls();
-@@ -543,4 +540,5 @@
+@@ -543,4 +545,5 @@
 -				genname(name);
 -				genentry();
 -				genstack(lsize);
@@ -500,14 +510,14 @@
 +				genentry(frame);
 +				lsize = localdecls();
 +				genframe(frame, -lsize);
-@@ -550 +547,0 @@
+@@ -550 +552,0 @@
 -				genstack(-lsize);
-@@ -552,3 +549 @@
+@@ -552,3 +554 @@
 -				if (O_debug & D_LSYM)
 -					dumpsyms("LOCALS: ", name, Locs,
 -						NSYMBOLS);
 +
-@@ -739,11 +734 @@
+@@ -739,11 +739 @@
 -static void stats(void) {
 -	printf(	"Memory usage: "
 -		"Symbols: %5d/%5d, "
@@ -520,10 +530,10 @@
 -
 -void defarg(char *s) {
 +static void defarg(char *s, int action) {
-@@ -750,0 +736,2 @@
+@@ -750,0 +741,2 @@
 +	char	*value;
 +	int	y;
-@@ -752,3 +739,14 @@
+@@ -752,3 +744,14 @@
 -	if (NULL == s) return;
 -	if ((p = strchr(s, '=')) != NULL)
 -		*p++ = 0;
@@ -541,13 +551,13 @@
 +	y = findmac(s);
 +	if (y)
 +		Mtext[y] = globname(value);
-@@ -756,3 +754,2 @@
+@@ -756,3 +759,2 @@
 -		p = "";
 -	addglob(s, 0, TMACRO, 0, 0, 0, globname(p), 0);
 -	if (*p) *--p = '=';
 +		addglob(s, 0, TMACRO, 0, 0, 0, globname(value), 0);
 +	if (p) *p = '=';
-@@ -761 +758,38 @@
+@@ -761 +763,38 @@
 -void program(char *name, FILE *in, FILE *out, char *def) {
 +static void emit_token(void) {
 +	int	i, c;
@@ -587,13 +597,13 @@
 +void program(char *name, FILE *in, FILE *out, char **defs, char *actions, int count) {
 +	int	i;
 +
-@@ -763 +797,2 @@
+@@ -763 +802,2 @@
 -	defarg(def);
 +	for (i = 0; i < count; i++)
 +		defarg(defs[i], actions[i]);
-@@ -764,0 +800 @@
+@@ -764,0 +805 @@
 +	reset_input();
-@@ -767,7 +803,6 @@
+@@ -767,7 +808,6 @@
 -	genprelude();
 -	Token = scan();
 -	while (XEOF != Token)
@@ -1557,6 +1567,12 @@
 +	Stcls[y] = scls;
 @@ -240 +240,0 @@
 -	Stcls[y] = scls;
+@@ -283 +283 @@
+-	if (findloc(name))
++	if (*name && findloc(name))
+@@ -287 +287 @@
+-	Names[y] = locname(name);
++	Names[y] = *name ? locname(name) : "";
 @@ -326,62 +325,0 @@
 -}
 -
