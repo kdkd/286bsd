@@ -12,6 +12,16 @@ const definitions = ['abi.inc', 'cc-layout.inc'].flatMap(name =>
 const constants = new Map(definitions.reverse().map(([_, name, value]) => [name, Number(value)]));
 const decimal = constants.get('CC_DECIMAL_TARGET');
 const prefix = mode === '--split' ? 'C_' : 'C';
+// Keep the installed runtime complete. The compiler links only the entries it uses.
+const unusedByCompiler = new Set([
+  'feof', 'fgets', 'calloc', 'realloc',
+  'strstr', 'strcat', 'strncat', 'memmove', 'memchr', 'memcmp',
+]);
+function runtimeEntry(name, body) {
+  return unusedByCompiler.has(name)
+    ? '%ifndef SUBC_COMPILER_RUNTIME\n' + body + '\n%endif'
+    : body;
+}
 const entries = [
   ['fopen', 2], ['fclose', 1], ['feof', 1], ['ferror', 1], ['fgetc', 1], ['fputc', 2],
   ['fgets', 3], ['fputs', 2], ['fread', 4], ['fwrite', 4],
@@ -21,8 +31,8 @@ const entries = [
 const libraryEntries = entries.map(([name, count, variadic]) => {
   const offset = 3 * (constants.get(`CC_${name.toUpperCase()}_TARGET`) - decimal);
   assert.ok(Number.isInteger(offset) && offset > 0 && offset <= 0xffff, `Invalid library entry ${name}`);
-  return [`${prefix}${name}:`, variadic ? `    mov ax, ${count}` : `    xor ax, ax\n    mov cx, ${count}`,
-    `    mov dx, ${offset}`, '    jmp subc_library_call'].join('\n');
+  return runtimeEntry(name, [`${prefix}${name}:`, variadic ? `    mov ax, ${count}` : `    xor ax, ax\n    mov cx, ${count}`,
+    `    mov dx, ${offset}`, '    jmp subc_library_call'].join('\n'));
 }).join('\n\n');
 const memorySource = readFileSync(new URL('../../src/worker-memory.inc', import.meta.url), 'ascii');
 const memoryEntries = [
@@ -34,8 +44,8 @@ const memoryEntries = [
   const body = memorySource.match(new RegExp(`^%macro worker_${name} 0\n([\\s\\S]*?)^%endmacro`, 'm'));
   assert.ok(body, `Missing worker routine ${name}`);
   const args = registers.map((register, i) => `    mov ${register}, [bp+${4 + 2 * i}]\n`).join('');
-  return `${prefix}${name}:\n    call subc_memory_setup\n${args}` +
-    body[1].replaceAll('%%', `subc_${name}_`) + '    jmp subc_memory_return';
+  return runtimeEntry(name, `${prefix}${name}:\n    call subc_memory_setup\n${args}` +
+    body[1].replaceAll('%%', `subc_${name}_`) + '    jmp subc_memory_return');
 }).join('\n\n');
 function workerRoutine(name) {
   const address = imports.get(`compiler_lib_${name}`);

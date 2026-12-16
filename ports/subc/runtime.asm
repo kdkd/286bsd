@@ -43,6 +43,7 @@ subc_stack_ready:
 %endif
     ret
 
+%ifndef SUBC_COMPILER_RUNTIME
 @prefix@puts:
     mov ax, @puts@
     jmp subc_string_call
@@ -51,11 +52,12 @@ subc_stack_ready:
     call @prefix@fgetc
     pop dx
     ret
-@prefix@strlen:
-    mov ax, @strlen@
-    jmp subc_string_call
 @prefix@atoi:
     mov ax, @atoi@
+    jmp subc_string_call
+%endif
+@prefix@strlen:
+    mov ax, @strlen@
 subc_string_call:
     push bp
     mov bp, sp
@@ -85,6 +87,7 @@ subc_string_call:
     pop bp
     ret
 
+%ifndef SUBC_COMPILER_RUNTIME
 @prefix@strncmp:
     call subc_memory_setup
     push word [bp+4]
@@ -93,6 +96,7 @@ subc_string_call:
     mov ax, @strncmp@
     call ax
     jmp subc_memory_return
+%endif
 
 @memoryEntries@
 subc_memory_setup:
@@ -115,6 +119,7 @@ subc_memory_return:
     pop bp
     ret
 
+%ifndef SUBC_COMPILER_RUNTIME
 @prefix@putchar:
     push bp
     mov bp, sp
@@ -123,6 +128,7 @@ subc_memory_return:
     call @prefix@fputc
     leave
     ret
+%endif
 
 @prefix@abs:
     push bp
@@ -142,7 +148,7 @@ subc_memory_return:
     int @syscall@
     jmp $
 
-%ifndef SUBC_NO_DESCRIPTOR_IO
+%ifndef SUBC_COMPILER_RUNTIME
 @descriptorEntries@
 
 @prefix@lseek32:

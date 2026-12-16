@@ -136,7 +136,7 @@
 +void cgindw(void)	{ gen("mov bx,ax");
 +			  gen("mov ax,[bx]"); }
 +void cgldlab(int id)	{ lgen("%s ax,%s", "mov", id); }
-@@ -101,5 +133,14 @@
+@@ -101,5 +133,15 @@
 -void cgpush(void)	{ gen("push\tax"); }
 -void cgpushlit(int n)	{ cglit(n);
 -                          cgpush(); }
@@ -154,48 +154,49 @@
 +    else
 +        ngen("%s word %d", "push", n);
 +}
++void cgpushlab(int n)	{ lgen("%s word %s", "push", n); }
 +void cgpop2(void)	{ gen("pop cx"); }
 +void cgswap(void)	{ gen("xchg ax,cx"); }
-@@ -110,3 +151,3 @@
+@@ -110,3 +152,3 @@
 -void cgadd(void)	{ gen("add\tax,cx"); }
 -void cgmul(void)	{ gen("imul\tcx"); }
 -void cgsub(void)	{ gen("sub\tax,cx"); }
 +void cgadd(void)	{ gen("add ax,cx"); }
 +void cgmul(void)	{ gen("imul cx"); }
 +void cgsub(void)	{ gen("sub ax,cx"); }
-@@ -114 +155 @@
+@@ -114 +156 @@
 -			  gen("idiv\tcx"); }
 +			  gen("idiv cx"); }
-@@ -116,3 +157,3 @@
+@@ -116,3 +158,3 @@
 -			  gen("mov\tax,dx"); }
 -void cgshl(void)	{ gen("shl\tax,cl"); }
 -void cgshr(void)	{ gen("sar\tax,cl"); }
 +			  gen("mov ax,dx"); }
 +void cgshl(void)	{ gen("shl ax,cl"); }
 +void cgshr(void)	{ gen("sar ax,cl"); }
-@@ -122 +163 @@
+@@ -122 +164 @@
 -			  gen("xor\tdx,dx");
 +			  gen("xor dx,dx");
-@@ -125 +166 @@
+@@ -125 +167 @@
 -				gen("cmp\tcx,ax");
 +				gen("cmp cx,ax");
-@@ -130,2 +171,2 @@
+@@ -130,2 +172,2 @@
 -			  lgen("%s\t%c%d", inst, lab);
 -			  gen("inc\tdx");
 +			  lgen("%s %s", inst, lab);
 +			  gen("inc dx");
-@@ -133 +174 @@
+@@ -133 +175 @@
 -			  gen("mov\tax,dx"); }
 +			  gen("mov ax,dx"); }
-@@ -149 +190 @@
+@@ -149 +191 @@
 -					gen("cmp\tcx,ax");
 +					gen("cmp cx,ax");
-@@ -154,2 +195,2 @@
+@@ -154,2 +196,2 @@
 -				  lgen("%s\t%c%d", i, lab);
 -				  lgen("%s\t%c%d", "jmp", n);
 +				  lgen("%s %s", i, lab);
 +				  lgen("%s %s", "jmp", n);
-@@ -168,21 +209,21 @@
+@@ -168,21 +210,21 @@
 -void cgneg(void)	{ gen("neg\tax"); }
 -void cgnot(void)	{ gen("not\tax"); }
 -void cglognot(void)	{ gen("neg\tax");
@@ -238,66 +239,66 @@
 +void cgbool(void)	{ gen("neg ax");
 +			  gen("sbb ax,ax");
 +			  gen("neg ax"); }
-@@ -191,3 +232,3 @@
+@@ -191,3 +233,3 @@
 -	if (strcmp(r, "bx")) sgen("%s\tbx,%s", "mov", r);
 -	ngen("%s\tcx,%d", "mov", v);
 -	sgen("%s\t[bx],cx", i, NULL);
 +	if (strcmp(r, "bx")) sgen("%s bx,%s", "mov", r);
 +	ngen("%s cx,%d", "mov", v);
 +	sgen("%s [bx],cx", i, NULL);
-@@ -197,2 +238,2 @@
+@@ -197,2 +239,2 @@
 -	ngen("%s\tcx,%d", "mov", v);
 -	ngen("%s\t[bp%+d],cx", i, a);
 +	ngen("%s cx,%d", "mov", v);
 +	ngen("%s [bp%+d],cx", i, a);
-@@ -202,2 +243,2 @@
+@@ -202,2 +244,2 @@
 -	ngen("%s\tcx,%d", "mov", v);
 -	lgen("%s\t%c%d,cx", i, a);
 +	ngen("%s cx,%d", "mov", v);
 +	lgen("%s [%s],cx", i, a);
-@@ -207,2 +248,2 @@
+@@ -207,2 +249,2 @@
 -	ngen("%s\tcx,%d", "mov", v);
 -	sgen("%s\t%s,cx", i, s);
 +	ngen("%s cx,%d", "mov", v);
 +	sgen("%s [%s],cx", i, s);
-@@ -212,3 +253,3 @@
+@@ -212,3 +254,3 @@
 -	if (strcmp(r, "bx")) sgen("%s\tbx,%s", "mov", r);
 -	ngen("%s\tcl,%d", "mov", v);
 -	sgen("%s\tbyte ptr [bx],cl", i, NULL);
 +	if (strcmp(r, "bx")) sgen("%s bx,%s", "mov", r);
 +	ngen("%s cl,%d", "mov", v);
 +	sgen("%s byte [bx],cl", i, NULL);
-@@ -218,2 +259,2 @@
+@@ -218,2 +260,2 @@
 -	ngen("%s\tcl,%d", "mov", v);
 -	ngen("%s\tbyte ptr [bp%+d],cl", i, v);
 +	ngen("%s cl,%d", "mov", v);
 +	ngen("%s byte [bp%+d],cl", i, a);
-@@ -223,2 +264,2 @@
+@@ -223,2 +265,2 @@
 -	ngen("%s\tcl,%d", "mov", v);
 -	lgen("%s\t%c%d,cl", i, a);
 +	ngen("%s cl,%d", "mov", v);
 +	lgen("%s [%s],cl", i, a);
-@@ -228,2 +269,2 @@
+@@ -228,2 +270,2 @@
 -	ngen("%s\tcl,%d", "mov", v);
 -	sgen("%s\t%s,cl", i, s);
 +	ngen("%s cl,%d", "mov", v);
 +	sgen("%s [%s],cl", i, s);
-@@ -232 +273 @@
+@@ -232 +274 @@
 -void cgldinc(void)	{ /*gen("mov\tbx,ax");*/ }
 +void cgldinc(void)	{ /*gen("mov bx,ax");*/ }
-@@ -261,2 +302,2 @@
+@@ -261,2 +303,2 @@
 -void cgincgb(char *s)	{ cgincglob("add", s, 1); }
 -void cgdecgb(char *s)	{ cgincglob("sub", s, 1); }
 +void cgincgb(char *s)	{ cgincbglob("add", s, 1); }
 +void cgdecgb(char *s)	{ cgincbglob("sub", s, 1); }
-@@ -266,3 +307,3 @@
+@@ -266,3 +308,3 @@
 -				  gen("or\tax,ax");
 -				  lgen("%s\t%c%d", how, lab);
 -				  lgen("%s\t%c%d", "jmp", n);
 +				  gen("or ax,ax");
 +				  lgen("%s %s", how, lab);
 +				  lgen("%s %s", "jmp", n);
-@@ -272,4 +313,4 @@
+@@ -272,4 +314,4 @@
 -void cgjump(int n)	{ lgen("%s\t%c%d", "jmp", n); }
 -void cgldswtch(int n)	{ lgen("%s\tsi,offset %c%d", "mov", n); }
 -void cgcalswtch(void)	{ gen("jmp\tswitch"); }
@@ -306,7 +307,7 @@
 +void cgldswtch(int n)	{ lgen("%s si,%s", "mov", n); }
 +void cgcalswtch(void)	{ gen("jmp switch"); }
 +void cgcase(int v, int l)	{ lgen2("dw %d,%s", v, l); }
-@@ -277,9 +318,9 @@
+@@ -277,9 +319,9 @@
 -void cgpopptr(void)	{ gen("pop\tbx"); }
 -void cgstorib(void)	{ ngen("%s\t[bx],al", "mov", 0); }
 -void cgstoriw(void)	{ ngen("%s\t[bx],ax", "mov", 0); }
@@ -325,7 +326,7 @@
 +void cgstorsw(int n)	{ lgen("%s [%s],ax", "mov", n); }
 +void cgstorgb(char *s)	{ sgen("%s [%s],al", "mov", s); }
 +void cgstorgw(char *s)	{ sgen("%s [%s],ax", "mov", s); }
-@@ -287,8 +328,20 @@
+@@ -287,8 +329,20 @@
 -void cginitlw(int v, int a)	{ cglit(v);
 -				  cgstorlw(a); }
 -void cgcall(char *s)	{ sgen("%s\t%s", "call", s); }
@@ -354,7 +355,7 @@
 +}
 +void cgentry(int frame)	{ lgen("%s %s,0", "enter", frame); }
 +void cgexit(void)	{ gen("leave");
-@@ -297,8 +350,16 @@
+@@ -297,8 +351,16 @@
 -void cgdefb(int v)	{ ngen("%s\t%d", "db", v); }
 -void cgdefw(int v)	{ ngen("%s\t%d", "dw", v); }
 -void cgdefp(int v)	{ ngen("%s\t%d", "dw", v); }
@@ -391,26 +392,47 @@
 +void cgentry(int frame);
 @@ -73 +71,0 @@
 -void cginitlw(int v, int a);
+@@ -105,0 +104 @@
++void cgpushlab(int n);
 --- a/data.h
 +++ b/data.h
 @@ -11,0 +12,3 @@
 +extern_ FILE	*Split_data;
 +extern_ int	Module_number;
 +extern_ int	Preprocess;
-@@ -59,3 +61,0 @@
+@@ -33 +35,0 @@
+-extern_ int	Ndmax;
+@@ -58,5 +59,0 @@
+-/* local init structure */
 -extern_ int	LIaddr[MAXLOCINIT];
 -extern_ int	LIval[MAXLOCINIT];
 -extern_ int	Nli;
-@@ -82 +81,0 @@
+-
+@@ -70,13 +66,0 @@
+-/* file collector */
+-extern_ char	*Files[MAXFILES];
+-extern_ char	Temp[MAXFILES];
+-extern_ int	Nf;
+-
+-/* options */
+-extern_ int	O_verbose;
+-extern_ int	O_componly;
+-extern_ int	O_asmonly;
+-extern_ int	O_testonly;
+-extern_ int	O_stdio;
+-extern_ char	*O_outfile;
 -extern_ int	O_debug;
 --- a/defs.h
 +++ b/defs.h
 @@ -33 +33 @@
 -#define NAMELEN		16
 +#define NAMELEN		40
-@@ -41 +40,0 @@
+@@ -35,2 +34,0 @@
+-#define MAXFILES	32
+-
+@@ -41 +38,0 @@
 -#define MAXLOCINIT	32
-@@ -45,3 +44,9 @@
+@@ -45,3 +42,9 @@
 -#define NSYMBOLS	1024
 -#define POOLSIZE	16384
 -#define NODEPOOLSZ	4096	/* ints */
@@ -423,11 +445,11 @@
 +#define POOLSIZE 4096
 +#define NODEPOOLSZ 768 /* ints */
 +#endif
-@@ -90 +95,2 @@
+@@ -90 +93,2 @@
 -	CTYPE
 +	CTYPE,
 +	CLABEL
-@@ -101,7 +106,0 @@
+@@ -101,7 +104,0 @@
 -/* debug options */
 -enum {
 -	D_LSYM = 1,
@@ -435,7 +457,7 @@
 -	D_STAT = 4
 -};
 -
-@@ -170 +169 @@
+@@ -170 +167 @@
 -	P_IFNDEF, P_INCLUDE, P_LINE, P_PRAGMA, P_UNDEF
 +	UNSIGNED, GOTO, P_IFNDEF, P_INCLUDE, P_LINE, P_PRAGMA, P_UNDEF
 --- a/decl.c
@@ -652,13 +674,23 @@
 @@ -74 +75 @@
 -void	genname(char *name);
 +void	genname(char *name, int storage);
+@@ -80 +80,0 @@
+-void	genpush(void);
+@@ -81,0 +82 @@
++void	genpushlab(int n);
 @@ -82,0 +84,2 @@
 +int	genflush(void);
 +void	reset_input(void);
-@@ -128 +131,2 @@
+@@ -85 +87,0 @@
+-void	genscale2(void);
+@@ -119 +120,0 @@
+-void	ngen2(char *s, char *inst, int n, int a);
+@@ -128 +129,2 @@
 -void	program(char *name, FILE *in, FILE *out, char *def);
 +void	program(char *name, FILE *in, FILE *out, char **defs, char *actions, int count);
 +void	translation_unit(void);
+@@ -141 +142,0 @@
+-void	sgen2(char *s, char *inst, int v, char *s2);
 --- a/error.c
 +++ b/error.c
 @@ -32 +32 @@
@@ -898,7 +930,12 @@
 +    genraw(" ");
 +    genraw(s);
 +    genraw("\n");
-@@ -48,0 +88,11 @@
+@@ -49,5 +88,9 @@
+-void ngen(char *s, char *inst, int n) {
+-	if (NULL == Outfile) return;
+-	fputc('\t', Outfile);
+-	fprintf(Outfile, s, inst, n);
+-	fputc('\n', Outfile);
 +static void emit_instruction(int length)
 +{
 +    if (length < 0 || length >= ASSEMBLY_LINE) {
@@ -908,45 +945,38 @@
 +    emit_bytes(" ", 1);
 +    emit_bytes(assembly_line, length);
 +    emit_bytes("\n", 1);
-+}
-+
-@@ -50,4 +100 @@
--	if (NULL == Outfile) return;
--	fputc('\t', Outfile);
--	fprintf(Outfile, s, inst, n);
--	fputc('\n', Outfile);
-+    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, n));
-@@ -57,4 +104 @@
+@@ -56,5 +99,2 @@
+-void ngen2(char *s, char *inst, int n, int a) {
 -	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
 -	fprintf(Outfile, s, inst, n, a);
 -	fputc('\n', Outfile);
-+    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, n, a));
-@@ -64,4 +108 @@
++void ngen(char *s, char *inst, int n) {
++    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, n));
+@@ -64,4 +104 @@
 -	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
 -	fprintf(Outfile, s, inst, LPREFIX, n);
 -	fputc('\n', Outfile);
 +    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, labname(n)));
-@@ -71,4 +112 @@
+@@ -71,4 +108 @@
 -	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
 -	fprintf(Outfile, s, v1, LPREFIX, v2);
 -	fputc('\n', Outfile);
 +    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, v1, labname(v2)));
-@@ -78,4 +116 @@
+@@ -78,4 +112 @@
 -	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
 -	fprintf(Outfile, s, inst, s2);
 -	fputc('\n', Outfile);
 +    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, s2));
-@@ -85,4 +120 @@
+@@ -84,5 +115,13 @@
+-void sgen2(char *s, char *inst, int v, char *s2) {
 -	if (NULL == Outfile) return;
 -	fputc('\t', Outfile);
 -	fprintf(Outfile, s, inst, v, s2);
 -	fputc('\n', Outfile);
-+    emit_instruction(snprintf(assembly_line, ASSEMBLY_LINE, s, inst, v, s2));
-@@ -90,0 +123,15 @@
 +static void genlabel(char *name, int newline)
 +{
 +    if (Split_data && Outfile == Split_data) {
@@ -960,25 +990,23 @@
 +        genraw(name);
 +        genraw(newline ? ":\n" : ":");
 +    }
-+}
-+
-@@ -92,2 +139 @@
+@@ -92,2 +131 @@
 -	if (NULL == Outfile) return;
 -	fprintf(Outfile, "%c%d:\n", LPREFIX, id);
 +    genlabel(labname(id), 1);
-@@ -99 +145,4 @@
+@@ -99 +137,4 @@
 -	sprintf(name, "%c%d", LPREFIX, id);
 +	if (Module_number)
 +        snprintf(name, sizeof(name), "M%dL%d", Module_number, id);
 +    else
 +        snprintf(name, sizeof(name), "L%d", id);
-@@ -103,2 +152,3 @@
+@@ -103,2 +144,3 @@
 -char *gsym(char *s) {
 -	static char	name[NAMELEN+2];
 +static char *symbol_name(char *s, int storage)
 +{
 +    static char name[NAMELEN+6];
-@@ -106,3 +156,11 @@
+@@ -106,3 +148,18 @@
 -	name[0] = PREFIX;
 -	copyname(&name[1], s);
 -	return name;
@@ -993,45 +1021,67 @@
 +        copyname(&name[1], s);
 +    }
 +    return name;
-@@ -110,0 +169,7 @@
++}
++
 +char *gsym(char *s)
 +{
 +    int symbol;
 +    symbol = Module_number ? findglob(s) : 0;
 +    return symbol_name(s, symbol ? Stcls[symbol] : 0);
-+}
-+
-@@ -133,3 +198,2 @@
+@@ -133,3 +190,2 @@
 -void genname(char *name) {
 -	genraw(gsym(name));
 -	genraw(":");
 +void genname(char *name, int storage) {
 +	genlabel(symbol_name(name, storage), 0);
-@@ -540 +604 @@
+@@ -442,6 +497,0 @@
+-}
+-
+-void genscale2(void) {
+-	gentext();
+-	commit();
+-	cgscale2();
+@@ -540 +590 @@
 -void gencall(int y) {
 +void gencall(int y, int arguments) {
-@@ -543 +607 @@
+@@ -543 +593 @@
 -	cgcall(gsym(Names[y]));
 +	cgcall(gsym(Names[y]), arguments);
-@@ -554 +618 @@
+@@ -554 +604 @@
 -void genentry(void) {
 +void genentry(int frame) {
-@@ -556 +620,2 @@
+@@ -556 +606,2 @@
 -	cgentry();
 +	clear(1);
 +	cgentry(frame);
-@@ -573,0 +639 @@
+@@ -564 +615 @@
+-void genpush(void) {
++static void prepare_push(void) {
+@@ -567 +618,2 @@
+-	cgpush();
++	spill();
 +	clear(0);
-@@ -584,3 +650 @@
+@@ -571,3 +623 @@
+-	gentext();
+-	commit();
+-	spill();
++	prepare_push();
+@@ -576,0 +627,5 @@
++void genpushlab(int n) {
++	prepare_push();
++	cgpushlab(n);
++}
++
+@@ -584,3 +639 @@
 -void genlocinit(void) {
 -	int	i;
 -
 +void genframe(int frame, int bytes) {
-@@ -588,2 +652 @@
+@@ -588,2 +641 @@
 -	for (i=0; i<Nli; i++)
 -		cginitlw(LIval[i], LIaddr[i]);
 +	ngen("%s equ %d", labname(frame), bytes);
-@@ -626,6 +689,2 @@
+@@ -626,6 +678,2 @@
 -	for (i=1; i<len-1; i++) {
 -		if (isalnum(s[i]))
 -			cgdefc(s[i]);
@@ -1042,7 +1092,9 @@
 +		cgdefb(s[i]);
 --- a/misc.c
 +++ b/misc.c
-@@ -31,0 +32,2 @@
+@@ -24 +23,0 @@
+-	Ndmax = 0;
+@@ -31,0 +31,2 @@
 +	addglob("__FILE__", 0, TMACRO, 0, 0, 0, NULL, 0);
 +	addglob("__LINE__", 0, TMACRO, 0, 0, 0, NULL, 0);
 --- a/prep.c
@@ -1735,12 +1787,16 @@
 -	}
 --- a/tree.c
 +++ b/tree.c
-@@ -206 +206,4 @@
+@@ -26 +25,0 @@
+-	if (Ndtop > Ndmax) Ndmax = Ndtop;
+@@ -206 +205,6 @@
 -	emittree1(a->right);
 +	if (a->right && OP_LIT == a->right->op)
 +		genpushlit(a->right->args[0]);
++	else if (a->right && OP_LDLAB == a->right->op)
++		genpushlab(a->right->args[0]);
 +	else
 +		emittree1(a->right);
-@@ -331 +334 @@
+@@ -331 +335 @@
 -			gencall(a->args[0]);
 +			gencall(a->args[0], a->args[1]);

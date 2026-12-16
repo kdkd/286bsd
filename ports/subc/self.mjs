@@ -41,7 +41,7 @@ for (const [name, flags] of [['subc-286.inc', []], ['subc-split.inc', ['--split'
   writeFileSync(join(stage, name), execFileSync(process.execPath, [runtime, shell, ...flags]));
 }
 writeFileSync(join(stage, 'link-subc.s'), [
-  '%define SUBC_NO_DESCRIPTOR_IO 1', '%include "subc-split.inc"', ...include('text'),
+  '%define SUBC_COMPILER_RUNTIME 1', '%include "subc-split.inc"', ...include('text'),
   'subc_program_end:', 'subc_data_start:', ...include('data'), 'subc_initialized_end:',
   'absolute SUBC_DATA_BASE + subc_initialized_end - subc_data_start',
   '%define SUBC_ONLY_BSS 1', ...include('data'), 'subc_data_end:', '',
