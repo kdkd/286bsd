@@ -566,3 +566,23 @@ returned status 42. A Telnet login checked the installed `getent`,
 HTTP with status 200 and recorded zero ATA transfer errors.
 
 [Complete server rebuild instructions](rebuilding.md#rebuild-the-complete-server-shell)
+
+### Standalone compiler from FreeDOS
+
+On December 16, the 6 MHz IBM AT booted the pair from
+`make dos-cf-split-xtide DOS_SPLIT_TOOLCHAIN=1` with 6,016 KiB of extended
+memory. The XTIDE controller was at `0x300`, and the NE2000 was at `0x320`.
+The pair was tested as `ZTCNET.COM /B:9600 /I:ZTCDEMO.IMG` on the DOS card.
+
+```sh
+srcmount
+ash -c 'cc -M /usr/src/ports/subc/sample.c'
+ash -c 'cc -o /usr/xtsample /usr/src/ports/subc/sample.c'
+/usr/xtsample
+echo $?
+vmstat -s
+```
+
+`cc -M` printed the `sample.o` rule. The native driver used SubC and
+mininasm to build the sample, which printed its message and returned
+42. The drive reported zero ATA transfer errors.
