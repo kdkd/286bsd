@@ -34,6 +34,7 @@ const longPath = '/mnt/dos/LONG/' + longName;
 const damagedName = 'Damaged Directory Name.txt';
 const longDirectory = '/mnt/dos/LONG/Conference Archive';
 const wideName = 'x'.repeat(44) + ' wide.txt';
+const nearLimitDirectory = 'y'.repeat(30) + ' folder';
 const large = Buffer.from(Array.from({ length: 70000 }, (_, i) =>
   33 + (Math.floor(i / 71) + i * 57) % 87));
 const arTail = Buffer.from([0, 255, 32, 10, 13]);
@@ -338,6 +339,10 @@ function fixture() {
     execFileSync('mmd', ['-i', dosImage, '::/OVERSIZE']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/OVERSIZE/' + wideName]);
     execFileSync('mcopy', ['-i', dosImage, text, '::/OVERSIZE/FOUND.TXT']);
+    const nearLimit = '::/OVERSIZE/' + nearLimitDirectory;
+    execFileSync('mmd', ['-i', dosImage, nearLimit]);
+    execFileSync('mcopy', ['-i', dosImage, text, nearLimit + '/' + wideName]);
+    execFileSync('mcopy', ['-i', dosImage, text, nearLimit + '/GO.T']);
     const image = join(scratch, 'cf-image.bin');
     const note = join(scratch, 'usage.txt');
     const imageFd = openSync(image, 'wx');
@@ -953,8 +958,17 @@ try {
         assert.doesNotMatch(range, /\r\n\/mnt\/dos\/docs\/F12\.DAT\r\n/);
         const negated = await command('find /mnt/dos/docs -name "[!H]*.TXT"', '\r\n/mnt/dos/docs/PAGES.TXT\r\n');
         assert.doesNotMatch(negated, /\r\n\/mnt\/dos\/docs\/HELLO\.TXT\r\n/);
-        const overflow = await command('find /mnt/dos/OVERSIZE -name FOUND.TXT', 'at286% ');
-        assert.match(overflow, /\r\n\/mnt\/dos\/OVERSIZE\/FOUND[.]TXT\r\n/);
+        await command('find /mnt/dos/OVERSIZE -maxdepth 1 -name XXXXXX~1.TXT',
+          '\r\n/mnt/dos/OVERSIZE/XXXXXX~1.TXT\r\n');
+        await command('echo $?', '\r\n0\r\n');
+        await command('find /mnt/dos/OVERSIZE -name GO.T',
+          '\r\n/mnt/dos/OVERSIZE/YYYYYY~1/GO.T\r\n');
+        await command('echo $?', '\r\n0\r\n');
+        await command('cmp -s /mnt/dos/OVERSIZE/XXXXXX~1.TXT /mnt/dos/OVERSIZE/YYYYYY~1/GO.T', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        const nearLimit = '/mnt/dos/OVERSIZE/' + nearLimitDirectory;
+        const overflow = await command('find "' + nearLimit + '" -name GO.T', 'at286% ');
+        assert.ok(overflow.includes('\r\n' + nearLimit + '/GO.T\r\n'), overflow);
         assert.match(overflow, /find: skipped FAT paths longer than 63 bytes/);
         await command('echo $?', '\r\n1\r\n');
         await command('find /mnt/dos -type zz', 'usage: find');

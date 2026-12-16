@@ -15,6 +15,7 @@ find_stock_names equ cc_source
 find_output equ find_stock_names+FIND_STOCK_BYTES
 find_roots equ find_output+FIND_BLOCK_BYTES
 find_root_name equ find_roots+2*FIND_ROOT_COUNT
+find_fat_alias_name equ find_root_name+FILE_NAME
 %endif
 
 cmd_find:
@@ -784,15 +785,16 @@ find_fat_children:
     push dx
     push cx
     mov dx, ax
+.measure:
     mov di, si
     xor al, al
     mov cx, FILE_NAME
     repne scasb
     mov ax, di
-    sub ax, U(fat_short_name)
+    sub ax, si
     add ax, bp
     cmp ax, U(path_buf)+FILE_NAME
-    jae .path_error
+    jae .try_alias
     mov di, bp
     mov al, '/'
     stosb
@@ -811,6 +813,18 @@ find_fat_children:
 .descend:
     cmp bx, 2
     jb .error
+    ; Leave room for a child name if a directory has a shorter alias.
+    cmp di, U(path_buf)+FILE_NAME-13
+    jbe .enter
+    mov ax, di
+    sub ax, bp
+    cmp ax, 14                 ; Slash, up to twelve name bytes and NUL.
+    jbe .enter
+    call find_fat_alias
+    jc .error
+    lea di, [bp+1]
+    call copy_string
+.enter:
     push bp
     push word [U(fat_cluster)]
     push word [U(fat_block_index)]
@@ -829,6 +843,13 @@ find_fat_children:
 .parent:
     mov byte [ds:bp], 0
     jmp .next
+.try_alias:
+    cmp si, U(fat_short_name)
+    jne .path_error
+    call find_fat_alias
+    jnc .measure
+    add sp, 4
+    jmp .error
 .path_error:
     add sp, 4
     mov byte [U(find_fat_path_limit)], 1
@@ -845,6 +866,66 @@ find_fat_children:
 find_fat_error db "find: FAT walk failed",13,10,0
 find_fat_path_error db "find: skipped FAT paths longer than 63 bytes",13,10,0
 find_fat_path_limit db 0
+
+; The iterator advanced one raw slot past the entry's short name.
+; Read that sector without changing the walker position.
+find_fat_alias:
+    pusha
+    mov si, [U(fat_block_index)]
+    mov di, [U(fat_block_index)+2]
+    sub si, 1
+    sbb di, 0
+    mov ax, si
+    and ax, 15
+    shl ax, 5
+    push ax
+    %rep 4
+        shr di, 1
+        rcr si, 1
+    %endrep
+    mov bx, [U(fat_cluster)]
+    mov dx, U(root_buffer_a)
+    sys SYS_FAT_SECTOR
+    pop si
+    cmp ax, 512
+    jne .bad
+    add si, U(root_buffer_a)
+    mov di, U(find_fat_alias_name)
+    mov cx, 8
+    call .field
+    add si, cx
+    cmp byte [si], ' '
+    je .end
+    mov al, '.'
+    stosb
+    mov cx, 3
+    call .field
+.end:
+    xor al, al
+    stosb
+    popa
+    mov si, U(find_fat_alias_name)
+    clc
+    ret
+.field:
+    cmp byte [si], ' '
+    je .done
+    lodsb
+    cmp al, 33
+    jb .replace
+    cmp al, 126
+    jbe .copy
+.replace:
+    mov al, '?'
+.copy:
+    stosb
+    loop .field
+.done:
+    ret
+.bad:
+    popa
+    stc
+    ret
 
 ; Count the components after the starting path. Its length stays fixed
 ; when the FAT reader extends the pathname in place.

@@ -11,7 +11,8 @@ DESCRIPTION
      Each path starts at depth zero. A missing path sets status 1.
      -x (before paths) or -xdev lists mount points without entering
      them. Explicit starting paths may be on any mounted filesystem.
-     DOS paths over 63 bytes are skipped with status 1.
+     DOS walks use short aliases to fit the 63-byte path limit.
+     Paths that still exceed it are skipped with status 1.
      Ctrl-C stops the search with status 130.
 
      -name pattern      Match the last path component.
@@ -31,7 +32,6 @@ DESCRIPTION
 
 EXAMPLES
      find /usr/src /usr/local -iname '*.C' -type f
-     find -x /mnt
 
 SEE ALSO
      du(1), ls(1), stat(1), xargs(1)
