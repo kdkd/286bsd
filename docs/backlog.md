@@ -308,6 +308,8 @@
     source checksum from 661 XTIDE sectors to 194 with six bank
     switches. The optional image also swaps stopped workers through
     eight additional EMS pages and falls back to CF without the card.
+    The 2 MiB configuration used 1,920 KiB for cache and the remaining
+    128 KiB for swap on an emulated AT with 512 KiB of conventional RAM.
     Compare bus timing on physical hardware when a board is available.
     [Server overlay cache](cf-storage.md#server-shell-overlays-in-extended-ram)
     [DOS EMS probe](cf-storage.md#check-an-ems-configuration-from-dos)

@@ -9,6 +9,9 @@
 %ifdef CF_EMS_CACHE
     %define EMS_PAGES (RAM_CACHE_KIB/16)
     %define EMS_SWAP_PAGES (PROC_COUNT-TTY_COUNT)
+    %if EMS_PAGES+EMS_SWAP_PAGES > 128
+        %error The Lo-tech cache and swap pages must fit on a 2 MiB board
+    %endif
     %if WORKER_BYTES > 16384
         %error A worker must fit in one EMS page
     %endif
@@ -97,17 +100,30 @@ ram_cache_slot:
     je .missing
     cmp byte [ram_cache_disabled], 0
     jne .missing
+%if RAM_CACHE_KIB = 1920
+    ; The quotient tag and slot identify the sector without a full word tag.
+    push dx
+    mov ax, dx
+    xor dx, dx
+    mov di, RAM_CACHE_SLOTS
+    div di
+    inc ax
+    mov bx, dx
+    mov di, dx
+    pop dx
+%else
     mov di, dx
     shr di, 9
     xor di, dx
     and di, RAM_CACHE_SLOTS-1
-%ifdef RAM_CACHE_TAG_SHIFT
+%if RAM_CACHE_KIB >= 256
     ; The index and the high LBA bits identify the sector together.
     ; At least nine index bits leave room to reserve zero as empty.
     mov bx, di
     mov ax, dx
     shr ax, RAM_CACHE_TAG_SHIFT
     inc ax
+%endif
 %endif
     shl di, 1
     clc
@@ -177,7 +193,7 @@ cf_ro_get:
     mov bp, di
     call ram_cache_slot
     jc .missing
-%ifdef RAM_CACHE_TAG_SHIFT
+%if RAM_CACHE_KIB >= 256
     cmp [ram_cache_tags+bx], al
 %else
     cmp [ram_cache_tags+di], dx
@@ -207,7 +223,7 @@ cf_ro_put:
     mov si, di
     call ram_cache_slot
     jc .done
-%ifdef RAM_CACHE_TAG_SHIFT
+%if RAM_CACHE_KIB >= 256
     mov [ram_cache_tags+bx], al
 %else
     mov [ram_cache_tags+di], dx
@@ -234,7 +250,7 @@ cf_ro_invalidate:
     mov di, ram_cache_tags
     mov cx, RAM_CACHE_SLOTS
     xor ax, ax
-%ifdef RAM_CACHE_TAG_SHIFT
+%if RAM_CACHE_KIB >= 256
     rep stosb
 %else
     rep stosw
@@ -305,7 +321,7 @@ ems_cache_page resb 1
 ems_cache_switches resw 1
 ems_swap_ready resb 1
 %endif
-%ifdef RAM_CACHE_TAG_SHIFT
+%if RAM_CACHE_KIB >= 256
 ram_cache_tags resb RAM_CACHE_SLOTS
 %else
 ram_cache_tags resw RAM_CACHE_SLOTS

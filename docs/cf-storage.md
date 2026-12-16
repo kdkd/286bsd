@@ -235,10 +235,11 @@ port `0x300`.
 The default kernel checks 16 independent EMS pages and uses the first
 16 KiB window to cache 256 KiB of read-only root and source sectors.
 Use `EMS_KIB=1024` for a 1 MiB cache, or choose a power of two from
-16 to 1024 KiB. From 256 KiB upward, the cache keeps two bytes of tags
-in conventional RAM per KiB of EMS capacity. Smaller caches use four
-bytes per KiB. The kernel enables the cache only if all the
-requested pages pass the independence check.
+16 to 1024 KiB. On a 2 MiB board, `EMS_KIB=1920` uses 120 pages for
+cache and leaves eight pages for worker swap. From 256 KiB upward,
+the cache keeps two bytes of tags in conventional RAM per KiB of EMS
+capacity. Smaller caches use four bytes per KiB. The kernel enables
+the cache only if all the requested pages pass the independence check.
 `dmesg` reports the board after the check succeeds. Use `diskctl cache`
 to see hits and bank switches, and `diskctl ram off` or `diskctl ram on`
 to compare the same workload. The kernel continues to use the CF disk
@@ -271,6 +272,12 @@ board removed transferred five CF sectors in each direction.
 The alternate settings at `0x268` and `D000:0000` also restored the
 worker with zero CF swap transfers. With the EMS card removed and the
 XTIDE ROM at `D000:0000`, the same loader used CF for both transfers.
+
+The 1,920 KiB option also ran on the emulated 512 KiB AT. A repeated
+checksum used 196 XTIDE reads and 2.39 seconds with the cache enabled,
+compared with 703 reads and 3.48 seconds with it disabled. A worker
+swapped out and back through the reserved pages with zero CF swap
+sectors and returned its expected status.
 
 On the same emulated AT, a repeated checksum of ten source files
 covering 340,672 bytes took 18.92 seconds with the cache disabled,
