@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
-import { bootLba, bootMagic, checksumWords, sectorBytes, updateSlotOffset } from './cf-layout.mjs';
+import { bootLba, bootMagic, checksumWords, sectorBytes, shellBinary, updateSlotOffset } from './cf-layout.mjs';
 
 const [qemu, stock, disk] = process.argv.slice(2);
 assert.ok(qemu && stock && disk, 'Pass QEMU, a raw CF update image and a temporary disk path');
@@ -57,9 +57,12 @@ async function run(work) {
 
 const checksum = /\r\n(\d+ \d+ \/usr\/src\/ports\/extra\/httpd\.c)\r\n/;
 const resume = 'make -f /usr/src/BSDmakefile BUILD_MODE=resume buildworld';
+const { values } = shellBinary(readFileSync('build/shell-cf-split.bin'));
+const splitOrigin = values.get('native_exec_heap_origin');
+const splitTag = values.get('native_exec_heap_tag');
 const splitProgram = [
-  'bits 16', 'cpu 286', 'org 7688',
-  'dw 0x286c,text_end-entry,0x8040,40518',
+  'bits 16', 'cpu 286', `org ${splitOrigin - 8}`,
+  `dw 0x286c,text_end-entry,0x8040,${splitTag}`,
   'entry:', 'cmp word [entry+2],0', 'jne failed',
   'mov byte [answer],0xcc', 'call answer', 'ret',
   'failed:', 'mov ax,1', 'ret',

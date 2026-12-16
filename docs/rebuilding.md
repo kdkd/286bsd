@@ -421,7 +421,8 @@ Displacements accept products and parenthesized expressions, as in
 Integer expressions accept single or double quotes around up to two
 bytes. The first byte goes in the low byte, so `'/B'` equals `0x422f`.
 Use `org` before emitting code or data to specify the base address for
-absolute label references. The default origin is zero. Declare numeric
+absolute label references. Native executables default to the current
+worker text address. Raw binary output defaults to zero. Declare numeric
 constants with `NAME equ EXPRESSION`. Expressions accept the arithmetic
 and bitwise operators used by `%assign`, plus previously defined absolute
 symbols. Use a previously defined constant in

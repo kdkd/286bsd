@@ -1,8 +1,6 @@
-WORKER_TEXT equ 511
 WRITE equ 66
 SYS_VECTOR equ 0x80
 
-org WORKER_TEXT
     mov ax, cs
     and al, 3
     cmp al, 3

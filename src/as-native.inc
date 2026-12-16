@@ -43,8 +43,7 @@ overlay_as_program:
     xor bx, bx
     mov dx, SPOOL_MAX-1         ; Probe the first pass beyond the spool limit.
 .assemble:
-    mov word [U(asm_origin)], 0
-    mov byte [U(asm_origin_seen)], 0
+    call asm_default_origin
     call assemble_source
 %ifdef CF_AS_STORAGE
     pushf
@@ -68,6 +67,16 @@ overlay_as_program:
 .failed:
     call asm_raw_abort
     jmp asm_user_failure
+
+asm_default_origin:
+    xor ax, ax
+    mov [U(asm_origin_seen)], al
+    cmp byte [U(asm_raw)], 0
+    jne .ready
+    mov ax, W(worker_text)
+.ready:
+    mov [U(asm_origin)], ax
+    ret
 
 ; Save the assembled bytes without a worker executable header.
 asm_save_raw:

@@ -103,9 +103,7 @@ asm_relax_next:
     call asm_disk_symbols_end
     call asm_disk_symbols_begin
     dec byte [U(asm_pass)]
-    xor ax, ax
-    mov [U(asm_origin_seen)], al
-    mov [U(asm_origin)], ax
+    call asm_default_origin
     call asm_relax_rewind
 .again:
     or al, 1
