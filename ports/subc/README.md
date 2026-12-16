@@ -271,6 +271,15 @@ or `make DESTDIR=/usr/stage install` to stage it under
 `/usr/stage/usr/local/lib`. Run `make depend` to record active headers
 in `.depend` so that editing a header triggers a library rebuild.
 
+For a program that links against that library, include `<bsd.prog.mk>`
+and set `LDFLAGS=-L/path/to/library` and `LDADD=-lhelper`. Set
+`DPADD=/path/to/library/libhelper.a` so `make` relinks the program
+when the archive changes. Use `CC=/usr/bin/cc` for archive linking.
+
+On the 6 MHz IBM AT, `make -q` detected that a library rebuild made the
+program stale. The executable returned 38 before the header edit and
+71 after relinking. ATA reported zero transfer errors.
+
 `make test-ash-toolchain` also runs the bundled Autoconf 2.13 example
 with Ash, the standalone driver, and the split-text BSD `sed`.
 `configure` finds `cc` and the executable `/lib/cpp` through its normal

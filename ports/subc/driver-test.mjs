@@ -12,6 +12,7 @@ const helper = join(work, 'helper.c');
 const unused = join(work, 'unused.c');
 const replacement = join(work, 'replacement.c');
 const libraryMakefile = join(work, 'Library.mk');
+const programMakefile = join(work, 'Program.mk');
 writeFileSync(source, [
   'static int value(void) { return RESULT; }',
   '#ifdef DEP_PROBE',
@@ -35,11 +36,23 @@ writeFileSync(libraryMakefile, [
   '.include <bsd.lib.mk>',
   '',
 ].join('\n'));
+writeFileSync(programMakefile, [
+  'PROG=linked',
+  'CC=/usr/bin/cc',
+  'CPPFLAGS=-DRESULT=47 -DBUILD_BATCH',
+  'LDFLAGS=-L.',
+  'LDADD=-ldemo',
+  'DPADD=libdemo.a',
+  'DEPENDFILE=.program-depend',
+  '.include <bsd.prog.mk>',
+  '',
+].join('\n'));
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-probe.c', source]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-helper.c', helper]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-unused.c', unused]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-replace.c', replacement]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'Library.mk', libraryMakefile]);
+execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'Program.mk', programMakefile]);
 for (const [name, contents] of [
   ['driver-local.h', '#include "driver-leaf.h"\n#if 0\n#include "absent.h"\n#endif\n'],
   ['driver-leaf.h', '#define LOCAL 1\n'],
@@ -234,7 +247,8 @@ try {
   await status(0);
   for (const [from, to] of [['Library.mk', 'Makefile'], ['driver-lib-src.c', 'helper.c'],
     ['driver-unused.c', 'unused.c'], ['driver-lib-header.h', 'support.h'],
-    ['driver-lib-detail.h', 'detail.h']]) {
+    ['driver-lib-detail.h', 'detail.h'], ['Program.mk', 'Program.mk'],
+    ['driver-probe.c', 'linked.c']]) {
     await command(`cp ${from} /usr/libdemo/${to}`);
     await status(0);
   }
@@ -261,6 +275,17 @@ try {
   await status(0);
   await command('./driver-library');
   await status(50);
+  await command('make -C /usr/libdemo -f Program.mk depend');
+  await status(0);
+  assert.match(await command('cat /usr/libdemo/.program-depend'), /_BSD_HEADERS=linked\.c/);
+  await command('sleep 2');
+  await status(0);
+  await command('make -C /usr/libdemo -f Program.mk');
+  await status(0);
+  await command('make -q -C /usr/libdemo -f Program.mk');
+  await status(0);
+  await command('/usr/libdemo/linked');
+  await status(50);
   await command('sleep 2');
   await command('cp -f driver-lib-next.h /usr/libdemo/detail.h');
   await status(0);
@@ -268,6 +293,16 @@ try {
   await status(1);
   await command('make -C /usr/libdemo DESTDIR=/usr/lib-stage install');
   await status(0);
+  await command('make -q -C /usr/libdemo -f Program.mk');
+  await status(1);
+  await command('sleep 2');
+  await status(0);
+  await command('make -C /usr/libdemo -f Program.mk');
+  await status(0);
+  await command('make -q -C /usr/libdemo -f Program.mk');
+  await status(0);
+  await command('/usr/libdemo/linked');
+  await status(56);
   await command("ash -c 'cc driver-probe.o -L/usr/lib-stage/usr/local/lib -ldemo -o driver-library'");
   await status(0);
   await command('./driver-library');
