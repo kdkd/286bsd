@@ -61,6 +61,10 @@ try {
   await status(0);
   assert.match(await command("ash -c 'echo VALUE | /lib/cpp -DVALUE=38 -'"), /\r\n38 *\r\n/);
   await status(0);
+  assert.match(await command("ash -c 'echo VALUE | /lib/cpp -DVALUE=38 -U VALUE'"), /\r\nVALUE *\r\n/);
+  await status(0);
+  assert.match(await command("ash -c 'cc -E -DRESULT=47 driver-probe.c -URESULT -DRESULT=23'"), /return 23/);
+  await status(0);
   await command("ash -c 'cc -c -DRESULT=47 driver-probe.c'");
   await status(0);
   assert.match(await command('file driver-probe.o'), /SubC.*object/);

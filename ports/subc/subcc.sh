@@ -2,10 +2,10 @@
 
 usage()
 {
-    echo 'usage: subcc [-o program] [-D name[=value]] [-I dir] file ...' >&2
-    echo '       subcc -msplit [-o program] [-D name[=value]] [-I dir] file ...' >&2
-    echo '       subcc -c [-msplit] [-o object.o] [-D name[=value]] [-I dir] source.c' >&2
-    echo '       subcc -E [-o output] [-D name[=value]] [-I dir] source.c' >&2
+    echo 'usage: subcc [-o program] [-D name[=value]] [-U name] [-I dir] file ...' >&2
+    echo '       subcc -msplit [-o program] [-D name[=value]] [-U name] [-I dir] file ...' >&2
+    echo '       subcc -c [-msplit] [-o object.o] [-D name[=value]] [-U name] [-I dir] source.c' >&2
+    echo '       subcc -E [-o output] [-D name[=value]] [-U name] [-I dir] source.c' >&2
     exit 2
 }
 
@@ -38,7 +38,7 @@ while [ "$remaining" -gt 0 ]; do
     shift
     remaining=$((remaining - 1))
     case "$arg" in
-        -o|-D|-I)
+        -o|-D|-U|-I)
             [ "$remaining" -gt 0 ] && [ -n "$1" ] || usage
             arg=$arg$1
             shift
@@ -52,7 +52,7 @@ while [ "$remaining" -gt 0 ]; do
             ;;
         -msplit) split=1 ;;
         -o*) output=${arg#-o} ;;
-        -D*|-I*) set -- "$@" "$arg" || exit 1 ;;
+        -D*|-U*|-I*) set -- "$@" "$arg" || exit 1 ;;
         -*)
             echo "subcc: unsupported option $arg" >&2
             exit 2

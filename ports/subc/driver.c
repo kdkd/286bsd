@@ -48,13 +48,13 @@ int main(int argc, char **argv)
     char *subc[17], *assembler[8];
     int index, option, operands_only = 0;
     int last = 1, mode = 0, fd = -1, result = 1;
-    int has_target = 0, has_assembly = 0;
+    int has_target = 0, has_assembly = 0, is_cpp;
     size_t length, used = 0;
 
     subc[0] = "/usr/bin/subc";
     leaf = strrchr(argv[0], '/');
-    if (!strcmp(leaf ? leaf + 1 : argv[0], "cpp"))
-        mode = 'E';
+    is_cpp = !strcmp(leaf ? leaf + 1 : argv[0], "cpp");
+    if (is_cpp) mode = 'E';
     if (argc == 2 && !strcmp(argv[1], "--version")) {
         puts("cc (286BSD SubC and mininasm)");
         return 0;
@@ -77,7 +77,8 @@ int main(int argc, char **argv)
                 mode = option;
                 continue;
             }
-            if (option != 'o' && option != 'D' && option != 'I') goto usage;
+            if (option != 'o' && option != 'D' && option != 'U' && option != 'I')
+                goto usage;
             value = argument + 1;
             if (!*value) {
                 if (++index == argc) goto usage;
@@ -99,6 +100,7 @@ int main(int argc, char **argv)
             break;
         }
     }
+    if (!source && is_cpp) source = "-";
     if (!source) goto usage;
     leaf = strrchr(source, '/');
     leaf = leaf ? leaf + 1 : source;
@@ -177,7 +179,10 @@ int main(int argc, char **argv)
     goto cleanup;
 
 usage:
-    fprintf(stderr, "usage: cc [-c|-E] [-o output] [-D name] [-I dir] file.c\n");
+    if (is_cpp)
+        fprintf(stderr, "usage: cpp [-o output] [-D name] [-U name] [-I dir] [file]\n");
+    else
+        fprintf(stderr, "usage: cc [-c|-E] [-o output] [-D name] [-U name] [-I dir] file.c\n");
     return 2;
 failure:
     perror("cc");

@@ -313,7 +313,7 @@
 +void cgstorsw(int n)	{ lgen("%s [%s],ax", "mov", n); }
 +void cgstorgb(char *s)	{ sgen("%s [%s],al", "mov", s); }
 +void cgstorgw(char *s)	{ sgen("%s [%s],ax", "mov", s); }
-@@ -287,8 +319,15 @@
+@@ -287,8 +319,20 @@
 -void cginitlw(int v, int a)	{ cglit(v);
 -				  cgstorlw(a); }
 -void cgcall(char *s)	{ sgen("%s\t%s", "call", s); }
@@ -334,10 +334,15 @@
 +    sgen("%s %s", "call", s);
 +}
 +void cgcalr(void)	{ gen("call ax"); }
-+void cgstack(int n)	{ ngen("%s sp,%d", "add", n); }
++void cgstack(int n)
++{
++    /* CX is caller-saved. A pop discards one word and leaves AX intact. */
++    if (n == 2) gen("pop cx");
++    else ngen("%s sp,%d", "add", n);
++}
 +void cgentry(int frame)	{ lgen("%s %s,0", "enter", frame); }
 +void cgexit(void)	{ gen("leave");
-@@ -297,8 +336,16 @@
+@@ -297,8 +341,16 @@
 -void cgdefb(int v)	{ ngen("%s\t%d", "db", v); }
 -void cgdefw(int v)	{ ngen("%s\t%d", "dw", v); }
 -void cgdefp(int v)	{ ngen("%s\t%d", "dw", v); }
@@ -514,14 +519,19 @@
 -}
 -
 -void defarg(char *s) {
-+static void defarg(char *s) {
++static void defarg(char *s, int action) {
 @@ -750,0 +736,2 @@
 +	char	*value;
 +	int	y;
-@@ -752,3 +739,9 @@
+@@ -752,3 +739,14 @@
 -	if (NULL == s) return;
 -	if ((p = strchr(s, '=')) != NULL)
 -		*p++ = 0;
++	if (action == 'U') {
++		y = findmac(s);
++		if (y) Names[y] = "#undef'd";
++		return;
++	}
 +	p = strchr(s, '=');
 +	value = "1";
 +	if (p) {
@@ -531,13 +541,13 @@
 +	y = findmac(s);
 +	if (y)
 +		Mtext[y] = globname(value);
-@@ -756,3 +749,2 @@
+@@ -756,3 +754,2 @@
 -		p = "";
 -	addglob(s, 0, TMACRO, 0, 0, 0, globname(p), 0);
 -	if (*p) *--p = '=';
 +		addglob(s, 0, TMACRO, 0, 0, 0, globname(value), 0);
 +	if (p) *p = '=';
-@@ -761 +753,38 @@
+@@ -761 +758,38 @@
 -void program(char *name, FILE *in, FILE *out, char *def) {
 +static void emit_token(void) {
 +	int	i, c;
@@ -574,16 +584,16 @@
 +	}
 +}
 +
-+void program(char *name, FILE *in, FILE *out, char **defs, int count) {
++void program(char *name, FILE *in, FILE *out, char **defs, char *actions, int count) {
 +	int	i;
 +
-@@ -763 +792,2 @@
+@@ -763 +797,2 @@
 -	defarg(def);
 +	for (i = 0; i < count; i++)
-+		defarg(defs[i]);
-@@ -764,0 +795 @@
++		defarg(defs[i], actions[i]);
+@@ -764,0 +800 @@
 +	reset_input();
-@@ -767,7 +798,6 @@
+@@ -767,7 +803,6 @@
 -	genprelude();
 -	Token = scan();
 -	while (XEOF != Token)
@@ -621,7 +631,7 @@
 +void	reset_input(void);
 @@ -128 +131,2 @@
 -void	program(char *name, FILE *in, FILE *out, char *def);
-+void	program(char *name, FILE *in, FILE *out, char **defs, int count);
++void	program(char *name, FILE *in, FILE *out, char **defs, char *actions, int count);
 +void	translation_unit(void);
 --- a/error.c
 +++ b/error.c

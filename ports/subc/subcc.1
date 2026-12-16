@@ -4,10 +4,11 @@ NAME
      subcc - compile and link native SubC programs
 
 SYNOPSIS
-     subcc [-D name[=value]] [-I dir] [-o program] file ...
-     subcc -msplit [-D name[=value]] [-I dir] [-o program] file ...
-     subcc -c [-msplit] [-D name[=value]] [-I dir] [-o object.o] source.c
-     subcc -E [-D name[=value]] [-I dir] [-o output] source.c
+     subcc [-D name[=value]] [-U name] [-I dir] [-o program] file ...
+     subcc -msplit [-D name[=value]] [-U name] [-I dir] [-o program] file ...
+     subcc -c [-msplit] [-D name[=value]] [-U name] [-I dir] [-o object.o]
+           source.c
+     subcc -E [-D name[=value]] [-U name] [-I dir] [-o output] source.c
 
 DESCRIPTION
      subcc uses SubC and the native assembler to build a program from
@@ -15,7 +16,8 @@ DESCRIPTION
      Give exactly one C source a main function.
 
      -D defines an object-like macro. A bare name has the value 1.
-     -I adds a header directory. Repeat -D and -I as needed.
+     -U removes a macro definition. -D and -U take effect in command
+     line order. -I adds a header directory.
 
      -msplit builds with separate instruction and data segments. This
      leaves space for more instructions and stores only initialized data

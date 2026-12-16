@@ -59,9 +59,10 @@ to a function with a prototype.
 `sizeof buffer` and `sizeof *pointer`. It includes the terminator in
 string literal sizes and does not evaluate the operand at runtime.
 
-Pass build-time definitions with `-DNAME` or `-DNAME=value` and header
-directories with `-I dir` or `-Idir`. Each invocation accepts up to eight
-definitions and eight directories. A bare definition has value `1`.
+Pass build-time definitions with `-DNAME` or `-DNAME=value`, remove them
+with `-UNAME`, and add header directories with `-I dir` or `-Idir`.
+`-D` and `-U` take effect in command line order. Each invocation accepts
+eight macro options and eight directories. A bare definition has value `1`.
 Quoted includes search the including file's directory first. Includes
 then search the `-I` directories in order before using the bundled headers.
 Headers can use `#if` and `#elif` with integer expressions, object-like
@@ -169,7 +170,7 @@ The `stat` and `fstat` functions in `<sys/stat.h>` report the mode
 and the file size as `st_size[0]` and `st_size[1]`, low word first.
 
 `subcc -E` or `subc -E` expands includes, object-like macros, and conditional
-directives. Both accept `-D` and `-I` and write to standard output.
+directives. Both accept `-D`, `-U`, and `-I` and write to standard output.
 `subc -E -` reads from standard input.
 `subcc -E -o output.c` writes to a file and preserves existing output
 if preprocessing fails.
@@ -236,7 +237,7 @@ source archive, with the CC0 notice. Archive SHA-256
 and a native compiler driver at `/usr/bin/cc`. Boot it with extended
 memory, mount the sources with `srcmount`, and run `ash -i`. The driver
 accepts one C source file, with `-E` for preprocessing, `-c` for object
-output, and `-D`, `-I`, and `-o` options. Options can appear before or
+output, and `-D`, `-U`, `-I`, and `-o` options. Options can appear before or
 after the source file.
 
 ```sh
@@ -249,5 +250,6 @@ Use `subcc` for multi-file links and separate instruction and data output.
 with Ash, the standalone driver, and the split-text BSD `sed`.
 `configure` finds `cc` and the executable `/lib/cpp` through its normal
 checks. The latter runs the same SubC preprocessor as `cc -E`. It accepts
-`-D`, `-I`, and `-` to read from standard input. The test builds
+`-D`, `-U`, and `-I`. It reads standard input when the file is omitted
+or given as `-`. The test builds
 `buildhello`, installs it under `DESTDIR`, and runs both copies.

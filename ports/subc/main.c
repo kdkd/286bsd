@@ -28,7 +28,7 @@ static int module_number(char *text)
 
 static char platform[] = "__286BSD__=1";
 
-static int valid_definition(char *definition)
+static int valid_definition(char *definition, int define)
 {
     int length = 0;
     char *p;
@@ -40,14 +40,14 @@ static int valid_definition(char *definition)
         length++;
         p++;
     }
-    return length <= NAMELEN && strlen(p) <= TEXTLEN;
+    return length <= NAMELEN && (define ? strlen(p) <= TEXTLEN : !*p);
 }
 
 static int usage(void)
 {
-    fputs("usage: subc [-D name[=value]] [-I dir] [-c module] source.c\n"
-          "       subc [-D name[=value]] [-I dir] -s module source.c data.s\n"
-          "       subc -E [-D name[=value]] [-I dir] source.c\n", stderr);
+    fputs("usage: subc [-D name[=value]] [-U name] [-I dir] [-c module] source.c\n"
+          "       subc [-D name[=value]] [-U name] [-I dir] -s module source.c data.s\n"
+          "       subc -E [-D name[=value]] [-U name] [-I dir] source.c\n", stderr);
     return 2;
 }
 
@@ -55,6 +55,7 @@ int main(int argc, char **argv)
 {
     FILE *input;
     char *definitions[MAX_CMDDEFS + 1];
+    char actions[MAX_CMDDEFS + 1];
     int definition_count = 1;
     int split = 0;
     int arg = 1;
@@ -65,6 +66,7 @@ int main(int argc, char **argv)
     char *data_output = NULL;
 
     definitions[0] = platform;
+    actions[0] = 'D';
     while (arg < argc && argv[arg][0] == '-') {
         option = argv[arg++];
         if (!strcmp(option, "--")) break;
@@ -76,12 +78,14 @@ int main(int argc, char **argv)
         } else if (!strcmp(option, "-E")) {
             if (Module_number) return usage();
             Preprocess = 1;
-        } else if (option[1] == 'D' || option[1] == 'I') {
+        } else if (option[1] == 'D' || option[1] == 'U' || option[1] == 'I') {
             value = option + 2;
             if (!*value && arg < argc) value = argv[arg++];
             if (!*value) return usage();
-            if (option[1] == 'D') {
-                if (definition_count > MAX_CMDDEFS || !valid_definition(value)) return usage();
+            if (option[1] != 'I') {
+                if (definition_count > MAX_CMDDEFS ||
+                    !valid_definition(value, option[1] == 'D')) return usage();
+                actions[definition_count] = option[1];
                 definitions[definition_count++] = value;
             } else {
                 if (Include_count == MAX_INCLUDEDIRS || strlen(value) >= TEXTLEN) return usage();
@@ -111,7 +115,7 @@ int main(int argc, char **argv)
             return 1;
         }
     }
-    program(source, input, stdout, definitions, definition_count);
+    program(source, input, stdout, definitions, actions, definition_count);
     failed = ferror(input);
     if (genflush()) {
         fputs("subc: cannot write assembly output\n", stderr);

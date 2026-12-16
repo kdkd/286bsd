@@ -89,6 +89,7 @@ int main(void)
 `);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'descriptor.c', descriptorFixture]);
 for (const [name, source] of Object.entries({
+  'macro.c': 'int result = VALUE;\n',
   'byte.c': `#define BYTE unsigned char
 typedef BYTE octet;
 struct packet { unsigned char code; };
@@ -130,6 +131,7 @@ const commands = [
   'make', './buildhello',
   'make DESTDIR=/usr/autoconf-stage install',
   '/usr/autoconf-stage/usr/local/bin/buildhello',
+  'subcc -E -DVALUE=99 -U VALUE /usr/macro.c | grep -F "int result = VALUE"',
   'subcc -c /usr/src/ports/subc/getopt.c',
   'subcc -o options /spool/options.c getopt.o',
   './options',
