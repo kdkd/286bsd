@@ -36,9 +36,6 @@
   second boot slot while preserving the original system and writable
   files. Make `/usr/src` optional independently of bundled commands.
   [Build and install the server](server-rebuild.md)
-- Check the native workstation kernel size during `test-dos-spoolpack`.
-  The test with a 1,206-record source catalog stopped while assembling
-  the workstation kernel, before it reached the repacker.
 
 ## Console, server, and workstation polish
 

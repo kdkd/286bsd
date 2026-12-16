@@ -271,7 +271,9 @@ the checksums and assemble `/spool/linked-kernel.com` in the guest.
 Run make from the same directory to use local edits to `kernel.asm` and
 its includes. For a kernel-only edit, reuse the existing shell payloads.
 Use `native-linked-kernel-vt` for the DOS workstation profile with
-console swap. The kernel retains the source image's layout.
+console swap. Both targets use branch relaxation to leave room for
+kernel data in the 64 KiB segment. The kernel retains the source
+image's layout.
 The resident shell must keep its recorded size, and each overlay must
 fit its allotted sectors.
 

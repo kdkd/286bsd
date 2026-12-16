@@ -802,8 +802,9 @@ async function checkSpoolExport() {
       await commandLine('echo $?', '\r\n1\r\n');
       await commandLine("sed 's/push byte 10/push byte 33/' /usr/src/sys/kern/runtime.inc > runtime.inc", prompt);
       await commandLine('echo $?', '\r\n0\r\n');
-      await commandLine('make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel-vt',
-        'as: wrote /spool/linked-kernel.com', true, 600000);
+      const link = await commandLine('make -f /usr/src/sys/kern/Makefile.sh native-linked-kernel-vt',
+        prompt, true, 600000);
+      assert.match(link, /as: wrote \/spool\/linked-kernel\.com/);
       await commandLine('echo $?', '\r\n0\r\n');
     }
     await commandLine('halt', 'System halted', false);
