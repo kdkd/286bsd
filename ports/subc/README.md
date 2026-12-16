@@ -229,3 +229,17 @@ The port includes the front end and 8086 backend from the public domain
 source archive, with the CC0 notice. Archive SHA-256
 `3326d9ddd97a4284c3b978a84ce827f5fb5ad89d173d95f650e6ee5a68248adf`.
 [Upstream source and license](https://www.t3x.org/subc/index.html)
+## Run the standalone compiler from Ash
+
+`make cf-ash-toolchain` builds a split CF image with Ash, SubC, mininasm,
+and a native compiler driver at `/usr/bin/cc`. Boot it with extended
+memory, mount the sources with `srcmount`, and run `ash -i`. The driver
+accepts one C source file, with `-E` for preprocessing, `-c` for object
+output, and `-D`, `-I`, and `-o` options.
+
+```sh
+cc -o demo /usr/src/ports/subc/sample.c
+./demo
+```
+
+Use `subcc` for multi-file links and separate instruction and data output.

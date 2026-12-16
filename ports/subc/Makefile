@@ -23,8 +23,27 @@ cp "$(UPSTREAM)/targets/cg/cg8086.h" "$(1)/cg.h"; \
 patch -s -t -p1 -d "$(1)" < "$(PORT)/286bsd.patch"
 endef
 
-.PHONY: all
+.PHONY: all driver
 all: $(BUILD)/subc $(BUILD)/subc-286.inc $(patsubst $(PORT)/%,$(BUILD)/%,$(HEADERS))
+
+driver: $(BUILD)/cc
+
+$(BUILD)/cc: $(SHELL_IMAGE) $(PORT)/driver.c $(PORT)/Makefile tools/ia16.mjs \
+	$(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
+	@mkdir -p "$(BUILD)"
+	@set -e; work=$$(mktemp -d "$(BUILD)/driver.XXXXXX"); \
+	    trap 'rm -rf "$$work"' EXIT; \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" --split-text --stack=4096; \
+	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/crt.o" "$$work/layout/crt.asm"; \
+	    $(IA16_CC) $(FLAGS) -I"$$work/layout/include" -Irootfs/usr/include \
+	        -c "$(PORT)/driver.c" -o "$$work/driver.o"; \
+	    $(IA16_CC) $(FLAGS) -I"$$work/layout/include" -Irootfs/usr/include \
+	        -c "$$work/layout/path.c" -o "$$work/path.o"; \
+	    runtime=$$($(IA16_CC) $(FLAGS) -print-libgcc-file-name); \
+	    $(IA16_LD) --gc-sections -T "$$work/layout/286bsd.ld" -o "$$work/cc.elf" \
+	        "$$work/crt.o" "$$work/driver.o" "$$work/path.o" "$$runtime"; \
+	    $(NODE) tools/ia16.mjs pack "$(SHELL_IMAGE)" "$$work/cc.elf" "$$work/cc" --split-text; \
+	    mv "$$work/cc" "$@"
 
 $(BUILD)/subc: $(SHELL_IMAGE) $(PORT)/Makefile $(SOURCE_INPUTS) \
 	tools/ia16.mjs $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)

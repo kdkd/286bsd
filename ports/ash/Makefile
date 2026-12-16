@@ -36,11 +36,12 @@ $(BUILD)/LICENSE: $(UPSTREAM)/bltin/LICENSE
 	@mkdir -p "$(BUILD)"
 	cp "$<" "$@"
 
+# Keep generated include paths short for the DOS-hosted cross compiler.
 $(BUILD)/ash: $(SHELL_IMAGE) $(PORT)/Makefile $(PORT)/286bsd.patch $(PORT)/compat.c ports/extra/printf.c $(PACKED_VAR_FILES) \
 	$(wildcard $(PORT)/include/*.h $(PORT)/include/sys/*.h $(UPSTREAM)/* $(UPSTREAM)/bltin/*) \
 	tools/ia16.mjs $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
-	@mkdir -p "$(BUILD)"
-	@set -e; work=$$(mktemp -d "$(BUILD)/ash.XXXXXX"); \
+	@mkdir -p "$(BUILD)" build
+	@set -e; work=$$(mktemp -d build/ashXXXXXX); \
 	    trap 'rm -rf "$$work"' EXIT; \
 	    cp -R "$(UPSTREAM)/." "$$work/"; \
 	    patch -s -t -p1 -d "$$work" < "$(PORT)/286bsd.patch"; \

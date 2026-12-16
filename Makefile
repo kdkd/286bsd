@@ -88,6 +88,7 @@ release-xtide:
 .PHONY: ia16-ash-split cf-ash-split test-ia16-ash-split
 .PHONY: ia16-cat ia16-head ia16-pathname ia16-uname ia16-uniq ia16-wc test-ia16-head test-ia16-uniq test-ia16-wc
 .PHONY: ia16-subc test-ia16-subc subc-self test-subc-self test-subcc-configure test-ia16-split
+.PHONY: ia16-subc-driver cf-ash-toolchain test-ash-toolchain
 
 ia16-ash: build/shell-cf-split.bin
 	$(MAKE) -f ports/ash/Makefile NODE="$(NODE)" NASM="$(NASM)"
@@ -158,6 +159,23 @@ cf-ash-split: cf-ash-bin ia16-ash-split
 	    cp build/ia16-ash-split/ash "$$scratch/ash"; \
 	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
 	      $(MAKE) cf-update DISK="$(or $(DISK),build/cf-ash-split.img)"
+
+ia16-subc-driver: build/shell-cf-split.bin
+	$(MAKE) -f ports/subc/Makefile driver NODE="$(NODE)" NASM="$(NASM)"
+
+cf-ash-toolchain: cf-ash-bin ia16-ash-split subc-self ia16-subc-driver ia16-mininasm
+	@set -e; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
+	    cp build/ia16-ash-bin/* "$$scratch/"; \
+	    cp build/ia16-ash-split/ash "$$scratch/ash"; \
+	    cp build/ia16-subc/cc build/ia16-mininasm/mininasm "$$scratch/"; \
+	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
+	      BSD286_SUBC_DIR=build/subc-self $(MAKE) cf-update \
+	      DISK="$(or $(DISK),build/cf-ash-toolchain.img)"
+
+test-ash-toolchain:
+	@set -e; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
+	    $(MAKE) cf-ash-toolchain DISK="$$scratch/compiler.img"; \
+	    QEMU="$(QEMU)" $(NODE) ports/subc/driver-test.mjs "$$scratch"
 
 cf-ash-server: cf-ash-bin
 	MAKE="$(MAKE)" QEMU="$(QEMU)" NE2K_BASE="$(NE2K_BASE)" \

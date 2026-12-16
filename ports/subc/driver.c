@@ -1,0 +1,170 @@
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static int run(char **arguments, int output)
+{
+    int status;
+    pid_t child = fork();
+
+    if (child < 0) {
+        perror("fork");
+        return 1;
+    }
+    if (child == 0) {
+        if (output >= 0 && output != STDOUT_FILENO) {
+            if (dup2(output, STDOUT_FILENO) < 0) {
+                perror("dup2");
+                _exit(1);
+            }
+            close(output);
+        }
+        execv(arguments[0], arguments);
+        perror(arguments[0]);
+        _exit(127);
+    }
+    if (waitpid(child, &status, 0) != child) {
+        perror("waitpid");
+        return 1;
+    }
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+
+int main(int argc, char **argv)
+{
+    static const char header[] = "%include \"/usr/src/ports/subc/subc-286.inc\"\n";
+    static const char footer[] = "\nsubc_program_end:\n";
+    static const char object[] = "; 286BSD SubC object 1\n";
+    static const char temp_output[] = ".cc-out.XXXXXX";
+    static const char temp_assembly[] = ".cc-asm.XXXXXX";
+    const char *source, *output = NULL, *leaf, *slash;
+    char default_object[64], assembly[96], target[96], definitions[160];
+    char source_path[PATH_MAX], output_path[PATH_MAX];
+    char *subc[16], *assembler[8];
+    int option, last = 1, mode = 0, fd = -1, result = 1;
+    int has_target = 0, has_assembly = 0;
+    size_t length, used = 0;
+
+    subc[0] = "/usr/bin/subc";
+    if (argc == 2 && !strcmp(argv[1], "--version")) {
+        puts("cc (286BSD SubC and mininasm)");
+        return 0;
+    }
+    while ((option = getopt(argc, argv, "cEo:D:I:")) != -1) {
+        switch (option) {
+        case 'c':
+        case 'E':
+            if (mode && mode != option) goto usage;
+            mode = option;
+            break;
+        case 'o':
+            if (output) goto usage;
+            output = optarg;
+            break;
+        case 'D':
+        case 'I':
+            length = strlen(optarg);
+            if (!length || last >= 12 || length + 3 > sizeof(definitions) - used)
+                goto usage;
+            subc[last++] = definitions + used;
+            definitions[used++] = '-';
+            definitions[used++] = (char)option;
+            memcpy(definitions + used, optarg, length + 1);
+            used += length + 1;
+            break;
+        default:
+            goto usage;
+        }
+    }
+    if (argc - optind != 1) goto usage;
+    source = argv[optind];
+    leaf = strrchr(source, '/');
+    leaf = leaf ? leaf + 1 : source;
+    length = strlen(leaf);
+    if (length < 3 || strcmp(leaf + length - 2, ".c")) goto usage;
+
+    subc[last++] = mode == 'E' ? "-E" : "-c";
+    if (mode != 'E') subc[last++] = "1";
+    subc[last++] = (char *)source;
+    subc[last] = NULL;
+    if (mode == 'E' && !output) {
+        execv(subc[0], subc);
+        perror(subc[0]);
+        return 1;
+    }
+    if (!output) {
+        output = "a.out";
+        if (mode == 'c') {
+            if (length >= sizeof(default_object)) goto usage;
+            memcpy(default_object, leaf, length + 1);
+            default_object[length - 1] = 'o';
+            output = default_object;
+        }
+    }
+    if (!*output || !strcmp(source, output) ||
+        (realpath(source, source_path) && realpath(output, output_path) &&
+         !strcmp(source_path, output_path)))
+        goto usage;
+    slash = strrchr(output, '/');
+    length = slash ? (size_t)(slash - output) + 1 : 0;
+    if (length + sizeof(temp_output) > sizeof(target)) goto usage;
+
+    memcpy(target, output, length);
+    memcpy(target + length, temp_output, sizeof(temp_output));
+    fd = mkstemp(target);
+    if (fd < 0) goto failure;
+    has_target = 1;
+    if (mode) {
+        if (mode == 'c' && write(fd, object, sizeof(object) - 1) != sizeof(object) - 1)
+            goto failure;
+        result = run(subc, fd);
+    } else {
+        if (close(fd) < 0) goto failure;
+        memcpy(assembly, output, length);
+        memcpy(assembly + length, temp_assembly, sizeof(temp_assembly));
+        fd = mkstemp(assembly);
+        if (fd < 0) goto failure;
+        has_assembly = 1;
+        if (write(fd, header, sizeof(header) - 1) != sizeof(header) - 1)
+            goto failure;
+        result = run(subc, fd);
+        if (result) goto cleanup;
+        if (write(fd, footer, sizeof(footer) - 1) != sizeof(footer) - 1)
+            goto failure;
+    }
+    if (close(fd) < 0) goto failure;
+    fd = -1;
+    if (!mode) {
+        assembler[0] = "/usr/bin/mininasm";
+        assembler[1] = "-O999";
+        assembler[2] = "-f";
+        assembler[3] = "bin";
+        assembler[4] = "-o";
+        assembler[5] = target;
+        assembler[6] = assembly;
+        assembler[7] = NULL;
+        result = run(assembler, -1);
+        if (!result && chmod(target, 0755) < 0) goto failure;
+    }
+    if (!result) {
+        if (rename(target, output) < 0) goto failure;
+        has_target = 0;
+    }
+    goto cleanup;
+
+usage:
+    fprintf(stderr, "usage: cc [-c|-E] [-o output] [-D name] [-I dir] file.c\n");
+    return 2;
+failure:
+    perror("cc");
+    result = 1;
+cleanup:
+    if (fd >= 0) close(fd);
+    if (has_target) unlink(target);
+    if (has_assembly) unlink(assembly);
+    return result;
+}

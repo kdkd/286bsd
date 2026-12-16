@@ -114,6 +114,7 @@ The optional Almquist shell image includes a standalone `/bin/sh` and
 BSD text tools for scripts and pipelines. Run `ee notes.txt` for the
 FreeBSD Easy Editor in an ANSI terminal.
 [Build and run the Ash server image](ports/ash/README.md)
+[Compile C from Ash](ports/subc/README.md#run-the-standalone-compiler-from-ash)
 
 ## Rebuild on the 286
 
