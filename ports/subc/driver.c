@@ -316,11 +316,46 @@ cleanup:
     return result;
 }
 
+static int resolve_library(const char *name, char *path, const char **directories, int count)
+{
+    struct stat info;
+    const char *directory, *separator;
+    int index, length;
+
+    for (index = 0; index < count; index++) {
+        directory = directories[index];
+        separator = directory[strlen(directory) - 1] == '/' ? "" : "/";
+        length = snprintf(path, PATH_MAX, "%s%slib%s.a", directory, separator, name);
+        if (length >= 0 && length < PATH_MAX && !stat(path, &info) && S_ISREG(info.st_mode))
+            return 0;
+    }
+    fprintf(stderr, "cc: cannot find library -l%s\n", name);
+    return 1;
+}
+
+static int link(char **sources, int count, const unsigned char *libraries, int library_count,
+    const char **directories, int directory_count, const char *output, char **subc, int last)
+{
+    char paths[library_count ? library_count : 1][PATH_MAX];
+    int index, library = 0;
+
+    for (index = 0; index < count; index++) {
+        if (!libraries[index]) continue;
+        if (resolve_library(sources[index], paths[library], directories, directory_count))
+            return 1;
+        sources[index] = paths[library++];
+    }
+    return compile(sources, count, output, 0, subc, last);
+}
+
 int main(int argc, char **argv)
 {
     const char *output = NULL, *leaf, *value;
+    const char *directories[argc + 2];
     char **sources = argv + 1;
     char definitions[160], *subc[17], *argument;
+    unsigned char libraries[argc];
+    int directory_count = 0, library_count = 0;
     int index, option, operands_only = 0, count = 0;
     int last = 1, mode = 0, is_cpp, result = 0, status;
     size_t length, used = 0;
@@ -337,6 +372,7 @@ int main(int argc, char **argv)
         argument = argv[index];
         if (operands_only || argument[0] != '-' || !argument[1]) {
             /* Pack operands into argv slots that have already been parsed. */
+            libraries[count] = 0;
             sources[count++] = argument;
             continue;
         }
@@ -351,7 +387,8 @@ int main(int argc, char **argv)
                 mode = option;
                 continue;
             }
-            if (option != 'o' && option != 'D' && option != 'U' && option != 'I')
+            if (option != 'o' && option != 'D' && option != 'U' && option != 'I' &&
+                option != 'L' && option != 'l')
                 goto usage;
             value = argument + 1;
             if (!*value) {
@@ -361,6 +398,18 @@ int main(int argc, char **argv)
             if (option == 'o') {
                 if (output) goto usage;
                 output = value;
+                break;
+            }
+            if (option == 'L' || option == 'l') {
+                if (!*value) goto usage;
+                if (option == 'L') {
+                    directories[directory_count++] = value;
+                } else {
+                    if (strchr(value, '/')) goto usage;
+                    libraries[count] = 1;
+                    sources[count++] = (char *)value;
+                    library_count++;
+                }
                 break;
             }
             length = strlen(value);
@@ -374,6 +423,7 @@ int main(int argc, char **argv)
             break;
         }
     }
+    if (mode && library_count) goto usage;
     if (!count && is_cpp) {
         argument = "-";
         return compile(&argument, 1, output, mode, subc, last);
@@ -381,13 +431,19 @@ int main(int argc, char **argv)
     if (!count || (mode && count > 1 && (output || mode == 'E'))) goto usage;
     if (mode != 'E') {
         for (index = 0; index < count; index++) {
+            if (libraries[index]) continue;
             leaf = basename_of(sources[index]);
             if (!has_suffix(leaf, ".c") &&
                 (mode || (!has_suffix(leaf, ".o") && !has_suffix(leaf, ".a"))))
                 goto usage;
         }
     }
-    if (!mode) return compile(sources, count, output, mode, subc, last);
+    if (!mode) {
+        directories[directory_count++] = "/usr/lib";
+        directories[directory_count++] = "/lib";
+        return link(sources, count, libraries, library_count, directories, directory_count,
+            output, subc, last);
+    }
     for (index = 0; index < count; index++) {
         status = compile(sources + index, 1, output, mode, subc, last);
         if (status >= 128) return status;
@@ -399,6 +455,6 @@ usage:
     if (is_cpp)
         fprintf(stderr, "usage: cpp [-o output] [-D name] [-U name] [-I dir] [file]\n");
     else
-        fprintf(stderr, "usage: cc [-c|-E|-S] [-o output] [-D name] [-U name] [-I dir] file ...\n");
+        fprintf(stderr, "usage: cc [-c|-E|-S] [-o output] [-D name] [-U name] [-I dir] [-L dir] [-l name] file ...\n");
     return 2;
 }

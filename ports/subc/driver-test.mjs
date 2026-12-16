@@ -49,7 +49,8 @@ async function command(line) {
 }
 
 async function status(code) {
-  assert.match(await command('echo $?'), new RegExp('\\r\\n' + code + '\\r\\n'));
+  const previous = output;
+  assert.match(await command('echo $?'), new RegExp('\\r\\n' + code + '\\r\\n'), previous);
 }
 
 try {
@@ -142,12 +143,32 @@ try {
   await status(0);
   await command('./driver-library');
   await status(50);
+  for (const directory of ['/usr/libfirst', '/usr/libsecond']) {
+    await command('mkdir ' + directory);
+    await status(0);
+  }
+  await command('ar q support.a driver-helper.o');
+  await status(0);
+  await command('cp support.a /usr/libfirst/libsupport.a');
+  await status(0);
+  await command('cp driver-probe.c /usr/libsecond/libsupport.a');
+  await status(0);
+  await command("ash -c 'cc -DBUILD_BATCH -DRESULT=32 driver-probe.c -L/usr/libfirst -l support -L /usr/libsecond -o driver-library'");
+  await status(0);
+  await command('./driver-library');
+  await status(35);
+  await command("ash -c 'cc driver-probe.o -L/usr/libsecond -L/usr/libfirst -lsupport -o driver-library'");
+  await status(1);
+  await command("ash -c 'cc driver-probe.o -L/usr/libfirst -lmissing -o driver-library'");
+  await status(1);
+  await command('./driver-library');
+  await status(35);
   await command('cp driver-probe.c invalid.a');
   await status(0);
   await command("ash -c 'cc invalid.a -o driver-library'");
   await status(1);
   await command('./driver-library');
-  await status(50);
+  await status(35);
   await command('cp -R /usr/src/examples/autoconf /usr');
   await status(0);
   await command('cd /usr/autoconf');
