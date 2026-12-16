@@ -136,54 +136,66 @@
 +void cgindw(void)	{ gen("mov bx,ax");
 +			  gen("mov ax,[bx]"); }
 +void cgldlab(int id)	{ lgen("%s ax,%s", "mov", id); }
-@@ -101 +133 @@
+@@ -101,5 +133,14 @@
 -void cgpush(void)	{ gen("push\tax"); }
-+void cgpush(void)	{ gen("push ax"); }
-@@ -104,2 +136,2 @@
+-void cgpushlit(int n)	{ cglit(n);
+-                          cgpush(); }
 -void cgpop2(void)	{ gen("pop\tcx"); }
 -void cgswap(void)	{ gen("xchg\tax,cx"); }
++void cgpush(void)	{ gen("push ax"); }
++void cgpushlit(int n)
++{
++    /* The 286 sign-extends a byte immediate to the argument word. */
++    n &= 65535;
++    if ((n & 0xff80) == 0xff80)
++        n = (n & 127) - 128;
++    if (n >= -128 && n <= 127)
++        ngen("%s byte %d", "push", n);
++    else
++        ngen("%s word %d", "push", n);
++}
 +void cgpop2(void)	{ gen("pop cx"); }
 +void cgswap(void)	{ gen("xchg ax,cx"); }
-@@ -110,3 +142,3 @@
+@@ -110,3 +151,3 @@
 -void cgadd(void)	{ gen("add\tax,cx"); }
 -void cgmul(void)	{ gen("imul\tcx"); }
 -void cgsub(void)	{ gen("sub\tax,cx"); }
 +void cgadd(void)	{ gen("add ax,cx"); }
 +void cgmul(void)	{ gen("imul cx"); }
 +void cgsub(void)	{ gen("sub ax,cx"); }
-@@ -114 +146 @@
+@@ -114 +155 @@
 -			  gen("idiv\tcx"); }
 +			  gen("idiv cx"); }
-@@ -116,3 +148,3 @@
+@@ -116,3 +157,3 @@
 -			  gen("mov\tax,dx"); }
 -void cgshl(void)	{ gen("shl\tax,cl"); }
 -void cgshr(void)	{ gen("sar\tax,cl"); }
 +			  gen("mov ax,dx"); }
 +void cgshl(void)	{ gen("shl ax,cl"); }
 +void cgshr(void)	{ gen("sar ax,cl"); }
-@@ -122 +154 @@
+@@ -122 +163 @@
 -			  gen("xor\tdx,dx");
 +			  gen("xor dx,dx");
-@@ -125 +157 @@
+@@ -125 +166 @@
 -				gen("cmp\tcx,ax");
 +				gen("cmp cx,ax");
-@@ -130,2 +162,2 @@
+@@ -130,2 +171,2 @@
 -			  lgen("%s\t%c%d", inst, lab);
 -			  gen("inc\tdx");
 +			  lgen("%s %s", inst, lab);
 +			  gen("inc dx");
-@@ -133 +165 @@
+@@ -133 +174 @@
 -			  gen("mov\tax,dx"); }
 +			  gen("mov ax,dx"); }
-@@ -149 +181 @@
+@@ -149 +190 @@
 -					gen("cmp\tcx,ax");
 +					gen("cmp cx,ax");
-@@ -154,2 +186,2 @@
+@@ -154,2 +195,2 @@
 -				  lgen("%s\t%c%d", i, lab);
 -				  lgen("%s\t%c%d", "jmp", n);
 +				  lgen("%s %s", i, lab);
 +				  lgen("%s %s", "jmp", n);
-@@ -168,21 +200,21 @@
+@@ -168,21 +209,21 @@
 -void cgneg(void)	{ gen("neg\tax"); }
 -void cgnot(void)	{ gen("not\tax"); }
 -void cglognot(void)	{ gen("neg\tax");
@@ -226,66 +238,66 @@
 +void cgbool(void)	{ gen("neg ax");
 +			  gen("sbb ax,ax");
 +			  gen("neg ax"); }
-@@ -191,3 +223,3 @@
+@@ -191,3 +232,3 @@
 -	if (strcmp(r, "bx")) sgen("%s\tbx,%s", "mov", r);
 -	ngen("%s\tcx,%d", "mov", v);
 -	sgen("%s\t[bx],cx", i, NULL);
 +	if (strcmp(r, "bx")) sgen("%s bx,%s", "mov", r);
 +	ngen("%s cx,%d", "mov", v);
 +	sgen("%s [bx],cx", i, NULL);
-@@ -197,2 +229,2 @@
+@@ -197,2 +238,2 @@
 -	ngen("%s\tcx,%d", "mov", v);
 -	ngen("%s\t[bp%+d],cx", i, a);
 +	ngen("%s cx,%d", "mov", v);
 +	ngen("%s [bp%+d],cx", i, a);
-@@ -202,2 +234,2 @@
+@@ -202,2 +243,2 @@
 -	ngen("%s\tcx,%d", "mov", v);
 -	lgen("%s\t%c%d,cx", i, a);
 +	ngen("%s cx,%d", "mov", v);
 +	lgen("%s [%s],cx", i, a);
-@@ -207,2 +239,2 @@
+@@ -207,2 +248,2 @@
 -	ngen("%s\tcx,%d", "mov", v);
 -	sgen("%s\t%s,cx", i, s);
 +	ngen("%s cx,%d", "mov", v);
 +	sgen("%s [%s],cx", i, s);
-@@ -212,3 +244,3 @@
+@@ -212,3 +253,3 @@
 -	if (strcmp(r, "bx")) sgen("%s\tbx,%s", "mov", r);
 -	ngen("%s\tcl,%d", "mov", v);
 -	sgen("%s\tbyte ptr [bx],cl", i, NULL);
 +	if (strcmp(r, "bx")) sgen("%s bx,%s", "mov", r);
 +	ngen("%s cl,%d", "mov", v);
 +	sgen("%s byte [bx],cl", i, NULL);
-@@ -218,2 +250,2 @@
+@@ -218,2 +259,2 @@
 -	ngen("%s\tcl,%d", "mov", v);
 -	ngen("%s\tbyte ptr [bp%+d],cl", i, v);
 +	ngen("%s cl,%d", "mov", v);
 +	ngen("%s byte [bp%+d],cl", i, a);
-@@ -223,2 +255,2 @@
+@@ -223,2 +264,2 @@
 -	ngen("%s\tcl,%d", "mov", v);
 -	lgen("%s\t%c%d,cl", i, a);
 +	ngen("%s cl,%d", "mov", v);
 +	lgen("%s [%s],cl", i, a);
-@@ -228,2 +260,2 @@
+@@ -228,2 +269,2 @@
 -	ngen("%s\tcl,%d", "mov", v);
 -	sgen("%s\t%s,cl", i, s);
 +	ngen("%s cl,%d", "mov", v);
 +	sgen("%s [%s],cl", i, s);
-@@ -232 +264 @@
+@@ -232 +273 @@
 -void cgldinc(void)	{ /*gen("mov\tbx,ax");*/ }
 +void cgldinc(void)	{ /*gen("mov bx,ax");*/ }
-@@ -261,2 +293,2 @@
+@@ -261,2 +302,2 @@
 -void cgincgb(char *s)	{ cgincglob("add", s, 1); }
 -void cgdecgb(char *s)	{ cgincglob("sub", s, 1); }
 +void cgincgb(char *s)	{ cgincbglob("add", s, 1); }
 +void cgdecgb(char *s)	{ cgincbglob("sub", s, 1); }
-@@ -266,3 +298,3 @@
+@@ -266,3 +307,3 @@
 -				  gen("or\tax,ax");
 -				  lgen("%s\t%c%d", how, lab);
 -				  lgen("%s\t%c%d", "jmp", n);
 +				  gen("or ax,ax");
 +				  lgen("%s %s", how, lab);
 +				  lgen("%s %s", "jmp", n);
-@@ -272,4 +304,4 @@
+@@ -272,4 +313,4 @@
 -void cgjump(int n)	{ lgen("%s\t%c%d", "jmp", n); }
 -void cgldswtch(int n)	{ lgen("%s\tsi,offset %c%d", "mov", n); }
 -void cgcalswtch(void)	{ gen("jmp\tswitch"); }
@@ -294,7 +306,7 @@
 +void cgldswtch(int n)	{ lgen("%s si,%s", "mov", n); }
 +void cgcalswtch(void)	{ gen("jmp switch"); }
 +void cgcase(int v, int l)	{ lgen2("dw %d,%s", v, l); }
-@@ -277,9 +309,9 @@
+@@ -277,9 +318,9 @@
 -void cgpopptr(void)	{ gen("pop\tbx"); }
 -void cgstorib(void)	{ ngen("%s\t[bx],al", "mov", 0); }
 -void cgstoriw(void)	{ ngen("%s\t[bx],ax", "mov", 0); }
@@ -313,7 +325,7 @@
 +void cgstorsw(int n)	{ lgen("%s [%s],ax", "mov", n); }
 +void cgstorgb(char *s)	{ sgen("%s [%s],al", "mov", s); }
 +void cgstorgw(char *s)	{ sgen("%s [%s],ax", "mov", s); }
-@@ -287,8 +319,20 @@
+@@ -287,8 +328,20 @@
 -void cginitlw(int v, int a)	{ cglit(v);
 -				  cgstorlw(a); }
 -void cgcall(char *s)	{ sgen("%s\t%s", "call", s); }
@@ -342,7 +354,7 @@
 +}
 +void cgentry(int frame)	{ lgen("%s %s,0", "enter", frame); }
 +void cgexit(void)	{ gen("leave");
-@@ -297,8 +341,16 @@
+@@ -297,8 +350,16 @@
 -void cgdefb(int v)	{ ngen("%s\t%d", "db", v); }
 -void cgdefw(int v)	{ ngen("%s\t%d", "dw", v); }
 -void cgdefp(int v)	{ ngen("%s\t%d", "dw", v); }
@@ -403,7 +415,7 @@
 -#define POOLSIZE	16384
 -#define NODEPOOLSZ	4096	/* ints */
 +#ifdef SUBC_SELF_HOST
-+#define NSYMBOLS 640
++#define NSYMBOLS 656
 +#define POOLSIZE 10240
 +#define NODEPOOLSZ 2048 /* ints */
 +#else
@@ -411,7 +423,11 @@
 +#define POOLSIZE 4096
 +#define NODEPOOLSZ 768 /* ints */
 +#endif
-@@ -101,7 +105,0 @@
+@@ -90 +95,2 @@
+-	CTYPE
++	CTYPE,
++	CLABEL
+@@ -101,7 +106,0 @@
 -/* debug options */
 -enum {
 -	D_LSYM = 1,
@@ -419,9 +435,9 @@
 -	D_STAT = 4
 -};
 -
-@@ -170 +168 @@
+@@ -170 +169 @@
 -	P_IFNDEF, P_INCLUDE, P_LINE, P_PRAGMA, P_UNDEF
-+	P_IFNDEF, P_INCLUDE, P_LINE, P_PRAGMA, P_UNDEF, UNSIGNED
++	UNSIGNED, GOTO, P_IFNDEF, P_INCLUDE, P_LINE, P_PRAGMA, P_UNDEF
 --- a/decl.c
 +++ b/decl.c
 @@ -63 +63 @@
@@ -1004,16 +1020,18 @@
 -	cgentry();
 +	clear(1);
 +	cgentry(frame);
-@@ -584,3 +649 @@
+@@ -573,0 +639 @@
++	clear(0);
+@@ -584,3 +650 @@
 -void genlocinit(void) {
 -	int	i;
 -
 +void genframe(int frame, int bytes) {
-@@ -588,2 +651 @@
+@@ -588,2 +652 @@
 -	for (i=0; i<Nli; i++)
 -		cginitlw(LIval[i], LIaddr[i]);
 +	ngen("%s equ %d", labname(frame), bytes);
-@@ -626,6 +688,2 @@
+@@ -626,6 +689,2 @@
 -	for (i=1; i<len-1; i++) {
 -		if (isalnum(s[i]))
 -			cgdefc(s[i]);
@@ -1464,17 +1482,21 @@
 +			if (!strcmp(s, "#elif")) return P_ELIF;
 @@ -212,0 +273 @@
 +			if (!strcmp(s, "#if")) return P_IF;
-@@ -269,0 +331 @@
+@@ -250,0 +312,3 @@
++	case 'g':
++		if (!strcmp(s, "goto")) return GOTO;
++		break;
+@@ -269,0 +334 @@
 +		if (!strcmp(s, "unsigned")) return UNSIGNED;
-@@ -282,2 +344 @@
+@@ -282,2 +347 @@
 -static int macro(char *name) {
 -	int	y;
 +static int macro_line;
-@@ -284,0 +346,3 @@
+@@ -284,0 +349,3 @@
 +static int macro(char *name, int line) {
 +	int	y, length;
 +
-@@ -288,2 +352,18 @@
+@@ -288,2 +355,18 @@
 -	playmac(Mtext[y]);
 -	return 1;
 +	if (Mtext[y]) {
@@ -1495,12 +1517,12 @@
 +	Text[length + 2] = 0;
 +	Value = length + 2;
 +	return STRLIT;
-@@ -293 +373 @@
+@@ -293 +376 @@
 -	int	c, t;
 +	int	c, t, line;
-@@ -304,0 +385 @@
+@@ -304,0 +388 @@
 +		line = Mp ? macro_line : Line;
-@@ -496 +577,6 @@
+@@ -496 +580,6 @@
 -			scanident(next(), &Text[1], TEXTLEN-1);
 +			do c = next(); while (' ' == c || '\t' == c);
 +			if ('\n' == c || EOF == c) {
@@ -1508,7 +1530,7 @@
 +				return P_NULL;
 +			}
 +			scanident(c, &Text[1], TEXTLEN-1);
-@@ -519,4 +605,7 @@
+@@ -519,4 +608,7 @@
 -				Value = scanident(c, Text, TEXTLEN);
 -				if (Expandmac && macro(Text))
 -					break;
@@ -1520,13 +1542,13 @@
 +					if (t) return t;
 +				}
 +				if (!Pp_line && (t = keyword(Text)) != 0)
-@@ -535 +624 @@
+@@ -535 +627 @@
 -	int	t;
 +	int t, want_char = 0;
-@@ -537 +626 @@
+@@ -537 +629 @@
 -	do {
 +	for (;;) {
-@@ -541 +630,6 @@
+@@ -541 +633,6 @@
 -	} while (frozen(1));
 +		if (frozen(1)) continue;
 +		if (t != UNSIGNED || !Expandmac || Preprocess || want_char) break;
@@ -1534,7 +1556,7 @@
 +	}
 +	if (want_char && t != CHAR)
 +		error("expected char after unsigned", NULL);
-@@ -546,0 +641,10 @@
+@@ -546,0 +644,10 @@
 +int scan_condition(int expand) {
 +	int old, token;
 +
@@ -1547,16 +1569,91 @@
 +
 --- a/stmt.c
 +++ b/stmt.c
-@@ -170,2 +169,0 @@
+@@ -11,0 +12,51 @@
++/* A function's labels share local storage, with an independent namespace.
++ * Vals holds the generated label and Sizes records whether it was defined.
++ */
++static int function_label(char *name) {
++	int i;
++
++	for (i = Locs; i < NSYMBOLS; i++)
++		if (Stcls[i] == CLABEL && !strcmp(name, Names[i]))
++			return i;
++	return addloc(name, 0, 0, CLABEL, 0, label(), 0);
++}
++
++static int label_prefix(void) {
++	char name[NAMELEN+1];
++	int value, symbol;
++
++	copyname(name, Text);
++	value = Value;
++	Token = scan();
++	if (Token != COLON) {
++		reject();
++		Token = IDENT;
++		Value = value;
++		strcpy(Text, name);
++		return 0;
++	}
++	symbol = function_label(name);
++	if (Sizes[symbol])
++		error("duplicate label: %s", name);
++	else {
++		Sizes[symbol] = 1;
++		genlab(Vals[symbol]);
++	}
++	Token = scan();
++	return 1;
++}
++
++static void goto_stmt(void) {
++	int symbol;
++
++	Token = scan();
++	if (Token == IDENT) {
++		symbol = function_label(Text);
++		genjump(Vals[symbol]);
++		Token = scan();
++	}
++	else
++		error("expected label name after 'goto'", NULL);
++	semi();
++}
++
+@@ -22,0 +74,2 @@
++	int i;
++
+@@ -27,0 +81,5 @@
++	if (!lbr) {
++		for (i = Locs; i < NSYMBOLS; i++)
++			if (Stcls[i] == CLABEL && !Sizes[i])
++				error("undefined label: %s", Names[i]);
++	}
+@@ -170,2 +227,0 @@
 -	int	lv[LV];
 -
-@@ -174,3 +172 @@
+@@ -174,3 +230 @@
 -		expr(lv, 1);
 -		if (!typematch(lv[LVPRIM], Prims[Thisfn]))
 -			error("incompatible type in 'return'", NULL);
 +		returnexpr(Prims[Thisfn]);
+@@ -211,0 +266,2 @@
++		while (Token == IDENT && label_prefix())
++			;
+@@ -303,0 +360,2 @@
++ *	| goto_stmt
++ *	| IDENT : stmt
+@@ -314,0 +373,2 @@
++	while (Token == IDENT && label_prefix())
++		;
+@@ -320,0 +381 @@
++	case GOTO:	goto_stmt(); break;
 --- a/sym.c
 +++ b/sym.c
+@@ -27 +27 @@
+-		if (	Stcls[i] != CMEMBER &&
++		if (	Stcls[i] != CMEMBER && Stcls[i] != CLABEL &&
 @@ -101 +101 @@
 - #define PTR_INT_CAST	(int) (long)
 + #define PTR_INT_CAST	(size_t)
@@ -1569,7 +1666,7 @@
 -	Stcls[y] = scls;
 @@ -283 +283 @@
 -	if (findloc(name))
-+	if (*name && findloc(name))
++	if (scls != CLABEL && *name && findloc(name))
 @@ -287 +287 @@
 -	Names[y] = locname(name);
 +	Names[y] = *name ? locname(name) : "";
@@ -1638,6 +1735,12 @@
 -	}
 --- a/tree.c
 +++ b/tree.c
-@@ -331 +331 @@
+@@ -206 +206,4 @@
+-	emittree1(a->right);
++	if (a->right && OP_LIT == a->right->op)
++		genpushlit(a->right->args[0]);
++	else
++		emittree1(a->right);
+@@ -331 +334 @@
 -			gencall(a->args[0]);
 +			gencall(a->args[0], a->args[1]);

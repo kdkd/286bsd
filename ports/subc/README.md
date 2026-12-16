@@ -57,6 +57,8 @@ returned from a pointer-valued function, or passed as a pointer argument
 to a function with a prototype.
 Function prototypes can omit parameter names. Function definitions
 require names for their parameters.
+`goto` can jump forward or backward to a label within the same function.
+Label names are separate from local variable names.
 `sizeof` accepts unary operands without parentheses, including
 `sizeof buffer` and `sizeof *pointer`. It includes the terminator in
 string literal sizes and does not evaluate the operand at runtime.

@@ -220,6 +220,44 @@ const optionSources = {
     'int sample(int *value) { return *value; }',
   ],
   'options/prototype-definition.c': ['int missing(int) { return 0; }'],
+  'options/labels.c': [
+    'static int identity(int value) {',
+    '    goto finish;',
+    '    value = 0;',
+    'finish:',
+    '    return value;',
+    '}',
+    'static int check_args(int a, int b, int c, int d, int e) {',
+    '    return a == 127 && b == -128 && c == 128 && d == -129 && e == -1;',
+    '}',
+    'int main(void) {',
+    '    int sum = 0, visits = 0;',
+    '    if (!check_args(127, -128, identity(128), -129, 0xffff)) return 3;',
+    '    goto start;',
+    '    sum = -1;',
+    'start:',
+    'again: {',
+    '    sum += 9;',
+    '    ++visits;',
+    '    if (visits < 4) goto again;',
+    '}',
+    '    if (sum == 36) goto from_switch;',
+    '    return 1;',
+    '    switch (visits) {',
+    '    from_switch:',
+    '    case 4: goto sum;',
+    '    default: return 2;',
+    '    }',
+    'sum:',
+    'finish:',
+    '    return identity(sum + 6);',
+    '}',
+  ],
+  'options/label-duplicate.c': ['int f(void) { retry: { retry: return 0; } }'],
+  'options/label-missing.c': [
+    'int other(void) { retry: return 0; }',
+    'int f(void) { goto retry; }',
+  ],
 };
 const input = join(scratch, 'options-input');
 for (const [path, lines] of Object.entries(optionSources)) {
@@ -275,6 +313,10 @@ const commands = [
   'as -O -b -o prototype prototype.s', './prototype; test "$?" -eq 42',
   './subc.new options/prototype-mismatch.c > rejected.s; test "$?" -eq 1',
   './subc.new options/prototype-definition.c > rejected.s; test "$?" -eq 1',
+  './subc.new options/labels.c > labels.s',
+  'as -O -b -o labels labels.s', './labels; test "$?" -eq 42',
+  './subc.new options/label-duplicate.c > rejected.s; test "$?" -eq 1',
+  './subc.new options/label-missing.c > rejected.s; test "$?" -eq 1',
 ];
 const log = execFileSync(process.execPath, [
   'tools/at-probe.mjs', '--cf-image', disk, '--ram', '8M', '--command-wait', '240',
@@ -293,6 +335,8 @@ assert.match(log, /lvalue expected in assignment/);
 assert.match(log, /cannot compute sizeof object/);
 assert.match(log, /declaration does not match prior prototype: sample/);
 assert.match(log, /parameter name required in definition of: missing/);
+assert.match(log, /duplicate label: retry/);
+assert.match(log, /undefined label: retry/);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);
 console.log('The rebuilt compiler used ordered include paths, command-line definitions and conditional directives.');
 console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');
@@ -302,3 +346,4 @@ console.log('Backslash continuations joined LF and CRLF source before tokenizati
 console.log('Casts through typedefs load values at their original widths and narrow byte results.');
 console.log('sizeof handles arrays, string literals and unary operands without evaluating them.');
 console.log('Prototypes accept unnamed parameters and check later function definitions.');
+console.log('Goto handles forward and backward jumps, and labels are local to their function.');
