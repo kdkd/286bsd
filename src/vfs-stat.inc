@@ -71,33 +71,34 @@ proc_fstat:
 .file:
     call vfs_descriptor
     jc .invalid
+    mov al, [ss:di]
 %ifdef CF_COMMAND_OVERLAYS
     test byte [ss:di+VFS_MODE], VFS_MODE_PIPE
     jnz .fifo
-    cmp byte [ss:di], VFS_DIRECTORY
+    cmp al, VFS_DIRECTORY
     je vfs_stat_directory
-    cmp byte [ss:di], VFS_PIPE
+    cmp al, VFS_PIPE
     je vfs_stat_fifo
-    cmp byte [ss:di], VFS_TTY
+    cmp al, VFS_TTY
     je vfs_stat_character
 %endif
-    cmp byte [ss:di], VFS_NULL
+    cmp al, VFS_NULL
     je vfs_stat_character
 %ifdef CF_NATIVE_SOCKETS
-    cmp byte [ss:di], VFS_UDP
+    cmp al, VFS_UDP
     je vfs_stat_socket
-    cmp byte [ss:di], VFS_TCP
+    cmp al, VFS_TCP
     je vfs_stat_socket
-    cmp byte [ss:di], VFS_TCP_LISTENER
+    cmp al, VFS_TCP_LISTENER
     je vfs_stat_socket
 %endif
-    cmp byte [ss:di], VFS_SPOOL
+    cmp al, VFS_SPOOL
     je .spool
-    cmp byte [ss:di], VFS_RAM
+    cmp al, VFS_RAM
     je .ram
     mov cx, [ss:di+VFS_SIZE]
     mov si, [ss:di+VFS_SIZE_HIGH]
-    cmp byte [ss:di], VFS_FAT
+    cmp al, VFS_FAT
     je vfs_stat_fat_file
     jmp vfs_stat_file
 .spool:
