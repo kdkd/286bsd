@@ -65,6 +65,9 @@ over serial and returned status 130. A separate Telnet check stopped an
 assembler pass while a second guest session remained usable.
 The follow-up build from `84bf82e6` also reported the active
 `make buildworld` command and CPU time when Ctrl-T was pressed over serial.
+The build from `f3df1773` preserved writable CF state during installation
+and ran the bundled SubC sample on the same AT. A native `execv` test
+accepted 320 bytes of arguments and returned an error for 321 bytes.
 
 ## Compile on the AT and serve a page
 

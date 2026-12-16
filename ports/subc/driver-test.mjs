@@ -90,13 +90,21 @@ try {
   assert.match(configure, /checking whether we are using GNU C\.\.\. no/);
   assert.match(configure, /updating cache \.\/config\.cache/);
   await status(0);
+  const reconfigure = await command('/usr/bin/ash ./configure --prefix=/usr/local');
+  assert.match(reconfigure, /loading cache \.\/config\.cache/);
+  assert.match(reconfigure, /checking size of int\.\.\. \(cached\) 2/);
+  await status(0);
   await command('make');
   await status(0);
-  assert.match(await command('./buildhello'), /Configured value 286\r\nConfigured C sizes: int 2, char \* 2/);
+  await command('make DESTDIR=/usr/autoconf-stage install');
   await status(0);
+  for (const program of ['./buildhello', '/usr/autoconf-stage/usr/local/bin/buildhello']) {
+    assert.match(await command(program), /Configured value 286\r\nConfigured C sizes: int 2, char \* 2/);
+    await status(0);
+  }
 } finally {
   guest.kill();
   await closed;
 }
 
-console.log('Passed: Ash can invoke cc, preserves an executable on a failed build, and runs the Autoconf 2.13 example.');
+console.log('Passed: Ash compiles and preserves executables, then configures, builds, and stages the Autoconf 2.13 example.');
