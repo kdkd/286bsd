@@ -8253,6 +8253,7 @@ async function checkForScripts(serial) {
   const loops = [
     ['busy-loop.sh', 'echo loop-ready\nfor step in first second; do\nwhile true; do\ntrue\ndone\ndone\n'],
     ['sleep-loop.sh', 'echo loop-ready\nwhile sleep 15; do\necho skipped\ndone\n'],
+    ['linear.sh', 'echo loop-ready\n' + 'true\n'.repeat(8000)],
   ];
   writeFileSync(input, 'true\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'loop-child.sh', input]);
@@ -8305,7 +8306,7 @@ async function checkForScripts(serial) {
   console.log('Passed: break and continue skip one or several loop tails across nested shell blocks.');
   console.log('Passed: while and until re-evaluate conditions, rewind across disk blocks, and keep the last body status.');
   console.log('Passed: inline do bodies replay from disk, and commands after done run once.');
-  console.log('Passed: Ctrl-C interrupts busy and sleeping shell loops, and a finished loop preserves typeahead.');
+  console.log('Passed: Ctrl-C interrupts straight-line scripts and busy or sleeping shell loops, and a finished loop preserves typeahead.');
 }
 
 async function checkWideAssembler(serial) {

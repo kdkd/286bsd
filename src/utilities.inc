@@ -127,12 +127,9 @@ cmd_shell:
 .spool_step:
     push ax
 %ifdef CF_COMMAND_OVERLAYS
-    cmp word [U(script_loop_next)], 0
-    je .spool_line
     sys SYS_TTY_BREAK
     cmp al, 3
     je .spool_interrupt
-.spool_line:
     mov si, [U(script_inline_next)]
     test si, si
     jz .spool_physical
