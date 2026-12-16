@@ -235,10 +235,11 @@ source archive, with the CC0 notice. Archive SHA-256
 and a native compiler driver at `/usr/bin/cc`. Boot it with extended
 memory, mount the sources with `srcmount`, and run `ash -i`. The driver
 accepts one C source file, with `-E` for preprocessing, `-c` for object
-output, and `-D`, `-I`, and `-o` options.
+output, and `-D`, `-I`, and `-o` options. Options can appear before or
+after the source file.
 
 ```sh
-cc -o demo /usr/src/ports/subc/sample.c
+cc /usr/src/ports/subc/sample.c -o demo
 ./demo
 ```
 

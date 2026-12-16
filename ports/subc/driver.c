@@ -41,11 +41,13 @@ int main(int argc, char **argv)
     static const char object[] = "; 286BSD SubC object 1\n";
     static const char temp_output[] = ".cc-out.XXXXXX";
     static const char temp_assembly[] = ".cc-asm.XXXXXX";
-    const char *source, *output = NULL, *leaf, *slash;
+    const char *source = NULL, *output = NULL, *leaf, *slash;
+    const char *argument, *value;
     char default_object[64], assembly[96], target[96], definitions[160];
     char source_path[PATH_MAX], output_path[PATH_MAX];
     char *subc[16], *assembler[8];
-    int option, last = 1, mode = 0, fd = -1, result = 1;
+    int index, option, operands_only = 0;
+    int last = 1, mode = 0, fd = -1, result = 1;
     int has_target = 0, has_assembly = 0;
     size_t length, used = 0;
 
@@ -54,34 +56,47 @@ int main(int argc, char **argv)
         puts("cc (286BSD SubC and mininasm)");
         return 0;
     }
-    while ((option = getopt(argc, argv, "cEo:D:I:")) != -1) {
-        switch (option) {
-        case 'c':
-        case 'E':
-            if (mode && mode != option) goto usage;
-            mode = option;
-            break;
-        case 'o':
-            if (output) goto usage;
-            output = optarg;
-            break;
-        case 'D':
-        case 'I':
-            length = strlen(optarg);
+    for (index = 1; index < argc; index++) {
+        argument = argv[index];
+        if (operands_only || argument[0] != '-' || !argument[1]) {
+            if (source) goto usage;
+            source = argument;
+            continue;
+        }
+        if (!strcmp(argument, "--")) {
+            operands_only = 1;
+            continue;
+        }
+        for (argument++; *argument; argument++) {
+            option = *argument;
+            if (option == 'c' || option == 'E') {
+                if (mode && mode != option) goto usage;
+                mode = option;
+                continue;
+            }
+            if (option != 'o' && option != 'D' && option != 'I') goto usage;
+            value = argument + 1;
+            if (!*value) {
+                if (++index == argc) goto usage;
+                value = argv[index];
+            }
+            if (option == 'o') {
+                if (output) goto usage;
+                output = value;
+                break;
+            }
+            length = strlen(value);
             if (!length || last >= 12 || length + 3 > sizeof(definitions) - used)
                 goto usage;
             subc[last++] = definitions + used;
             definitions[used++] = '-';
             definitions[used++] = (char)option;
-            memcpy(definitions + used, optarg, length + 1);
+            memcpy(definitions + used, value, length + 1);
             used += length + 1;
             break;
-        default:
-            goto usage;
         }
     }
-    if (argc - optind != 1) goto usage;
-    source = argv[optind];
+    if (!source) goto usage;
     leaf = strrchr(source, '/');
     leaf = leaf ? leaf + 1 : source;
     length = strlen(leaf);
