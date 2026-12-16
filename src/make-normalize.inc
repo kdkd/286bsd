@@ -1,21 +1,20 @@
-%define MAKE_SOURCE_BYTES (MAKE_MANIFEST_MAX+1)
-%define MAKE_SOURCE_FRAME (MAKE_SOURCE_BYTES+FILE_NAME)
-%define MAKE_INCLUDE_DEPTH 3
+%define MAKE_SOURCE_DIR 2
+%define MAKE_SOURCE_DATA (MAKE_SOURCE_DIR+FILE_NAME)
 %define MAKE_INCLUDE_COUNT 8
 %define MAKE_JOIN_BYTES (2*FILE_NAME)
 %define MAKE_PATH_SHIFT 3
 %define MAKE_PATH_BYTES (1 << MAKE_PATH_SHIFT)
+%define MAKE_SOURCE_TRAILER (LINE_MAX+1+MAKE_JOIN_BYTES+2*MAKE_PATH_BYTES)
 %define MAKE_LINE_TEXT 1
 %define MAKE_LINE_COMMENT 2
 %assign MAKE_LINE_ESCAPE 3
 %assign MAKE_LINE_VERBATIM 4
 
-make_include_line equ cc_source+(MAKE_INCLUDE_DEPTH+1)*MAKE_SOURCE_FRAME
+make_include_line equ cc_source+CC_SOURCE_MAX+1-MAKE_SOURCE_TRAILER
 make_include_path equ make_include_line+LINE_MAX+1
 make_search_paths equ make_include_path+MAKE_JOIN_BYTES
 make_system_paths equ make_search_paths+MAKE_PATH_BYTES
-%assign MAKE_SOURCE_FRAMES ((MAKE_INCLUDE_DEPTH+1)*MAKE_SOURCE_FRAME)
-%if MAKE_SOURCE_FRAMES+LINE_MAX+1+MAKE_JOIN_BYTES+2*MAKE_PATH_BYTES > CC_SOURCE_MAX+1
+%if CC_SOURCE_MAX+1-MAKE_SOURCE_TRAILER <= (MAKE_SOURCE_DATA+1)*(MAKE_INCLUDE_COUNT+1)
     %error Make include frames exceed the compiler workspace
 %endif
 
@@ -535,33 +534,46 @@ make_name_end:
     stc
     ret
 
-; Each frame stores one file and the directory from which it was read.
+; Pack the open files into compiler scratch. Each frame starts with the
+; next free offset and the canonical directory of its file.
 make_read_manifest:
+    mov cx, U(make_include_line)-MAKE_SOURCE_DATA-1
+    sub cx, bp
+    jbe .full
     call resolve_path
     jc .bad
-    lea di, [bp+MAKE_SOURCE_BYTES]
+    lea di, [bp+MAKE_SOURCE_DIR]
     mov bx, di
     call copy_string
     mov si, bx
-    mov di, bp
-    mov cx, MAKE_MANIFEST_MAX
+    lea di, [bp+MAKE_SOURCE_DATA]
     push bp
+    push cx
     push si
     push di
+    cmp cx, MAKE_MANIFEST_MAX
+    jbe .input
+    mov cx, MAKE_MANIFEST_MAX
+.input:
     call read_small_file
     pop dx
     pop si
+    pop cx
     jnc .read
     jz .read
     mov di, dx
+    add cx, di
     call make_compact_manifest
 .read:
     pop bp
     jc .bad
     mov cx, di
-    sub cx, bp
+    lea si, [bp+MAKE_SOURCE_DATA]
+    sub cx, si
     mov byte [di], 0
-    lea di, [bp+MAKE_SOURCE_BYTES]
+    inc di
+    mov [bp], di
+    lea di, [bp+MAKE_SOURCE_DIR]
     mov bx, di
 .directory:
     mov al, [di]
@@ -581,7 +593,6 @@ make_read_manifest:
     mov [U(make_condition_depth)], ax
     mov [U(make_condition_disabled)], ax
     mov [U(make_condition_arms)], ax
-    mov si, bp
 .next:
     call next_text_line
     jc .done
@@ -592,6 +603,8 @@ make_read_manifest:
     pop si
     jnc .next
     jmp .restore_conditions
+.full:
+    inc byte [U(make_manifest_full)]
 .bad:
     stc
     ret
@@ -608,10 +621,11 @@ make_read_manifest:
 ; recipe and directive text for their own parsers.
 make_compact_manifest:
     push di
+    push cx
     call stream_open
+    pop bp
     pop di
     jc .done
-    lea bp, [di+MAKE_MANIFEST_MAX]
     xor bx, bx
     xor dx, dx
 .chunk:
@@ -704,7 +718,7 @@ make_compact_manifest:
     jnz .byte
     jmp .chunk
 .space:
-    cmp dx, MAKE_MANIFEST_MAX
+    cmp dx, CC_SOURCE_MAX
     ja .next
     inc dx
     jmp .next
@@ -837,7 +851,7 @@ make_manifest_line:
     je .exact
     cmp byte [U(make_include_style)], 0
     jne .system
-    lea si, [bp+MAKE_SOURCE_BYTES]
+    lea si, [bp+MAKE_SOURCE_DIR]
     call make_join_include
     jnc .read
     call make_find_search
@@ -855,11 +869,9 @@ make_manifest_line:
 .read:
     cmp byte [U(make_includes)], MAKE_INCLUDE_COUNT
     jae .bad
-    cmp bp, U(cc_source)+MAKE_INCLUDE_DEPTH*MAKE_SOURCE_FRAME
-    jae .bad
     inc byte [U(make_includes)]
     push bp
-    add bp, MAKE_SOURCE_FRAME
+    mov bp, [bp]
     call make_read_manifest
     pop bp
     jc .bad

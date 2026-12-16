@@ -7531,6 +7531,9 @@ async function checkMakeIncludes(serial) {
   const recipe = '\nboundary:\n\t@echo manifest at limit\n';
   const atLimit = '#'.padEnd(1271 - recipe.length, '=') + recipe;
   const assignmentAtLimit = 'SPARE='.padEnd(1271 - recipe.length, 'x') + recipe;
+  const inactive = '.if 0 == 1\n' + 'UNUSED=conditional text\n'.repeat(80) + '.endif\n';
+  const inlineComment = count => 'VALUE=ready \\# literal #' + ' ignored'.repeat(count) + '\n' +
+    '.include "mk #.part"\nall:\n\t@echo $(VALUE) $(INCLUDED) # kept in recipe\n';
   const files = [
     ['mk-project', 'VALUE=-DMAKE_TEST=1\nFLAGS_DIR=cfg\nFLAGS_FILE?=shared flags.mk\n' +
       '.include "${FLAGS_DIR}/$(FLAGS_FILE)" # local settings\n' +
@@ -7562,8 +7565,14 @@ async function checkMakeIncludes(serial) {
       'RESULT=ready \\\n # end of assignment\nRESULT+=now\n' +
       'all:\n\t@echo $(RESULT) # recipe comment\n'],
     ['mk-padded', '# 286BSD make fragment used to test the total manifest length\n'.repeat(13)],
-    ['mk-inline-comments', 'VALUE=ready \\# literal #' + ' ignored'.repeat(256) + '\n' +
-      '.include "mk #.part"\nall:\n\t@echo $(VALUE) $(INCLUDED) # kept in recipe\n'],
+    ['mk-inline-comments', inlineComment(256)],
+    ['mk-inline-large', inlineComment(900)],
+    ['mk-large-source', inactive + '.include "mk-large-include"\n' +
+      'all:\n\t@echo large input $(FRAGMENT)\n'],
+    ['mk-large-include', inactive + 'FRAGMENT=read\n'],
+    ['mk-frame-limit', '.if 0 == 1\n' + 'IGNORE=0\n'.repeat(665) + '.endif\n.include "mk-defaults"\n'],
+    ...Array.from({ length: 9 }, (_, index) => ['mk-depth-' + index,
+      index < 8 ? '.include "mk-depth-' + (index + 1) + '"\n' : 'DEPTH=eight\n']),
     ['mk #.part', 'INCLUDED=yes\n'],
     ['mk-at-limit', atLimit],
     ['mk-cli-limit', assignmentAtLimit],
@@ -7595,8 +7604,14 @@ async function checkMakeIncludes(serial) {
     await command('make -f /spool/mk-comment-over-limit', '\r\nmanifest at limit\r\n');
     const preview = await command('make -f /spool/mk-comment-fragments -n', ' # recipe comment');
     assert.match(preview, /\r\necho ready +now # recipe comment\r\n/);
-    const compact = await command('make -f /spool/mk-inline-comments -n', 'kept in recipe');
-    assert.match(compact, /\r\necho ready # literal +yes # kept in recipe\r\n/);
+    for (const input of ['mk-inline-comments', 'mk-inline-large']) {
+      const compact = await command('make -f /spool/' + input + ' -n', 'kept in recipe');
+      assert.match(compact, /\r\necho ready # literal +yes # kept in recipe\r\n/);
+    }
+    await command('make -f /spool/mk-large-source', '\r\nlarge input read\r\n');
+    await command('make -f /spool/mk-depth-0 -v DEPTH', '\r\neight\r\n');
+    await command('make -f /spool/mk-frame-limit', 'make: manifest too large');
+    await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/mk-cli-limit VALUE=overflow', 'make: manifest too large');
     await command('echo $?', '\r\n1\r\n');
     await command('make -f /spool/mk-cli-limit', '\r\nmanifest at limit\r\n');

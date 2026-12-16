@@ -130,8 +130,8 @@ LIMITS
     When a file exceeds the read buffer, make skips full-line comments
     and unquoted, unescaped comments on rules and assignments. Recipe
     and directive lines retain their text.
-    Up to eight includes can be read, with at most three nested below
-    the main Makefile.
+    Up to eight includes can be read. Nested files share about 6 KiB
+    of input space. Disabled conditional lines use only input space.
     Recursive make shares the terminal's saved script frames. The number
     of available levels depends on the size of the active makefiles.
 
