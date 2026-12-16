@@ -451,6 +451,10 @@ Build it with the [IA-16 cross-toolchain](ia16.md#use-the-dos-toolchain-from-mac
 After the DOS launch, run `srcmount` and `ash -i` to use the standalone
 compiler.
 
+`make release-xtide DOS_SPLIT_TOOLCHAIN=1` includes that toolchain and
+the packaged server tools in the same server image. The archive filename
+ends in `-toolchain.zip`.
+
 [Build SubC and its sources](../ports/subc/README.md#rebuild-the-compiler-inside-286bsd)
 [Rebuild and install the server](server-rebuild.md)
 

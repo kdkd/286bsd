@@ -21,7 +21,8 @@ const serverOutput = args.length === 2 && args[0] === '--server' ? resolve(args[
 assert.ok(!args.length || serverOutput || xtideRelease,
   'Usage: node tools/release.mjs [--server NEW-IMAGE | --xtide]');
 const serverOnly = serverOutput || xtideRelease;
-const xtideSubc = xtideRelease && process.env.DOS_SPLIT_SUBC === '1';
+const xtideToolchain = xtideRelease && process.env.DOS_SPLIT_TOOLCHAIN === '1';
+const xtideSubc = xtideToolchain || (xtideRelease && process.env.DOS_SPLIT_SUBC === '1');
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'expr-match', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
@@ -42,7 +43,8 @@ assert.ok(version, 'Could not read the release version from src/abi.inc');
 assert.equal(readFileSync('README.md', 'utf8').split('\n')[0], '# 286BSD ' + version);
 const nicSuffix = ne2kBase === '0x300' ? '' : '-ne' + ne2kBase.slice(2);
 const serverImage = ne2kBase === '0x300' ? 'cf-server.img' : 'cf-server-ne' + ne2kBase + '.img';
-const variant = xtideRelease ? '-xtide' + nicSuffix + (xtideSubc ? '-subc' : '') : nicSuffix;
+const toolchainSuffix = xtideToolchain ? '-toolchain' : xtideSubc ? '-subc' : '';
+const variant = xtideRelease ? '-xtide' + nicSuffix + toolchainSuffix : nicSuffix;
 const output = serverOutput ?? resolve('build', `286BSD-${version}${variant}.zip`);
 assert.ok(!existsSync(output), `Output already exists at ${output}`);
 mkdirSync('build', { recursive: true });
@@ -143,6 +145,7 @@ function writeXtideRelease(server, workstation) {
   const serverTarget = xtideSubc ? 'dos-cf-split-xtide' : 'dos-cf-xtide';
   const serverArgs = ['DISK=' + disk, 'XTIDE_NE2K_BASE=' + ne2kBase];
   if (xtideSubc) serverArgs.push('DOS_SPLIT_SUBC=1', 'DOS_SPLIT_DIR=' + bundle);
+  if (xtideToolchain) serverArgs.push('DOS_SPLIT_TOOLCHAIN=1');
   run(make, [serverTarget, ...serverArgs], process.cwd(), imageEnvironment(server.programs));
   transferInstalledState(disk, server.seed, server.installed, 'build/shell-cf-split.bin');
   if (!xtideSubc) cpSync('build/xtide/286NET.COM', join(bundle, '286NET.COM'));

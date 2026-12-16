@@ -73,8 +73,8 @@ loopback.
 
 With at least 1,920 KiB of extended RAM, add `DOS_SPLIT_SUBC=1` to
 `make release-xtide` to include SubC and its rebuild sources.
-For a two-file launcher with Ash and the standalone compiler driver,
-run `make dos-cf-split-xtide DOS_SPLIT_TOOLCHAIN=1`.
+Use `DOS_SPLIT_TOOLCHAIN=1` with the IA-16 cross-toolchain to add Ash
+and the standalone compiler driver to the XTIDE release.
 
 See the installation guide and the serial, VGA, and Telnet walkthrough.
 [FreeDOS and CF instructions](docs/dos-cf.md)
