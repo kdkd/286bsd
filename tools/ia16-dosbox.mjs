@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const compilerDir = 'DEVEL/I16GNU/BIN';
 const gccRuntimeDir = 'DEVEL/I16GNU/LIB/GCC/IA16-ELF/6';
@@ -32,6 +32,31 @@ function mount(drive, path) {
   return `mount ${drive} "${path}"`;
 }
 
+function mountLayoutIncludes(args, project) {
+  const mounts = new Map();
+  const drives = 'EFGHIJKLMNOQRSTUVWXYZ';
+
+  function includePath(path) {
+    if (/^[a-z]:/i.test(path)) return path;
+    const include = resolve(project, path);
+    const layout = dirname(include);
+    if (basename(include) !== 'include' || relative(project, layout).split(sep)[0] === '..' ||
+        !existsSync(join(layout, '286bsd.ld')) || !existsSync(join(include, 'sys', 'syslimits.h'))) return path;
+    if (!mounts.has(layout) && mounts.size < drives.length) {
+      mounts.set(layout, drives[mounts.size]);
+    }
+    const drive = mounts.get(layout);
+    return drive ? drive + ':/include' : path;
+  }
+
+  const options = args.map((arg, index) => {
+    if (args[index - 1] === '-I') return includePath(arg);
+    if (arg.startsWith('-I') && arg.length > 2) return '-I' + includePath(arg.slice(2));
+    return arg;
+  });
+  return { options, mounts: [...mounts].map(([path, drive]) => mount(drive, path)) };
+}
+
 function run(name, args) {
   const executable = executables.get(name);
   if (!executable || args.length === 0) throw new Error('Usage: node tools/ia16-dosbox.mjs gcc|ld ARG ...');
@@ -43,6 +68,10 @@ function run(name, args) {
   }
 
   const project = realpathSync(process.cwd());
+  // DJGPP can lose nested long paths while probing the generated ABI headers.
+  // Mount the generated layout separately and keep other include paths intact.
+  const include = name === 'gcc' ? mountLayoutIncludes(args, project) : { options: args, mounts: [] };
+  args = include.options;
   const work = mkdtempSync(join(tmpdir(), '286-ia16-dosbox-'));
   try {
     const serial = join(work, 'serial.log');
@@ -74,7 +103,8 @@ function run(name, args) {
       '-defaultconf', '-nogui', '-nomenu', '-fastlaunch', '-set', 'lfn=true',
       '-set', 'cputype=486', '-set', 'core=normal', '-set', 'memsize=64',
       '-set', `serial1=file file:${serial}`, '-c', mount('c', compilerDrive), '-c', mount('p', project),
-      '-c', mount('d', work), '-c', 'd:', '-c', 'run.bat', '-time-limit', '180',
+      '-c', mount('d', work), ...include.mounts.flatMap(command => ['-c', command]),
+      '-c', 'd:', '-c', 'run.bat', '-time-limit', '180',
     ], {
       cwd: work, encoding: 'utf8', timeout: 185000, maxBuffer: 2 * 1024 * 1024,
       env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' },
