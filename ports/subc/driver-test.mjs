@@ -57,6 +57,7 @@ for (const [name, contents] of [
   ['driver-local.h', '#include "driver-leaf.h"\n#if 0\n#include "absent.h"\n#endif\n'],
   ['driver-leaf.h', '#define LOCAL 1\n'],
   ['driver-lib-src.c', '#include "support.h"\nint helper(void) { return LIB_VALUE; }\n'],
+  ['driver-lib-unused.c', '#ifndef LIBFLAG\n#define LIBFLAG 4\n#endif\nint unused_marker(void) { return LIBFLAG; }\n'],
   ['driver-lib-header.h', '#include "detail.h"\n'],
   ['driver-lib-detail.h', '#define LIB_VALUE 3\n'],
   ['driver-lib-next.h', '#define LIB_VALUE 9\n'],
@@ -246,7 +247,7 @@ try {
   await command('mkdir /usr/libdemo');
   await status(0);
   for (const [from, to] of [['Library.mk', 'Makefile'], ['driver-lib-src.c', 'helper.c'],
-    ['driver-unused.c', 'unused.c'], ['driver-lib-header.h', 'support.h'],
+    ['driver-lib-unused.c', 'unused.c'], ['driver-lib-header.h', 'support.h'],
     ['driver-lib-detail.h', 'detail.h'], ['Program.mk', 'Program.mk'],
     ['driver-probe.c', 'linked.c']]) {
     await command(`cp ${from} /usr/libdemo/${to}`);
@@ -255,6 +256,7 @@ try {
   await command('make -C /usr/libdemo depend');
   await status(0);
   assert.match(await command('cat /usr/libdemo/.depend'), /_LIB_HEADERS\+=support\.h detail\.h/);
+  assert.match(output, /#deps helper\.c : support\.h detail\.h/);
   await command('cp /usr/libdemo/.depend /usr/libdemo/depend.saved');
   await status(0);
   await command('mv /usr/libdemo/detail.h /usr/libdemo/detail.saved');
@@ -286,6 +288,18 @@ try {
   await status(0);
   await command('/usr/libdemo/linked');
   await status(50);
+  await command('rm /usr/libdemo/unused.o');
+  await status(0);
+  await command('cp /usr/libdemo/libdemo.a /usr/libdemo/libdemo.saved');
+  await status(0);
+  await command('sleep 2');
+  await status(0);
+  await command("echo 'this is invalid C' > /usr/libdemo/detail.h");
+  await status(0);
+  await command('make -C /usr/libdemo');
+  await status(1);
+  await command('cmp -s /usr/libdemo/libdemo.a /usr/libdemo/libdemo.saved');
+  await status(0);
   await command('sleep 2');
   await command('cp -f driver-lib-next.h /usr/libdemo/detail.h');
   await status(0);
@@ -293,6 +307,9 @@ try {
   await status(1);
   await command('make -C /usr/libdemo DESTDIR=/usr/lib-stage install');
   await status(0);
+  await command('test ! -e /usr/libdemo/unused.o');
+  await status(0);
+  assert.match(await command('ar t /usr/libdemo/libdemo.a'), /\r\nhelper\.o\r\nunused\.o\r\n/);
   await command('make -q -C /usr/libdemo -f Program.mk');
   await status(1);
   await command('sleep 2');
@@ -307,9 +324,27 @@ try {
   await status(0);
   await command('./driver-library');
   await status(56);
+  await command('sleep 2');
+  await status(0);
+  await command('touch /usr/libdemo/detail.h');
+  await status(0);
+  await command('make -C /usr/libdemo CFLAGS=-DLIBFLAG=9');
+  await status(0);
+  await command('rm /usr/libdemo/unused.o');
+  await status(0);
+  await command('sleep 2');
+  await status(0);
+  await command('touch /usr/libdemo/detail.h');
+  await status(0);
+  await command('make -C /usr/libdemo');
+  await status(0);
+  await command('test -e /usr/libdemo/unused.o');
+  await status(0);
   await command('make -C /usr/libdemo clean');
   await status(0);
   await command('test ! -e /usr/libdemo/libdemo.a');
+  await status(0);
+  await command('test ! -e /usr/libdemo/libdemo.a.flags');
   await status(0);
   await command('make -C /usr/libdemo cleandepend');
   await status(0);

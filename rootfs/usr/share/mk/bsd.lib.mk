@@ -8,8 +8,14 @@ _ARCHIVE=lib${LIB}.a
 _SOURCES=${SRCS:M*.c}
 _BASENAMES=${_SOURCES:T}
 _OBJECTS=${_BASENAMES:.c=.o}
-_COMPILE=${CC} ${CPPFLAGS} ${CFLAGS} -c ${_SOURCES}
+_COMPILE=${CC} ${CPPFLAGS} ${CFLAGS} -c
 _DEPEND=${CC} ${CPPFLAGS} ${CFLAGS} -M ${_SOURCES}
+
+.if empty(SRCS:N*.c)
+_LIB_DEPS=${DEPENDFILE}
+.else
+_LIB_DEPS=-
+.endif
 
 .if !empty(DEPENDFILE:M/*)
 .sinclude "${DEPENDFILE}"
@@ -23,15 +29,14 @@ _DEPEND=${CC} ${CPPFLAGS} ${CFLAGS} -M ${_SOURCES}
 all: ${_ARCHIVE}
 
 ${_ARCHIVE}: ${SRCS} ${_LIB_HEADERS}
-	/usr/bin/ash -c ${_COMPILE:Q}
-	sh /usr/share/mk/libarchive.sh ${.TARGET:Q} ${AR:Q} ${_OBJECTS}
+	sh /usr/share/mk/libarchive.sh ${.TARGET:Q} ${AR:Q} ${_LIB_DEPS:Q} ${_COMPILE:Q} ${_SOURCES:Q}
 
 clean:
-	rm -f ${_ARCHIVE} ${_OBJECTS}
+	rm -f ${_ARCHIVE} ${_ARCHIVE}.flags ${_OBJECTS}
 
 depend:
 	/usr/bin/ash -c ${_DEPEND:Q} > ${DEPENDFILE:Q}.raw.$$$$ || (rm -f ${DEPENDFILE:Q}.raw.$$$$; false)
-	sh /usr/share/mk/progdepend.sh ${DEPENDFILE:Q} ${DEPENDFILE:Q}.raw.$$$$ library
+	sh /usr/share/mk/progdepend.sh ${DEPENDFILE:Q} ${DEPENDFILE:Q}.raw.$$$$ library ${_COMPILE:Q}
 
 cleandepend:
 	rm -f ${DEPENDFILE:Q}
