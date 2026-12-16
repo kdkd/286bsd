@@ -14,6 +14,10 @@ const replacement = join(work, 'replacement.c');
 const libraryMakefile = join(work, 'Library.mk');
 writeFileSync(source, [
   'static int value(void) { return RESULT; }',
+  '#ifdef DEP_PROBE',
+  '#include "driver-local.h"',
+  '#include <stdio.h>',
+  '#endif',
   '#ifdef BUILD_BATCH',
   'int helper(void);',
   'int main(void) { return value() + helper(); }',
@@ -36,6 +40,14 @@ execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-helper
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-unused.c', unused]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-replace.c', replacement]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'Library.mk', libraryMakefile]);
+for (const [name, contents] of [
+  ['driver-local.h', '#include "driver-leaf.h"\n#if 0\n#include "absent.h"\n#endif\n'],
+  ['driver-leaf.h', '#define LOCAL 1\n'],
+]) {
+  const path = join(work, name);
+  writeFileSync(path, contents);
+  execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, path]);
+}
 
 const guest = spawn(process.env.QEMU || 'qemu-system-i386', [
   '-machine', 'isapc', '-cpu', '486', '-m', '8M', '-boot', 'c',
@@ -84,6 +96,18 @@ try {
   await status(1);
   await command("ash -c 'cmp -s driver-probe.c missing-driver-probe.c'");
   await status(2);
+  const dependencies = await command("ash -c 'cc -M driver-probe.c -DDEP_PROBE'");
+  assert.match(dependencies,
+    /\r\ndriver-probe\.o: driver-probe\.c driver-local\.h driver-leaf\.h \/usr\/src\/ports\/subc\/include\/stdio\.h\r\n/);
+  await status(0);
+  await command("ash -c 'cc -M -o driver-deps driver-probe.c'");
+  await status(0);
+  await command("ash -c 'cc -M -o driver-deps missing-driver.c'");
+  await status(1);
+  assert.match(await command('cat driver-deps'), /\r\ndriver-probe\.o: driver-probe\.c\r\n/);
+  assert.match(await command("ash -c 'cc -M driver-probe.c driver-helper.c'"),
+    /\r\ndriver-probe\.o: driver-probe\.c\r\ndriver-helper\.o: driver-helper\.c\r\n/);
+  await status(0);
   assert.match(await command("ash -c 'cc -E driver-probe.c -D RESULT=47'"), /return 47/);
   await status(0);
   assert.match(await command("ash -c 'echo VALUE | /lib/cpp -DVALUE=38 -'"), /\r\n38 *\r\n/);
@@ -209,6 +233,8 @@ try {
     await command(`cp ${from} /usr/libdemo/${to}`);
     await status(0);
   }
+  await command('sleep 2');
+  await status(0);
   await command('make -C /usr/libdemo');
   await status(0);
   await command('make -q -C /usr/libdemo');

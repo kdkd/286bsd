@@ -47,8 +47,18 @@ static int usage(void)
 {
     fputs("usage: subc [-D name[=value]] [-U name] [-I dir] [-c module] source.c\n"
           "       subc [-D name[=value]] [-U name] [-I dir] -s module source.c data.s\n"
-          "       subc -E [-D name[=value]] [-U name] [-I dir] source.c\n", stderr);
+          "       subc [-E|-M] [-D name[=value]] [-U name] [-I dir] source.c\n", stderr);
     return 2;
+}
+
+void dependency(char *path)
+{
+    char *p;
+
+    for (p = path; *p; p++)
+        if (strchr(" \t\r\n#$:\\", *p)) fatal("unsupported character in dependency path");
+    fputc(' ', stdout);
+    fputs(path, stdout);
 }
 
 int main(int argc, char **argv)
@@ -63,6 +73,7 @@ int main(int argc, char **argv)
     char *source;
     char *option;
     char *value;
+    int length;
     char *data_output = NULL;
 
     definitions[0] = platform;
@@ -75,9 +86,9 @@ int main(int argc, char **argv)
             Module_number = module_number(argv[arg++]);
             if (!Module_number) return usage();
             split = option[1] == 's';
-        } else if (!strcmp(option, "-E")) {
-            if (Module_number) return usage();
-            Preprocess = 1;
+        } else if (!strcmp(option, "-E") || !strcmp(option, "-M")) {
+            if (Module_number || (Preprocess && Preprocess != option[1])) return usage();
+            Preprocess = option[1];
         } else if (option[1] == 'D' || option[1] == 'U' || option[1] == 'I') {
             value = option + 2;
             if (!*value && arg < argc) value = argv[arg++];
@@ -102,7 +113,13 @@ int main(int argc, char **argv)
         fputs("subc: source and data output need distinct paths\n", stderr);
         return 2;
     }
-    input = Preprocess && !strcmp(source, "-") ? stdin : fopen(source, "r");
+    if (Preprocess == 'M') {
+        value = strrchr(source, '/');
+        value = value ? value + 1 : source;
+        length = strlen(value);
+        if (length < 3 || strcmp(value + length - 2, ".c")) return usage();
+    }
+    input = Preprocess == 'E' && !strcmp(source, "-") ? stdin : fopen(source, "r");
     if (!input) {
         fprintf(stderr, "subc: cannot open %s\n", source);
         return 1;
@@ -114,6 +131,12 @@ int main(int argc, char **argv)
             fclose(input);
             return 1;
         }
+    }
+    if (Preprocess == 'M') {
+        File = source;
+        fwrite(value, 1, length - 2, stdout);
+        fputs(".o:", stdout);
+        dependency(source);
     }
     program(source, input, stdout, definitions, actions, definition_count);
     failed = ferror(input);

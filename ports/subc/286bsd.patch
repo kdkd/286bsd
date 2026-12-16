@@ -576,7 +576,7 @@
 +	Token = scan();
 +	while (XEOF != Token) {
 +		if (Preprocess) {
-+			emit_token();
++			if (Preprocess == 'E') emit_token();
 +			Token = scan();
 +		} else {
 +			top();
@@ -1200,7 +1200,8 @@
 +		if (!Mtext[y] || strcmp(Mtext[y], p))
 @@ -48 +200,0 @@
 -	Line++;
-@@ -62,0 +215,41 @@
+@@ -62,0 +215,42 @@
++void dependency(char *path);
 +static FILE *open_in_dir(char *path, char *dir, int length, char *name) {
 +	int	slash;
 +
@@ -1269,12 +1270,13 @@
 +		error("cannot open include file: %s", file);
 @@ -87 +274,0 @@
 -		Inclev++;
-@@ -90,0 +278 @@
+@@ -90,0 +278,2 @@
 +		opath = include_path;
-@@ -94 +282 @@
++		if (Preprocess == 'M') dependency(path);
+@@ -94 +283 @@
 -		File = path;
 +		File = include_path = path;
-@@ -96,3 +284,4 @@
+@@ -96,3 +285,4 @@
 -		Token = scan();
 -		while (XEOF != Token)
 -			top();
@@ -1282,7 +1284,7 @@
 +		reset_input();
 +		translation_unit();
 +		if (File != path) free(File);
-@@ -100,0 +290 @@
+@@ -100,0 +291 @@
 +		include_path = opath;
 @@ -128,3 +318 @@
 -	else if (frozen(2))

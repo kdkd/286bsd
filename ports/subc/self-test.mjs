@@ -196,6 +196,7 @@ const commands = [
   './subc.new options/location.c > location.s',
   'as -O -b -o location location.s', './location; test "$?" -eq 42',
   './subc.new -E options/location.c > location-expanded.c',
+  './subc.new -M options/location.c',
   './subc.new location-expanded.c > location.s',
   'as -O -b -o location location.s', './location; test "$?" -eq 42',
   './subc.new options/casts.c > casts.s',
@@ -217,6 +218,7 @@ assert.match(log, /invalid division in conditional/);
 assert.match(log, /'#elif' after '#else'/);
 assert.match(log, /identifier too long: configured_worker_resource_descriptor_0a/);
 assert.equal(log.match(/\r\nSource locations passed\r\n/g)?.length, 2, log);
+assert.match(log, /\r\nlocation\.o: options\/location\.c [^\r\n]* options\/location\.h options\/nested\/location\.h\r\n/);
 assert.match(log, /lvalue expected in assignment/);
 assert.match(log, /cannot compute sizeof object/);
 console.log(`SubC rebuilt itself in the guest with ${size[1]} bytes of text, ${size[2]} bytes of initialized data and ${size[3]} bytes of BSS.`);

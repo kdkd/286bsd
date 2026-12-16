@@ -251,6 +251,11 @@ cc /usr/src/ports/subc/sample.c -o demo
 another path. The assembly includes the startup code and can be passed
 directly to `mininasm`.
 
+`cc -M` writes one make dependency rule per C source to standard output.
+Each rule lists the source and the headers found by the preprocessor,
+including nested includes. For a single source, `-o` can save the rule
+to a file.
+
 Link C sources and combined SubC objects with `cc`, for example
 `cc -o demo main.c helper.o`. The driver also reads explicit archive
 paths created by `ar q`, such as `cc -o demo main.c ./libhelper.a`.

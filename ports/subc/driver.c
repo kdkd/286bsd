@@ -244,8 +244,8 @@ static int translate(const char *source, int mode, int module, int fd,
 {
     char number[8];
 
-    subc[last++] = mode == 'E' ? "-E" : "-c";
-    if (mode != 'E') {
+    subc[last++] = mode == 'E' ? "-E" : mode == 'M' ? "-M" : "-c";
+    if (mode != 'E' && mode != 'M') {
         snprintf(number, sizeof(number), "%d", module);
         subc[last++] = number;
     }
@@ -275,7 +275,8 @@ static int compile(char **sources, int count, const char *output, int mode,
     int index, module = 0, fd = -1, result = 1, has_target = 0, has_assembly = 0;
     size_t length;
 
-    if (mode == 'E' && !output) return translate(source, mode, 0, -1, subc, last);
+    if ((mode == 'E' || mode == 'M') && !output)
+        return translate(source, mode, 0, -1, subc, last);
     if (!output) {
         output = "a.out";
         if (mode == 'c' || mode == 'S') {
@@ -440,7 +441,7 @@ int main(int argc, char **argv)
         }
         for (argument++; *argument; argument++) {
             option = *argument;
-            if (option == 'c' || option == 'E' || option == 'S') {
+            if (option == 'c' || option == 'E' || option == 'M' || option == 'S') {
                 if (mode && mode != option) goto usage;
                 mode = option;
                 continue;
@@ -513,6 +514,6 @@ usage:
     if (is_cpp)
         fprintf(stderr, "usage: cpp [-o output] [-D name] [-U name] [-I dir] [file]\n");
     else
-        fprintf(stderr, "usage: cc [-c|-E|-S] [-o output] [-D name] [-U name] [-I dir] [-L dir] [-l name] file ...\n");
+        fprintf(stderr, "usage: cc [-c|-E|-M|-S] [-o output] [-D name] [-U name] [-I dir] [-L dir] [-l name] file ...\n");
     return 2;
 }
