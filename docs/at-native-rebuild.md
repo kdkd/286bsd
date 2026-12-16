@@ -586,3 +586,18 @@ vmstat -s
 `cc -M` printed the `sample.o` rule. The native driver used SubC and
 mininasm to build the sample, which printed its message and returned
 42. The drive reported zero ATA transfer errors.
+
+The same AT booted the combined server and compiler release from
+`make release-xtide DOS_SPLIT_TOOLCHAIN=1` using
+`ZTFNET.COM /B:9600 /I:ZTFNEW.IMG`. FreeDOS verified the transfer and
+`SPOOLGET /U` copied the writable state from `ZARGNEW.IMG`. A file
+under `/usr/tmp` kept its checksum, and the earlier boot pair stayed
+on CF. The native compiler produced the same dependency rule and the
+structure example again returned 42. HTTP served the 422-byte home
+page. A Telnet guest ran `cc -M` from Ash and found the bundled
+`stdio.h`. The ATA driver reported zero transfer errors.
+
+In QEMU, a split server with 1,261 source records completed
+`buildworld` and `installworld`. The DOS and host repackers produced
+identical images, and the rebuilt server booted, compiled C, and
+served HTTP. Both repackers accept the kernel's 2,048-record limit.
