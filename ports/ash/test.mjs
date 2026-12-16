@@ -25,6 +25,8 @@ const dosScript = dosHeader + '#' + 'x'.repeat(510 - dosHeader.length) + '\r\n' 
   "if true\r\nthen\r\n    echo DOS script passed\r\n    echo 'literal\rCR'\r\nfi\r\n";
 const largeCase = 'case target in\n' + Array.from({ length: 104 }, (_, index) =>
   `item${index}) exit 7 ;;\n`).join('') + 'target) echo large case passed ;;\nesac\n';
+const block = Array.from({ length: 192 }, (_, i) =>
+  'abcdefghijklmnopqrstuvwxyz0123456789'[(i * 17 + (i * i >> 7)) % 36]).join('');
 for (const [name, content] of [
   ['ash-heap.sh', variableStress],
   ['ash-dos.sh', dosScript],
@@ -45,6 +47,17 @@ for (const [name, content] of [
     'test "$#" = 64 && test "$1" = abcdefg || exit 75',
     'unset words',
     ...(split ? [
+      `seed='${block.repeat(4)}'`,
+      'missing=',
+      'false',
+      'joined="prefix $seed\\$literal${missing} $seed suffix"',
+      'test "$?" = 0 || exit 77',
+      String.raw`test "$joined" = "prefix $seed\$literal $seed suffix" || exit 78`,
+      'shadow_joined() { local joined=inner; test "$joined" = inner; }',
+      'shadow_joined || exit 79',
+      'export joined',
+      String.raw`test "$joined" = "prefix $seed\$literal $seed suffix" || exit 80`,
+      'unset joined missing seed',
       "chunk='" + 'abcdefgh'.repeat(64) + "'",
       ...Array.from({ length: 28 }, (_, i) => `packed_${i}="$chunk$chunk$chunk$chunk"`),
       'test "$packed_0" = "$packed_27" || exit 76',

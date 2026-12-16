@@ -2,44 +2,135 @@
 +++ b/expand.c
 @@ -55,0 +56 @@
 +#include "packvar.h"
-@@ -329,0 +331,11 @@
+@@ -60,0 +62,2 @@
++#include <stdlib.h>
++#include <string.h>
+@@ -155,0 +159,50 @@
++
++/* Build a single packed stream by joining literal spans and plain
++ * named substitutions. Match distances stay relative to each span. */
++static int
++packed_assignment_spans(const char *text, struct pack_writer *writer,
++    unsigned *decoded, unsigned *encoded)
++{
++    const char *value, *next;
++    unsigned plain, tokens;
++    int packed;
++
++    *decoded = *encoded = 0;
++    while (*text) {
++        packed = 0;
++        if (*text == CTLVAR) {
++            ++text;
++            if ((*text++ & VSTYPE) != VSNORMAL || !is_name(*text) ||
++                !strncmp(text, "LINENO=", 7))
++                return 0;
++            value = lookupvar((char *)text, &packed);
++            text = strchr(text, '=') + 1;
++            if (!value)
++                continue;
++            plain = packed ? packvar_size(value) : strlen(value);
++        } else if (*text == CTLESC) {
++            value = ++text;
++            if (!*text++)
++                return 0;
++            plain = 1;
++        } else {
++            next = text;
++            while (*next && *next != CTLVAR && *next != CTLBACKQ &&
++                *next != (CTLBACKQ | CTLQUOTE) && *next != CTLESC && *next != CTLENDVAR)
++                ++next;
++            if (next == text)
++                return 0;
++            value = text;
++            plain = next - text;
++            text = next;
++        }
++        if (plain > 32000 - *decoded)
++            return 0;
++        *decoded += plain;
++        tokens = packvar_span(value, plain, packed, writer);
++        if (tokens > 32000 - *encoded)
++            return 0;
++        *encoded += tokens;
++    }
++    return 1;
++}
+@@ -156,0 +210,23 @@
++char *
++expand_packed_assignment(char *text)
++{
++    char *value = text;
++    struct pack_writer writer;
++    unsigned prefix, decoded, encoded;
++
++    if (!is_name(*value))
++        return NULL;
++    while (is_in_name(*++value))
++        continue;
++    if (*value++ != '=' || !strchr(value, CTLVAR) || !pack_assignment_allowed(text))
++        return NULL;
++    prefix = value - text;
++    if (!packed_assignment_spans(value, NULL, &decoded, &encoded) ||
++        decoded < 512 || encoded + 128 >= decoded)
++        return NULL;
++    memset(&writer, 0, sizeof(writer));
++    writer.left = encoded + 1;
++    packed_assignment_spans(value, &writer, &decoded, &encoded);
++    return packvar_chain(text, prefix, decoded, &writer);
++}
++
+@@ -329,0 +406,11 @@
 +/* A packed value streams into the current expansion buffer. */
 +static void
 +append_packed_byte(int byte, void *context)
 +{
 +	const char *syntax = context;
 +
-+	if (syntax && syntax[byte] == CCTL)
++	if (syntax && syntax[(char)byte] == CCTL)
 +		STPUTC(CTLESC, expdest);
 +	STPUTC(byte, expdest);
 +}
 +
-@@ -340,0 +353 @@
+@@ -340,0 +428 @@
 +	int packed = 0;
-@@ -360 +373 @@
+@@ -360 +448 @@
 -			val = lookupvar(var);
 +			val = lookupvar(var, &packed);
-@@ -362 +375 @@
+@@ -362 +450 @@
 -		if (val == NULL || ((flags & VSNUL) && val[0] == '\0')) {
 +		if (val == NULL || ((flags & VSNUL) && !packed && val[0] == '\0')) {
-@@ -372,0 +386,4 @@
+@@ -372,0 +461,4 @@
 +		} else if (packed) {
 +			const char *syntax = (flags & VSQUOTE) ? DQSYNTAX : BASESYNTAX;
 +
 +			unpackvar(val, append_packed_byte, full ? (void *)syntax : NULL);
-@@ -753 +770 @@
+@@ -753 +845 @@
 -		if ((q = lookupvar("HOME")) == NULL)
 +		if ((q = lookupvar("HOME", NULL)) == NULL)
+--- a/expand.h
++++ b/expand.h
+@@ -51,0 +52 @@
++char *expand_packed_assignment(char *);
 --- a/var.c
 +++ b/var.c
 @@ -45,0 +46 @@
 +#include <string.h>
 @@ -56,0 +58 @@
 +#include "packvar.h"
-@@ -202,0 +205,54 @@
+@@ -202,0 +205,71 @@
 +}
 +
 +
++
++static void
++free_vartext(char *text, int flags)
++{
++    if (flags & VPACKED)
++        packvar_free(text);
++    else
++        ckfree(text);
++}
 +
 +static void
 +storetext(struct var *vp, char *s, int flags)
@@ -47,7 +138,7 @@
 +	char *compact;
 +
 +	flags |= vp->flags & ~(VTEXTFIXED | VSTACK | VUNSET | VPACKED);
-+	if (!(flags & (VEXPORT | VSTRFIXED | VTEXTFIXED | VSTACK | VUNSET))) {
++	if (!(flags & (VEXPORT | VSTRFIXED | VTEXTFIXED | VSTACK | VUNSET | VPACKED))) {
 +		compact = packvar(s);
 +		if (compact) {
 +			s = compact;
@@ -88,40 +179,75 @@
 +	memcpy(plain, old, prefix);
 +	unpackvar_into(value, plain + prefix);
 +	if (!(vp->flags & VTEXTFIXED))
-+		ckfree(old);
++		free_vartext(old, vp->flags);
 +	vp->text = plain;
 +	vp->flags &= ~(VPACKED | VTEXTFIXED);
-@@ -204,0 +261,4 @@
++}
++
 +static void
 +print_packed_byte(int byte, void *context)
 +{
 +	struct output *out = context;
-@@ -205,0 +266,2 @@
++
 +	outc(byte, out);
+@@ -204,0 +278,4 @@
++int
++pack_assignment_allowed(char *name)
++{
++    struct var *vp;
+@@ -205,0 +283,6 @@
++    for (vp = *hashvar(name); vp; vp = vp->next) {
++        if (varequal(vp->text, name))
++            return !(vp->flags & (VEXPORT | VSTRFIXED | VREADONLY));
++    }
++    return 1;
 +}
-@@ -233,3 +295 @@
+@@ -206,0 +290,11 @@
++void
++trace_packed_assignment(char *assignment)
++{
++    char *value = strchr(assignment, '=') + 1;
++
++    outfmt(&errout, "+ %.*s", (int)(value - assignment), assignment);
++    unpackvar(value, print_packed_byte, &errout);
++    outc('\n', &errout);
++    flushout(&errout);
++}
++
+@@ -225 +319 @@
+-					ckfree(s);
++					free_vartext(s, flags);
+@@ -232,4 +326,2 @@
+-				ckfree(vp->text);
 -			vp->flags &=~ (VTEXTFIXED|VSTACK|VUNSET);
 -			vp->flags |= flags;
 -			vp->text = s;
++				free_vartext(vp->text, vp->flags);
 +			storetext(vp, s, flags);
-@@ -251,2 +311,2 @@
+@@ -248 +340 @@
+-			ckfree(s);
++			free_vartext(s, flags);
+@@ -251,2 +343,2 @@
 -	vp->flags = flags;
 -	vp->text = s;
 +	vp->flags = 0;
 +	storetext(vp, s, flags);
-@@ -283,3 +343,2 @@
+@@ -283,3 +375,2 @@
 -lookupvar(name)
 -	register char *name;
 -	{
 +lookupvar(char *name, int *packed)
 +{
-@@ -292 +351 @@
+@@ -292 +383 @@
 -			return strchr(v->text, '=') + 1;
 +			return varvalue(v, packed);
-@@ -322 +381 @@
+@@ -322 +413 @@
 -			return strchr(v->text, '=') + 1;
 +			return varvalue(v, NULL);
-@@ -415 +474,9 @@
+@@ -385 +476 @@
+-					ckfree(vp->text);
++					free_vartext(vp->text, vp->flags);
+@@ -415 +506,9 @@
 -			if ((vp->flags & VUNSET) == 0)
 +			if (vp->flags & VUNSET)
 +				continue;
@@ -132,18 +258,42 @@
 +				unpackvar(value, print_packed_byte, out1);
 +				out1c('\n');
 +			} else {
-@@ -416,0 +484 @@
+@@ -416,0 +516 @@
 +			}
-@@ -444,0 +513,2 @@
+@@ -444,0 +545,2 @@
 +						if (flag == VEXPORT)
 +							unpack_export(vp);
-@@ -604 +674 @@
+@@ -550 +652 @@
+-				ckfree(vp->text);
++				free_vartext(vp->text, vp->flags);
+@@ -604 +706 @@
 -			 || vp->flags & VREADONLY) {
 +			 || (vp->flags & (VREADONLY | VPACKED))) {
+@@ -611 +713 @@
+-					ckfree(vp->text);
++					free_vartext(vp->text, vp->flags);
 --- a/var.h
 +++ b/var.h
 @@ -48,0 +49 @@
 +#define VPACKED	0100	/* compressed value follows the name */
-@@ -108 +109 @@
+@@ -108 +109,3 @@
 -char *lookupvar(char *);
 +char *lookupvar(char *, int *);
++int pack_assignment_allowed(char *);
++void trace_packed_assignment(char *);
+--- a/eval.c
++++ b/eval.c
+@@ -603,0 +604,13 @@
++	argp = cmd->ncmd.args;
++	if (argp && !argp->narg.next && !(flags & EV_BACKCMD) &&
++	    !cmd->ncmd.backgnd && !cmd->ncmd.redirect) {
++		p = expand_packed_assignment(argp->narg.text);
++		if (p) {
++			if (xflag)
++				trace_packed_assignment(p);
++			setvareq(p, VPACKED);
++			exitstatus = 0;
++			return;
++		}
++	}
++
