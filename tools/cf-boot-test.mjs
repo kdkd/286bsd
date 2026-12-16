@@ -7171,17 +7171,23 @@ async function checkBsdSubdirMake(serial) {
       for (const [name, , destination] of files) {
         await command('cp ' + name + ' ' + destination, prompt);
       }
-      const output = await command('make -C tree', 'cc: wrote second');
+      await command('make -C tree depend', '===> two');
+      await command('echo $?', '\r\n0\r\n');
+      await command('cat tree/one/.depend', '\r\n_BSD_HEADERS=first.c\r\n');
+      await command('cat tree/two/.depend', '\r\n_BSD_HEADERS=second.c\r\n');
+      const output = await command('make -C tree MAKE=/usr/bin/make DESTDIR=/spool/stage all install',
+        'chmod +x "/spool/stage/usr/local/bin/second"');
       assert.match(output, /===> one\r\n[\s\S]*cc: wrote first\r\n===> two\r\n/);
       await command('echo $?', '\r\n0\r\n');
       await command('pwd', '\r\n/spool\r\n');
-      await command('make -C tree MAKE=/usr/bin/make DESTDIR=/spool/stage install', 'chmod +x "/spool/stage/usr/local/bin/second"');
-      await command('echo $?', '\r\n0\r\n');
       await command('/spool/stage/usr/local/bin/first', prompt);
       await command('echo $?', '\r\n41\r\n');
       await command('/spool/stage/usr/local/bin/second', prompt);
       await command('echo $?', '\r\n42\r\n');
-      await command('make -C tree clean', 'rm -f second');
+      await command('make -C tree clean cleandepend', 'rm -f .depend');
+      await command('echo $?', '\r\n0\r\n');
+      await command('test ! -e tree/one/.depend && test ! -e tree/two/.depend', prompt);
+      await command('echo $?', '\r\n0\r\n');
       await command('test ! -e tree/one/first && test ! -e tree/two/second', prompt);
       await command('echo $?', '\r\n0\r\n');
       const failed = await command('make -C tree SUBDIR="absent one"', '===> absent');
@@ -7193,7 +7199,7 @@ async function checkBsdSubdirMake(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: bsd.subdir.mk builds, stages, and cleans two programs in order and stops on failure.');
+  console.log('Passed: bsd.subdir.mk visits two programs for each target, stages the binaries, and stops on failure.');
 }
 
 async function checkMakeModifiers(serial) {

@@ -499,6 +499,7 @@ make_query_names equ make_rule_text+2
 make_cli_start dw 0
 make_outdated times (LINE_MAX+1)/16 db 0
 make_manifest_size dw 0
+make_saved_manifest_bytes dw 0
 make_state_bytes equ $-make_program_target
 %endif
 

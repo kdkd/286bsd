@@ -46,6 +46,10 @@ overlay_make_select_target:
     stosb
     test al, al
     jnz .copy
+    ; Save the target list with the manifest across recursive recipes.
+    mov ax, di
+    sub ax, U(make_manifest_buffer)
+    mov [U(make_saved_manifest_bytes)], ax
     mov si, bx
     mov bx, di
     sub bx, si

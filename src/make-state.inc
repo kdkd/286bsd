@@ -1,4 +1,4 @@
-; Recursion saves the active manifest, source list, and recipe line.
+; Recursion saves the active manifest, requested targets, and recipe line.
 ; The kernel keeps these blocks private to the current terminal.
 MAKE_FRAME_BYTES equ FILE_CAPACITY+1
 %if MAKE_MANIFEST_MAX+1+make_state_bytes+3*(LINE_MAX+1) > ROOT_BUFFER_BYTES
@@ -12,8 +12,7 @@ overlay_make_save_state:
     mov cx, make_state_bytes
     rep movsb
     mov si, U(make_manifest_buffer)
-    mov cx, [U(make_manifest_size)]
-    inc cx
+    mov cx, [U(make_saved_manifest_bytes)]
     rep movsb
     mov si, U(world_queue)
     mov cx, 2*(LINE_MAX+1)
@@ -61,8 +60,7 @@ overlay_make_restore_state:
     mov cx, make_state_bytes
     rep movsb
     mov di, U(make_manifest_buffer)
-    mov cx, [U(make_manifest_size)]
-    inc cx
+    mov cx, [U(make_saved_manifest_bytes)]
     rep movsb
     mov di, U(world_queue)
     mov cx, 2*(LINE_MAX+1)

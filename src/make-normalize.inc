@@ -148,6 +148,8 @@ overlay_make_load_manifest:
     mov byte [di], 0
     sub di, U(make_manifest_buffer)
     mov [U(make_manifest_size)], di
+    inc di
+    mov [U(make_saved_manifest_bytes)], di
     pop si
     mov bp, U(make_query_names)
     cmp bp, [U(make_query_end)]
