@@ -139,6 +139,10 @@ second-level cache for read-only CF root and source sectors. It also
 checks for a Tseng ET4000 and tests whether its 64 KiB banks alias. Two
 independent banks provide 128 KiB of cache and four provide 256 KiB. The
 probe restores the bytes, register values, and bank selector it checks.
+On a 1 MiB ET4000, the reported cache capacity is the space available in
+one of the four planes. The CPU accesses one 64 KiB bank at a time
+through the VGA aperture. Reserving a single plane keeps text cells and
+character fonts available to the console.
 [Tseng ET4000 data book](https://www.bitsavers.org/components/tsengLabs/Tseng_Labs_ET4000_Graphics_Controller_1990.pdf)
 
 `diskctl cache` shows the VGA hit counter and usable capacity. Read a
