@@ -67,6 +67,12 @@ The same test took 18.54 seconds on a 6 MHz IBM AT over Telnet.
 The split build also compresses long unexported variable values in memory
 and streams them into expansions. It can join simple variable references
 and literal text in a long assignment using several small heap blocks.
+Assignments can share compressed values, including after the original
+variable is overwritten or unset.
+In QEMU, sharing reduced live heap allocations from 54,530 to 42,562
+bytes at the same point in a GNU Autoconf 2.73 script. The script then
+reached its compiler search. It still needs a compiler that Ash can
+launch as a standalone program to generate a Makefile.
 
 ```sh
 make cf-ash-split

@@ -72,6 +72,25 @@ encode(const unsigned char *text, unsigned length, unsigned char *packed, int in
     return used + 1;
 }
 
+/* The flat header owns the allocation. Encoded fragments can retain it. */
+#define FLAT_REFS 2
+#define FLAT_PREFIX 4
+#define FLAT_LENGTH 6
+#define FLAT_HEADER 8
+
+static unsigned
+read_word(const char *bytes)
+{
+    return (unsigned char)bytes[0] | ((unsigned)(unsigned char)bytes[1] << 8);
+}
+
+static void
+write_word(char *bytes, unsigned value)
+{
+    bytes[0] = value & 255;
+    bytes[1] = value >> 8;
+}
+
 /* A successful conversion takes ownership of the original allocation. */
 char *
 packvar(char *assignment)
@@ -85,10 +104,12 @@ packvar(char *assignment)
     size = encode(value, length, NULL, 0);
     if (size + 128 >= length)
         return NULL;
-    encode(value, length, value + 2, 1);
-    value[0] = length & 255;
-    value[1] = length >> 8;
-    result = realloc(assignment, prefix + 2 + size);
+    encode(value, length, value + FLAT_HEADER, 1);
+    write_word((char *)value, length);
+    write_word((char *)value + FLAT_REFS, 1);
+    write_word((char *)value + FLAT_PREFIX, prefix);
+    write_word((char *)value + FLAT_LENGTH, size - 1);
+    result = realloc(assignment, prefix + FLAT_HEADER + size);
     return result ? result : assignment;
 }
 
@@ -105,6 +126,7 @@ packvar_size(const char *value)
 
 struct pack_chunk {
     struct pack_chunk *next;
+    /* A zero size stores a reference to a complete flat value. */
     unsigned size;
     unsigned char data[];
 };
@@ -124,12 +146,34 @@ chain_head(const char *value)
     return first;
 }
 
+static char *
+chunk_value(const struct pack_chunk *chunk)
+{
+    char *value;
+
+    memcpy(&value, chunk->data, sizeof(value));
+    return value;
+}
+
+static void
+release_flat(char *value)
+{
+    unsigned refs = read_word(value + FLAT_REFS) - 1;
+
+    if (refs)
+        write_word(value + FLAT_REFS, refs);
+    else
+        free(value - read_word(value + FLAT_PREFIX));
+}
+
 static void
 free_chunks(struct pack_chunk *chunk)
 {
     while (chunk) {
         struct pack_chunk *next = chunk->next;
 
+        if (!chunk->size)
+            release_flat(chunk_value(chunk));
         free(chunk);
         chunk = next;
     }
@@ -138,22 +182,26 @@ free_chunks(struct pack_chunk *chunk)
 void
 packvar_free(char *assignment)
 {
-    const char *value = strchr(assignment, '=') + 1;
+    char *value = strchr(assignment, '=') + 1;
 
-    if (value[1] & 128)
+    if (value[1] & 128) {
         free_chunks(chain_head(value));
-    free(assignment);
+        free(assignment);
+    } else {
+        release_flat(value);
+    }
 }
 
 static void
 start_reader(struct pack_reader *reader, const char *value)
 {
-    reader->at = (const unsigned char *)value + 2;
-    reader->left = 65535;
-    reader->next = NULL;
     if (value[1] & 128) {
         reader->left = 0;
         reader->next = chain_head(value);
+    } else {
+        reader->at = (const unsigned char *)value + FLAT_HEADER;
+        reader->left = read_word(value + FLAT_LENGTH);
+        reader->next = NULL;
     }
 }
 
@@ -165,81 +213,103 @@ read_byte(struct pack_reader *reader)
 
         if (!chunk)
             return 0;
-        reader->at = chunk->data;
-        reader->left = chunk->size;
         reader->next = chunk->next;
+        if (chunk->size) {
+            reader->at = chunk->data;
+            reader->left = chunk->size;
+        } else {
+            const char *value = chunk_value(chunk);
+
+            reader->at = (const unsigned char *)value + FLAT_HEADER;
+            reader->left = read_word(value + FLAT_LENGTH);
+        }
     }
     --reader->left;
     return *reader->at++;
 }
 
 static void
-write_byte(struct pack_writer *writer, unsigned byte)
+append_chunk(struct pack_writer *writer, struct pack_chunk *chunk, unsigned size)
 {
-    struct pack_chunk *chunk;
-    unsigned size;
+    chunk->next = NULL;
+    chunk->size = size;
+    if (writer->tail)
+        writer->tail->next = chunk;
+    else
+        writer->head = chunk;
+    writer->tail = chunk;
+}
 
-    if (writer->failed)
-        return;
-    if (!writer->tail || writer->at == writer->tail->size) {
-        size = writer->left > CHUNK_BYTES ? CHUNK_BYTES : writer->left;
-        if (!size) {
-            writer->failed = 1;
-            return;
-        }
-        chunk = malloc(sizeof(*chunk) + size);
-        while (!chunk && size > 96) {
-            size /= 2;
-            chunk = malloc(sizeof(*chunk) + size);
+static void
+append_bytes(struct pack_writer *writer, const unsigned char *bytes, unsigned size)
+{
+    while (size && !writer->failed) {
+        unsigned count = size;
+        struct pack_chunk *chunk = malloc(sizeof(*chunk) + count);
+
+        while (!chunk && count > 96) {
+            count /= 2;
+            chunk = malloc(sizeof(*chunk) + count);
         }
         if (!chunk) {
             writer->failed = 1;
             return;
         }
-        chunk->next = NULL;
-        chunk->size = size;
-        if (writer->tail)
-            writer->tail->next = chunk;
-        else
-            writer->head = chunk;
-        writer->tail = chunk;
-        writer->at = 0;
-        writer->left -= size;
+        append_chunk(writer, chunk, count);
+        memcpy(chunk->data, bytes, count);
+        bytes += count;
+        size -= count;
     }
-    writer->tail->data[writer->at++] = byte;
+}
+
+static unsigned
+append_flat(struct pack_writer *writer, const char *value)
+{
+    if (writer && !writer->failed) {
+        struct pack_chunk *chunk = malloc(sizeof(*chunk) + sizeof(value));
+
+        if (chunk) {
+            unsigned refs = read_word(value + FLAT_REFS) + 1;
+
+            /* Only the reference count changes while chunks share the value. */
+            append_chunk(writer, chunk, 0);
+            memcpy(chunk->data, &value, sizeof(value));
+            write_word((char *)value + FLAT_REFS, refs);
+        } else {
+            writer->failed = 1;
+        }
+    }
+    return read_word(value + FLAT_LENGTH);
 }
 
 unsigned
 packvar_span(const char *text, unsigned length, int packed, struct pack_writer *writer)
 {
-    unsigned size, total = 0;
+    unsigned total = 0;
 
     if (packed) {
-        struct pack_reader reader;
-        unsigned tag, payload;
+        const struct pack_chunk *chunk;
 
-        start_reader(&reader, text);
-        while ((tag = read_byte(&reader)) != 0) {
-            payload = tag & 128 ? 1 : tag;
-            total += payload + 1;
-            if (writer)
-                write_byte(writer, tag);
-            while (payload--) {
-                unsigned byte = read_byte(&reader);
-
+        if (!(text[1] & 128))
+            return append_flat(writer, text);
+        for (chunk = chain_head(text); chunk; chunk = chunk->next) {
+            if (chunk->size) {
+                total += chunk->size;
                 if (writer)
-                    write_byte(writer, byte);
+                    append_bytes(writer, chunk->data, chunk->size);
+            } else {
+                total += append_flat(writer, chunk_value(chunk));
             }
         }
     } else {
         unsigned char scratch[CHUNK_ENCODING_BYTES];
 
         while (length) {
-            unsigned count = length > CHUNK_BYTES ? CHUNK_BYTES : length, i;
+            unsigned count = length > CHUNK_BYTES ? CHUNK_BYTES : length;
+            unsigned size = encode((const unsigned char *)text, count, writer ? scratch : NULL, 0) - 1;
 
-            size = encode((const unsigned char *)text, count, writer ? scratch : NULL, 0) - 1;
-            for (i = 0; writer && i < size; ++i)
-                write_byte(writer, scratch[i]);
+            if (writer)
+                append_bytes(writer, scratch, size);
             total += size;
             text += count;
             length -= count;
@@ -254,7 +324,6 @@ packvar_chain(const char *assignment, unsigned prefix, unsigned decoded,
 {
     char *result = NULL;
 
-    write_byte(writer, 0);
     if (!writer->failed)
         result = malloc(prefix + 2 + sizeof(writer->head));
     if (!result) {
@@ -262,8 +331,7 @@ packvar_chain(const char *assignment, unsigned prefix, unsigned decoded,
         return NULL;
     }
     memcpy(result, assignment, prefix);
-    result[prefix] = decoded & 255;
-    result[prefix + 1] = (decoded >> 8) | 128;
+    write_word(result + prefix, decoded | 0x8000);
     memcpy(result + prefix + 2, &writer->head, sizeof(writer->head));
     return result;
 }

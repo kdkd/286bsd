@@ -56,7 +56,7 @@
 +    }
 +    return 1;
 +}
-@@ -156,0 +210,23 @@
+@@ -156,0 +210,22 @@
 +char *
 +expand_packed_assignment(char *text)
 +{
@@ -75,12 +75,11 @@
 +        decoded < 512 || encoded + 128 >= decoded)
 +        return NULL;
 +    memset(&writer, 0, sizeof(writer));
-+    writer.left = encoded + 1;
 +    packed_assignment_spans(value, &writer, &decoded, &encoded);
 +    return packvar_chain(text, prefix, decoded, &writer);
 +}
 +
-@@ -329,0 +406,11 @@
+@@ -329,0 +405,11 @@
 +/* A packed value streams into the current expansion buffer. */
 +static void
 +append_packed_byte(int byte, void *context)
@@ -92,20 +91,20 @@
 +	STPUTC(byte, expdest);
 +}
 +
-@@ -340,0 +428 @@
+@@ -340,0 +427 @@
 +	int packed = 0;
-@@ -360 +448 @@
+@@ -360 +447 @@
 -			val = lookupvar(var);
 +			val = lookupvar(var, &packed);
-@@ -362 +450 @@
+@@ -362 +449 @@
 -		if (val == NULL || ((flags & VSNUL) && val[0] == '\0')) {
 +		if (val == NULL || ((flags & VSNUL) && !packed && val[0] == '\0')) {
-@@ -372,0 +461,4 @@
+@@ -372,0 +460,4 @@
 +		} else if (packed) {
 +			const char *syntax = (flags & VSQUOTE) ? DQSYNTAX : BASESYNTAX;
 +
 +			unpackvar(val, append_packed_byte, full ? (void *)syntax : NULL);
-@@ -753 +845 @@
+@@ -753 +844 @@
 -		if ((q = lookupvar("HOME")) == NULL)
 +		if ((q = lookupvar("HOME", NULL)) == NULL)
 --- a/expand.h

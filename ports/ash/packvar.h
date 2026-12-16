@@ -6,7 +6,6 @@ unsigned packvar_size(const char *);
 struct pack_chunk;
 struct pack_writer {
     struct pack_chunk *head, *tail;
-    unsigned left, at;
     int failed;
 };
 unsigned packvar_span(const char *, unsigned, int, struct pack_writer *);
