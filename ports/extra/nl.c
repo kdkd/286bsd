@@ -116,9 +116,10 @@ static int filter(char *separator)
             if (length <= 6 && !(length & 1)) {
                 heading = page_section(prefix, length);
                 if (heading >= 0) {
+                    if (!state[NL_KEEP] && heading >= state[NL_SECTION])
+                        state[NL_LINE] = state[NL_START];
                     state[NL_SECTION] = heading;
                     state[NL_ADJACENT] = 0;
-                    if (!state[NL_KEEP]) state[NL_LINE] = state[NL_START];
                     continue;
                 }
             }

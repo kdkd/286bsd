@@ -22,7 +22,9 @@ DESCRIPTION
      A line containing \:\:\: starts a header. A line of \:\: starts
      the body, and a line of \: starts a footer. Use -d to change the
      delimiter pair. A single character replaces only the first of
-     the pair. Numbering restarts for each section unless -p is given.
+     the pair. Numbering continues from header to body to footer.
+     A repeated section or a return to an earlier section starts a new
+     page and resets the number. Use -p to keep numbering across pages.
 
      -v start sets the starting number and -i incr sets the increment.
      Both default to 1 and accept 0 through 32767. Line numbers can

@@ -316,6 +316,11 @@ function fixture() {
       execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/CATREF.TXT']);
       writeFileSync(runs, 'one\ntwo');
       execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/PASTE-B.TXT']);
+      const section = '\\:';
+      writeFileSync(runs, [section.repeat(3), 'Header', section.repeat(2), 'Body',
+        section, 'Footer', section.repeat(2), 'New body', section, 'New footer',
+        section, 'Footer only', section.repeat(3), 'Next header', ''].join('\r\n'));
+      execFileSync('mcopy', ['-i', dosImage, runs, '::/DOCS/PAGE.NL']);
       // The first matching record starts at byte 65521 and crosses 64 KiB.
       writeFileSync(runs, ('000 ' + 'x'.repeat(212) + '\r\n').repeat(300) +
         '000 ' + 'x'.repeat(115) + '\r\n' +
@@ -558,6 +563,17 @@ try {
         await command('echo $?', '\r\n1\r\n');
         await command('rm /spool/du', 'at286% ');
         console.log('Passed: du totals large FAT16 images, honors mount boundaries, and continues past overlong paths.');
+        await command('cc -o /spool/nl /usr/src/ports/extra/nl.c', 'cc: wrote /spool/nl');
+        const numberPages = '/spool/nl -ha -ba -fa -w2 -nrz -v4 -i2 -s:';
+        const pageFile = '/mnt/dos/DOCS/PAGE.NL';
+        await command(numberPages + ' ' + pageFile,
+          '\r\n04:Header\r\n06:Body\r\n08:Footer\r\n04:New body\r\n06:New footer\r\n04:Footer only\r\n04:Next header\r\n');
+        await command('echo $?', '\r\n0\r\n');
+        await command(numberPages + ' -p < ' + pageFile,
+          '\r\n04:Header\r\n06:Body\r\n08:Footer\r\n10:New body\r\n12:New footer\r\n14:Footer only\r\n16:Next header\r\n');
+        await command('echo $?', '\r\n0\r\n');
+        await command('rm /spool/nl', 'at286% ');
+        console.log('Passed: native nl continues across sections and restarts at page boundaries unless -p is set.');
         await command('cc -o /spool/pax /usr/src/ports/extra/pax.c', 'cc: wrote /spool/pax');
         await command('cc -o /spool/tar /usr/src/ports/extra/tar.c', 'cc: wrote /spool/tar');
         await command('/spool/pax -w -X /mnt /mnt/dos/MOUNT > /spool/mount.tar', 'at286% ');
