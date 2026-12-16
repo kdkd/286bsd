@@ -40,31 +40,76 @@ static const char *basename_of(const char *path)
     return leaf ? leaf + 1 : path;
 }
 
-static int compile(const char *source, const char *output, int mode,
+static int has_suffix(const char *path, const char *suffix)
+{
+    size_t length = strlen(path), ending = strlen(suffix);
+    return length > ending && !strcmp(path + length - ending, suffix);
+}
+
+static const char object[] = "; 286BSD SubC object 1";
+
+static int append_object(const char *path, int module, int fd)
+{
+    char signature[sizeof(object) + 2], first[32], rest[56];
+    char *sed[] = { "/usr/bin/sed", "-e", first, "-e", rest, "--", (char *)path, NULL };
+    FILE *input = fopen(path, "r");
+    int valid;
+
+    if (!input) {
+        perror(path);
+        return 1;
+    }
+    valid = fgets(signature, sizeof(signature), input) != NULL;
+    fclose(input);
+    if (valid) {
+        signature[strcspn(signature, "\r\n")] = 0;
+        valid = !strcmp(signature, object);
+    }
+    if (!valid) {
+        fprintf(stderr, "cc: %s is not a combined SubC object\n", path);
+        return 1;
+    }
+    snprintf(first, sizeof(first), "s/^M999\\([_L]\\)/M%d\\1/", module);
+    snprintf(rest, sizeof(rest), "s/\\([^A-Za-z0-9_]\\)M999\\([_L]\\)/\\1M%d\\2/g", module);
+    return run(sed, fd);
+}
+
+static int translate(const char *source, int mode, int module, int fd,
     char **subc, int last)
 {
-    static const char header[] = "%include \"/usr/src/ports/subc/subc-286.inc\"\n";
-    static const char footer[] = "\nsubc_program_end:\n";
-    static const char object[] = "; 286BSD SubC object 1\n";
-    static const char temp_output[] = ".cc-out.XXXXXX";
-    static const char temp_assembly[] = ".cc-asm.XXXXXX";
-    const char *slash;
-    char default_output[PATH_MAX], assembly[96], target[96];
-    char source_path[PATH_MAX], output_path[PATH_MAX];
-    char *assembler[8];
-    int fd = -1, result = 1, has_target = 0, has_assembly = 0;
-    size_t length;
+    char number[8];
 
     subc[last++] = mode == 'E' ? "-E" : "-c";
-    if (mode != 'E') subc[last++] = mode == 'c' ? "999" : "1";
+    if (mode != 'E') {
+        snprintf(number, sizeof(number), "%d", module);
+        subc[last++] = number;
+    }
     if (*source == '-') subc[last++] = "--";
     subc[last++] = (char *)source;
     subc[last] = NULL;
-    if (mode == 'E' && !output) {
+    if (mode == 'E' && fd < 0) {
         execv(subc[0], subc);
         perror(subc[0]);
         return 1;
     }
+    return run(subc, fd);
+}
+
+static int compile(char **sources, int count, const char *output, int mode,
+    char **subc, int last)
+{
+    static const char header[] = "%include \"/usr/src/ports/subc/subc-286.inc\"\n";
+    static const char footer[] = "\nsubc_program_end:\n";
+    static const char temp_output[] = ".cc-out.XXXXXX";
+    static const char temp_assembly[] = ".cc-asm.XXXXXX";
+    const char *slash, *source = sources[0];
+    char default_output[PATH_MAX], assembly[96], target[96];
+    char source_path[PATH_MAX], output_path[PATH_MAX];
+    char *assembler[8];
+    int index, fd = -1, result = 1, has_target = 0, has_assembly = 0;
+    size_t length;
+
+    if (mode == 'E' && !output) return translate(source, mode, 0, -1, subc, last);
     if (!output) {
         output = "a.out";
         if (mode == 'c' || mode == 'S') {
@@ -76,10 +121,14 @@ static int compile(const char *source, const char *output, int mode,
             output = default_output;
         }
     }
-    if (!*output || !strcmp(source, output) ||
-        (realpath(source, source_path) && realpath(output, output_path) &&
-         !strcmp(source_path, output_path)))
-        goto invalid_output;
+    if (!*output) goto invalid_output;
+    for (index = 0; index < count; index++) {
+        source = sources[index];
+        if (!strcmp(source, output) ||
+            (realpath(source, source_path) && realpath(output, output_path) &&
+             !strcmp(source_path, output_path)))
+            goto invalid_output;
+    }
     slash = strrchr(output, '/');
     length = slash ? (size_t)(slash - output) + 1 : 0;
     if (length + sizeof(temp_output) > sizeof(target)) goto invalid_output;
@@ -97,14 +146,21 @@ static int compile(const char *source, const char *output, int mode,
         if (fd < 0) goto failure;
         has_assembly = 1;
     }
-    if (mode == 'c' && write(fd, object, sizeof(object) - 1) != sizeof(object) - 1)
+    if (mode == 'c' && (write(fd, object, sizeof(object) - 1) != sizeof(object) - 1 ||
+        write(fd, "\n", 1) != 1))
         goto failure;
     if (!mode || mode == 'S') {
         if (write(fd, header, sizeof(header) - 1) != sizeof(header) - 1)
             goto failure;
     }
-    result = run(subc, fd);
-    if (result) goto cleanup;
+    for (index = 0; index < count; index++) {
+        source = sources[index];
+        if (!mode && has_suffix(basename_of(source), ".o"))
+            result = append_object(source, index + 1, fd);
+        else
+            result = translate(source, mode, mode == 'c' ? 999 : index + 1, fd, subc, last);
+        if (result) goto cleanup;
+    }
     if (!mode || mode == 'S') {
         if (write(fd, footer, sizeof(footer) - 1) != sizeof(footer) - 1)
             goto failure;
@@ -200,18 +256,20 @@ int main(int argc, char **argv)
             break;
         }
     }
-    if (!count && is_cpp) return compile("-", output, mode, subc, last);
-    if (!count || (count > 1 && (output || (mode != 'c' && mode != 'S'))))
-        goto usage;
+    if (!count && is_cpp) {
+        argument = "-";
+        return compile(&argument, 1, output, mode, subc, last);
+    }
+    if (!count || (mode && count > 1 && (output || mode == 'E'))) goto usage;
     if (mode != 'E') {
         for (index = 0; index < count; index++) {
             leaf = basename_of(sources[index]);
-            length = strlen(leaf);
-            if (length < 3 || strcmp(leaf + length - 2, ".c")) goto usage;
+            if (!has_suffix(leaf, ".c") && (mode || !has_suffix(leaf, ".o"))) goto usage;
         }
     }
+    if (!mode) return compile(sources, count, output, mode, subc, last);
     for (index = 0; index < count; index++) {
-        status = compile(sources[index], output, mode, subc, last);
+        status = compile(sources + index, 1, output, mode, subc, last);
         if (status >= 128) return status;
         if (status && !result) result = status;
     }
@@ -221,6 +279,6 @@ usage:
     if (is_cpp)
         fprintf(stderr, "usage: cpp [-o output] [-D name] [-U name] [-I dir] [file]\n");
     else
-        fprintf(stderr, "usage: cc [-c|-E|-S] [-o output] [-D name] [-U name] [-I dir] file.c [file.c ...]\n");
+        fprintf(stderr, "usage: cc [-c|-E|-S] [-o output] [-D name] [-U name] [-I dir] file ...\n");
     return 2;
 }
