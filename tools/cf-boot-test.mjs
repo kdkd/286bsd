@@ -8253,7 +8253,8 @@ async function checkForScripts(serial) {
   const loops = [
     ['busy-loop.sh', 'echo loop-ready\nfor step in first second; do\nwhile true; do\ntrue\ndone\ndone\n'],
     ['sleep-loop.sh', 'echo loop-ready\nwhile sleep 15; do\necho skipped\ndone\n'],
-    ['linear.sh', 'echo loop-ready\n' + 'true\n'.repeat(8000)],
+    ['linear.sh', "trap 'write /spool/interrupt-cleanup cleanup-ran' EXIT\n" +
+      'echo loop-ready\n' + 'true\n'.repeat(8000)],
   ];
   writeFileSync(input, 'true\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'loop-child.sh', input]);
@@ -8297,6 +8298,7 @@ async function checkForScripts(serial) {
       await expect(prompt);
       await command('echo $?', '\r\n130\r\n');
     }
+    await command('cat /spool/interrupt-cleanup', '\r\ncleanup-ran\r\n');
     guest.stdin.write('sh /spool/iterate.sh\recho kept-typeahead\r');
     await expect('\r\ntail=lastword\r\nat286% echo kept-typeahead\r\nkept-typeahead\r\n');
   });
