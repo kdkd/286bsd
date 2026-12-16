@@ -45,7 +45,16 @@ try {
   await expect(prompt);
   await command('srcmount');
   await command('cd /spool');
+  await command("ash -c 'test -r driver-probe.c && test ! -r missing-driver-probe.c'");
+  await status(0);
   assert.match(await command("ash -c 'command -v cc'"), /\r\n\/usr\/bin\/cc\r\n/);
+  assert.match(await command("ash -c 'sed -n 1p driver-probe.c'"), /return RESULT/);
+  await command("ash -c 'cmp -s driver-probe.c driver-probe.c'");
+  await status(0);
+  await command("ash -c 'cmp -s driver-probe.c /dev/null'");
+  await status(1);
+  await command("ash -c 'cmp -s driver-probe.c missing-driver-probe.c'");
+  await status(2);
   assert.match(await command("ash -c 'cc -E -D RESULT=47 driver-probe.c'"), /return 47/);
   await status(0);
   await command("ash -c 'cc -c -DRESULT=47 driver-probe.c'");

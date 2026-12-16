@@ -249,6 +249,12 @@
   a here-document. The current Autoconf run reads the 2,424-byte C99
   declarations and reaches the 20 KiB variable table limit. It returns
   to the same console session and produces no Makefile.
+  The optional `make cf-ash-toolchain` image has a separate path through
+  the same generated script. In an 8 MiB QEMU guest, Ash and the native
+  SubC driver pass the compiler, executable suffix, native execution,
+  and object suffix checks. The C99 probes fill `config.log` to the
+  writable filesystem's 65,535-byte file limit. Ash then runs out of
+  heap during the C89 probe, before creating a Makefile.
 - Evaluate rsync and a small OpenSSL build after the toolchain can link
   larger programs. Measure cryptography and transfers on a physical 286.
 - Test DOS memory reclamation on physical AT systems with resident

@@ -8,7 +8,11 @@
  
        switch (op) {
        case NOT:
-@@ -289,10 +288,7 @@
+@@ -283,0 +283,3 @@
++	    /* The kernel reports only the type for entries with implicit modes. */
++	    if (fs->rcode >= 0 && !(fs->stat.st_mode & 0777))
++		  goto true;
+@@ -289,10 +292,7 @@
        case ISEXEC:
  	    i = 01;
  permission:
