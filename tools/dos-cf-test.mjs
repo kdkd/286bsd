@@ -98,7 +98,7 @@ async function boot(stage, check, ram = '1M', driveImage = disk, alternateSerial
   ];
   if (stage) args.push('-drive', 'file=' + floppy + ',if=floppy,format=raw');
   else if (networked) args.push('-device', `ne2k_isa,netdev=lan,iobase=${ne2kBase},irq=${ne2kIrq}`, '-netdev',
-    'user,id=lan,hostfwd=tcp:127.0.0.1:' + httpPort + '-:80');
+    httpPort ? 'user,id=lan,hostfwd=tcp:127.0.0.1:' + httpPort + '-:80' : 'user,id=lan,restrict=on');
   const serialLog = trace ? openSync(join(scratch, 'serial-' + ++bootCount + '.log'), 'wx') : null;
   const child = spawn(qemu, args, { stdio: ['pipe', 'pipe', 'inherit'] });
   let childError;
@@ -434,6 +434,16 @@ async function checkDosSplit() {
     console.log('Ctrl-C stopped the foreground process and both descendants.');
     await checkSplitResident(commandLine, residentKiB);
     await commandLine('file /usr/bin/subc', 'separate instruction and data segments');
+    if (process.env.BSD286_TEST_DOS_TOOLCHAIN === '1') {
+      await commandLine("ash -c 'command -v cc'", '\r\n/usr/bin/cc\r\n');
+      await commandLine("ash -c 'cc -M /usr/src/ports/subc/sample.c'",
+        '\r\nsample.o: /usr/src/ports/subc/sample.c');
+      await commandLine("ash -c 'cc -o /usr/dos-toolchain /usr/src/ports/subc/sample.c'", prompt);
+      await commandLine('echo $?', '\r\n0\r\n');
+      await commandLine('/usr/dos-toolchain', '\r\nSubC compiled this structure on 286BSD\r\n');
+      await commandLine('echo $?', '\r\n42\r\n');
+      console.log('Passed: Ash, cc, and mininasm built and ran a program after the FreeDOS launch.');
+    }
     await commandLine('mkdir -p /usr/tmp', prompt);
     await commandLine('cp -R /usr/src/ports/subc /usr/tmp', prompt);
     await commandLine('echo $?', '\r\n0\r\n');
@@ -1797,7 +1807,7 @@ async function checkDosCf() {
 let passed = false;
 try {
   if (trace) console.log('FreeDOS test files in ' + scratch);
-  if ((net && !sourceCache) || nativeServer || nativeServerShell) httpPort = await availablePort();
+  if ((net && !sourceCache && !splitCompiler) || nativeServer || nativeServerShell) httpPort = await availablePort();
   await setupDos();
   if (sourceCache) await checkSourceCache();
   else if (nativeServerShell) await checkNativeServerShell();

@@ -16,6 +16,7 @@ NE2K_BASE ?= 0x300
 NE2K_IRQ ?= 9
 XTIDE_NE2K_BASE ?= 0x320
 DOS_SPLIT_SUBC ?= 0
+DOS_SPLIT_TOOLCHAIN ?= 0
 RAM_KIB ?= 256
 EMS_PORT ?= 0x260
 EMS_FRAME ?= 0xe0000
@@ -165,14 +166,20 @@ cf-ash-split: cf-ash-bin ia16-ash-split ia16-sed-split
 ia16-subc-driver: build/shell-cf-split.bin
 	$(MAKE) -f ports/subc/Makefile driver NODE="$(NODE)" NASM="$(NASM)"
 
-cf-ash-toolchain: cf-ash-bin ia16-ash-split ia16-sed-split subc-self ia16-subc-driver ia16-mininasm
+ASH_TOOLCHAIN = cf-ash-bin ia16-ash-split ia16-sed-split subc-self ia16-subc-driver ia16-mininasm
+
+define stage_ash_toolchain
+cp build/ia16-ash-bin/* "$(1)/"; \
+cp build/ia16-ash-split/ash "$(1)/ash"; \
+cp build/ia16-sed-split/bsdsed "$(1)/sed"; \
+cp ports/egrep.sh "$(1)/egrep"; \
+cp ports/fgrep.sh "$(1)/fgrep"; \
+cp build/ia16-subc/cc build/ia16-mininasm/mininasm "$(1)/"
+endef
+
+cf-ash-toolchain: $(ASH_TOOLCHAIN)
 	@set -e; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
-	    cp build/ia16-ash-bin/* "$$scratch/"; \
-	    cp build/ia16-ash-split/ash "$$scratch/ash"; \
-	    cp build/ia16-sed-split/bsdsed "$$scratch/sed"; \
-	    cp ports/egrep.sh "$$scratch/egrep"; \
-	    cp ports/fgrep.sh "$$scratch/fgrep"; \
-	    cp build/ia16-subc/cc build/ia16-mininasm/mininasm "$$scratch/"; \
+	    $(call stage_ash_toolchain,$$scratch); \
 	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
 	      BSD286_SUBC_DIR=build/subc-self $(MAKE) cf-update \
 	      DISK="$(or $(DISK),build/cf-ash-toolchain.img)"
@@ -395,11 +402,11 @@ dos-cf: $(DOS_KERNEL) $(DOS_SERVER_SOURCE)
 	    $(DOS_KERNEL) $(DOS_LISTING) $(DOS_SHELL) $(DOS_SERVER_SOURCE)
 	cp $(DOS_KERNEL) $(DOS_LOADER)
 
-dos-cf-split: DOS_SPLIT_DIR = build/dos-split
+dos-cf-split: DOS_SPLIT_DIR = build/dos-split$(if $(filter 1,$(DOS_SPLIT_TOOLCHAIN)),-toolchain)
 dos-cf-split: DOS_SPLIT_IO = -DNE2K_BASE=$(NE2K_BASE)
-dos-cf-split-xtide: DOS_SPLIT_DIR = build/dos-split-xtide
+dos-cf-split-xtide: DOS_SPLIT_DIR = build/dos-split-xtide$(if $(filter 1,$(DOS_SPLIT_TOOLCHAIN)),-toolchain)
 dos-cf-split-xtide: DOS_SPLIT_IO = -DNE2K_BASE=$(XTIDE_NE2K_BASE) -DCF_XTIDE=1
-dos-cf-split dos-cf-split-xtide: build/shell-cf-split.inc $(if $(filter 1,$(DOS_SPLIT_SUBC)),subc-self)
+dos-cf-split dos-cf-split-xtide: build/shell-cf-split.inc $(if $(filter 1,$(DOS_SPLIT_TOOLCHAIN)),$(ASH_TOOLCHAIN),$(if $(filter 1,$(DOS_SPLIT_SUBC)),subc-self))
 	mkdir -p "$(DOS_SPLIT_DIR)"
 	@set -e; scratch=$$(mktemp -d "$(DOS_SPLIT_DIR)/pack.XXXXXX"); trap 'rm -r "$$scratch"' EXIT; \
 	    $(NASM) $(DOS_SPLIT_IO) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_SPLIT_EXEC=1 \
@@ -407,7 +414,16 @@ dos-cf-split dos-cf-split-xtide: build/shell-cf-split.inc $(if $(filter 1,$(DOS_
 	    $(NASM) $(DOS_SPLIT_IO) -DCF_ROOT=1 -DCF_SPLIT_SHELL=1 -DCF_RAW_INSTALL=1 \
 	        '-DSHELL_INCLUDE="shell-cf-split.inc"' -I src/ -I build/ -f bin \
 	        -l "$$scratch/cf-bootstrap.lst" -o "$$scratch/cf-bootstrap.bin" src/kernel.asm; \
-	    BSD286_SUBC_DIR="$(if $(filter 1,$(DOS_SPLIT_SUBC)),build/subc-self)" \
+	    if [ "$(DOS_SPLIT_TOOLCHAIN)" = 1 ]; then \
+	        mkdir "$$scratch/programs"; \
+	        if [ -n "$$BSD286_PORT_BIN_DIR" ]; then \
+	            cp -R "$$BSD286_PORT_BIN_DIR/." "$$scratch/programs/"; \
+	        fi; \
+	        $(call stage_ash_toolchain,$$scratch/programs); \
+	        export BSD286_EXEC_SHELL=build/ia16-ash-split/ash; \
+	        export BSD286_PORT_BIN_DIR="$$scratch/programs"; \
+	    fi; \
+	    BSD286_SUBC_DIR="$(if $(filter 1,$(DOS_SPLIT_SUBC) $(DOS_SPLIT_TOOLCHAIN)),build/subc-self)" \
 	    $(NODE) tools/mkbuilddisk.mjs --cf-wide "$(or $(DISK),$(DOS_SPLIT_DIR)/286NET.IMG)" \
 	        "$$scratch/cf-bootstrap.bin" "$$scratch/cf-bootstrap.lst" build/shell-cf-split.bin; \
 	    mv "$$scratch/286NET.COM" "$(DOS_SPLIT_DIR)/286NET.COM"
@@ -416,7 +432,8 @@ test-dos-cf-split:
 	test -n "$(FREEDOS_IMG)"
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) dos-cf-split DOS_SPLIT_DIR="$$scratch" DOS_SPLIT_SUBC=1 && \
-	    BSD286_TEST_DOS_SPLIT=1 NE2K_BASE="$(NE2K_BASE)" NE2K_IRQ="$(NE2K_IRQ)" \
+	    BSD286_TEST_DOS_SPLIT=1 BSD286_TEST_DOS_TOOLCHAIN="$(DOS_SPLIT_TOOLCHAIN)" \
+	        NE2K_BASE="$(NE2K_BASE)" NE2K_IRQ="$(NE2K_IRQ)" \
 	        $(NODE) tools/dos-cf-test.mjs "$(FREEDOS_IMG)" "$(QEMU)" 1 "$$scratch"
 
 test-native-dos-cf-split: subc-self build/cf-mbr.bin

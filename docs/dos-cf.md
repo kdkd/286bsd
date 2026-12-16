@@ -441,6 +441,16 @@ the host or use the rebuilt DOS repacker after an in-guest `buildworld`.
 either FreeDOS split build. To include those files and the server tools
 in an XTIDE release archive, run `make release-xtide DOS_SPLIT_SUBC=1`.
 The archive filename ends in `-subc.zip`.
+
+Use `make dos-cf-split-xtide DOS_SPLIT_TOOLCHAIN=1` to build a launcher
+pair with Ash, `cc`, `/lib/cpp`, and `mininasm`. Copy the matching
+`286NET.COM` and `286NET.IMG` from `build/dos-split-xtide-toolchain/`.
+For standard ATA, use `dos-cf-split` and copy the files from
+`build/dos-split-toolchain/`. The option includes SubC and its sources.
+Build it with the [IA-16 cross-toolchain](ia16.md#use-the-dos-toolchain-from-macos).
+After the DOS launch, run `srcmount` and `ash -i` to use the standalone
+compiler.
+
 [Build SubC and its sources](../ports/subc/README.md#rebuild-the-compiler-inside-286bsd)
 [Rebuild and install the server](server-rebuild.md)
 
