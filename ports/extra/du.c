@@ -11,10 +11,14 @@
 #define LASTLV (18*WALK_FRAME)
 #define BASEPOS (LASTLV+WALK_FRAME)
 #define BLOCK_BASE 16384
+#define ONE_FS 64
+#ifndef DIRENT_ONE
+#define DIRENT_ONE 0x8000
+#endif
 
 int usage(void)
 {
-    fputs("usage: du [-a | -d DEPTH | -s] [-c] [-h | -k] [FILE ...]\r\n",stderr);
+    fputs("usage: du [-a | -d DEPTH | -s] [-cx] [-h | -k] [FILE ...]\r\n",stderr);
     return 2;
 }
 
@@ -119,22 +123,36 @@ int main(int argc, char **argv)
     /* Save each parent directory's cursor, path length, and running total. */
     int walk[BASEPOS+4];
     int *frame, *total;
-    int arg, fd, fd_depth, is_dir, n, i, depth, mode=0, low, high;
-    int report_depth=-1, status=0;
+    char *option;
+    int arg=1, fd, fd_depth, is_dir, n, i, depth, mode=0, low, high;
+    int report_depth=-1, status=0, filesystem;
 
-    opterr=0;
-    while ((n=getopt(argc,argv,"acd:hks"))!=-1) {
-        switch (n) {
-        case 'a': mode=mode|1; break;
-        case 's': mode=mode|2; break;
-        case 'k': mode=(mode&~16)|4; break;
-        case 'h': mode=(mode&~4)|16; break;
-        case 'c': mode=mode|32; break;
-        case 'd':
-            report_depth=parse_depth(optarg);
-            if (report_depth<0) return usage();
-            break;
-        default: return usage();
+    while (arg<argc) {
+        option=argv[arg];
+        if (*option!='-' || !option[1]) break;
+        option++;
+        arg++;
+        if (*option=='-' && !option[1]) break;
+        while (*option) {
+            n=*option++;
+            switch (n) {
+            case 'a': mode=mode|1; break;
+            case 's': mode=mode|2; break;
+            case 'k': mode=(mode&~16)|4; break;
+            case 'h': mode=(mode&~4)|16; break;
+            case 'c': mode=mode|32; break;
+            case 'x': mode=mode|ONE_FS; break;
+            case 'd':
+                if (!*option) {
+                    if (arg==argc) return usage();
+                    option=argv[arg++];
+                }
+                report_depth=parse_depth(option);
+                if (report_depth<0) return usage();
+                option="";
+                break;
+            default: return usage();
+            }
         }
     }
     if ((mode&3)==3 || ((mode&3) && report_depth>=0)) return usage();
@@ -145,7 +163,6 @@ int main(int argc, char **argv)
     total=&walk[BASEPOS];
     total[2]=0;
     total[3]=0;
-    arg=optind;
     do {
         if (arg==argc) {
             memcpy(path,".",2);
@@ -182,6 +199,12 @@ int main(int argc, char **argv)
                 }
                 st[1]=st[1]&0xf0;
                 is_dir=st[1]==64;
+                if (is_dir && (mode&ONE_FS)) {
+                    n=getdirfsid(path);
+                    if (n<0) return ioerr(path);
+                    if (!depth) filesystem=n;
+                    else if (n!=filesystem) is_dir=0;
+                }
             }
             low=0;
             high=0;
@@ -189,18 +212,16 @@ int main(int argc, char **argv)
                 if (fd_depth!=depth) {
                     /* Save the parent's cursor only when descending. */
                     if (fd>=0) {
-                        walk[fd_depth]=lseek(fd,0,SEEK_CUR);
-                        if (walk[fd_depth]<0 || close(fd)) return ioerr(path);
+                        i=lseek(fd,0,SEEK_CUR);
+                        if (i<0 || close(fd)) return ioerr(path);
+                        frame[-WALK_FRAME]=i;
                     }
                     fd=open(path,O_RDONLY);
                     if (fd<0) return ioerr(path);
                     if (lseek(fd,frame[0],SEEK_SET)<0) return ioerr(path);
                     fd_depth=depth;
                 }
-                for (i=12; i<=ENTMAX; i=i+4) {
-                    n=getdirentries(fd,entry,i,&walk[BASEPOS]);
-                    if (n>=0) break;
-                }
+                n=getdirentries(fd,entry,DIRENT_ONE|ENTMAX,&walk[BASEPOS]);
                 if (n<0) return ioerr(path);
                 if (n) {
                     i=strlen(path);
@@ -231,13 +252,13 @@ int main(int argc, char **argv)
                 /* Shift the little-endian byte count by nine, then round. */
                 low=(st[3]>>1)+((st[4]&127)<<7);
                 high=(st[4]>>7)+(st[5]<<1);
-                if (st[2] || (st[3]&1)) low++;
+                if (st[2] | (st[3]&1)) low++;
                 high=high+(low>>14);
                 low=low&(BLOCK_BASE-1);
             }
-            if (!depth || (mode&1) || (is_dir && depth<=report_depth))
-                if (!report(path,low,high,mode)) return ioerr(path);
             n=!depth;
+            if (n || (mode&1) || (is_dir && depth<=report_depth))
+                if (!report(path,low,high,mode)) return ioerr(path);
             if (n) {
                 if (!(mode&32)) break;
                 frame=total;

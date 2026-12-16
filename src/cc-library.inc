@@ -7,6 +7,7 @@ cc_library_calls:
     cc_builtin_target "fseek", CC_FSEEK_TARGET, CC_ARGS_PNN
     cc_builtin_target "ftell", CC_FTELL_TARGET, CC_ARGS_P
     cc_builtin_inline "ftruncate32", cc_ftruncate32_code, CC_ARGS_NP
+    cc_builtin_inline "getdirfsid", cc_getdirfsid_code, CC_ARGS_P
     cc_builtin_special "getopt", U(cc_getopt_compile)
     cc_builtin_special "isalnum", U(cc_isalnum)
     cc_builtin_special "isalpha", U(cc_isalpha)
@@ -25,6 +26,13 @@ cc_fileno_code:
 .first:
     pop ax
     dec ax                     ; A stream is its descriptor plus one.
+.end:
+
+cc_getdirfsid_code:
+    db .end-.first
+.first:
+    pop dx
+    sys SYS_DIRFSID
 .end:
 
 cc_lseek32_code:
@@ -107,10 +115,11 @@ cc_getopt_storage:
     mov word [U(cc_getopt_entry)], 0
     push di
     lea di, [bx+U(literal_buffer)]
-    mov ax, 1
-    stosw
-    stosw
     xor ax, ax
+    inc ax
+    stosw
+    stosw
+    dec ax
     mov cx, (OPT_BYTES-4)/2
     rep stosw
     pop di
@@ -174,21 +183,11 @@ cc_getopt_names:
     db 0
 %include "worker-getopt.inc"
 
-%macro cc_ctype 2
+%macro cc_ctype 1
 %1:
-    push word U(%2)
-    jmp cc_ctype_expression
+    ; The return address points to the inline template.
+    call cc_ctype_expression
 %endmacro
-
-cc_ctype cc_isalnum, cc_isalnum_code
-cc_ctype cc_isalpha, cc_isalpha_code
-cc_ctype cc_isdigit, cc_isdigit_code
-cc_ctype cc_islower, cc_islower_code
-cc_ctype cc_isspace, cc_isspace_code
-cc_ctype cc_isupper, cc_isupper_code
-cc_ctype cc_isxdigit, cc_isxdigit_code
-cc_ctype cc_tolower, cc_tolower_code
-cc_ctype cc_toupper, cc_toupper_code
 
 cc_ctype_expression:
     mov bx, U(token_lparen)
@@ -212,7 +211,7 @@ cc_ctype_expression:
     jb %1
 %endmacro
 
-cc_isalnum_code:
+cc_ctype cc_isalnum
     db .end-.start
 .start:
     CTYPE_DIGIT_BRANCH .digit
@@ -223,26 +222,26 @@ cc_isalnum_code:
     mov ax, 1
 .end:
 
-cc_isalpha_code:
+cc_ctype cc_isalpha
     db .end-.start
 .start:
     or al, 0x20
     CTYPE_RANGE 'a', 'z'
 .end:
 
-cc_isdigit_code:
+cc_ctype cc_isdigit
     db .end-.start
 .start:
     CTYPE_RANGE '0', '9'
 .end:
 
-cc_islower_code:
+cc_ctype cc_islower
     db .end-.start
 .start:
     CTYPE_RANGE 'a', 'z'
 .end:
 
-cc_isspace_code:
+cc_ctype cc_isspace
     db .end-.start
 .start:
     cmp ax, ' '
@@ -253,13 +252,13 @@ cc_isspace_code:
     mov ax, 1
 .end:
 
-cc_isupper_code:
+cc_ctype cc_isupper
     db .end-.start
 .start:
     CTYPE_RANGE 'A', 'Z'
 .end:
 
-cc_isxdigit_code:
+cc_ctype cc_isxdigit
     db .end-.start
 .start:
     CTYPE_DIGIT_BRANCH .digit
@@ -270,7 +269,7 @@ cc_isxdigit_code:
     mov ax, 1
 .end:
 
-cc_tolower_code:
+cc_ctype cc_tolower
     db .end-.start
 .start:
     mov bx, ax
@@ -280,7 +279,7 @@ cc_tolower_code:
     or al, 0x20
 .end:
 
-cc_toupper_code:
+cc_ctype cc_toupper
     db .end-.start
 .start:
     mov bx, ax

@@ -329,6 +329,8 @@ individual files, `-s` for a total per operand, or `-d 1` to show the
 operand and its immediate subdirectories. Add `-c` for the combined
 total of all operands. It sums file lengths
 rounded up to 512 bytes, including large DOS files under `/mnt/dos`.
+`du -x` stays on the filesystem of each operand. For example, `du -sx /mnt`
+skips the DOS partition, and `du -sx /mnt/dos` counts it.
 If a path is too long to visit, `du` reports a partial total and exits with
 status 1.
 `df` reports the spool's free allocation slots.

@@ -5,6 +5,7 @@
 #define DT_DIR 4
 #define DT_REG 8
 #define MAXNAMLEN 63
+#define DIRENT_ONE 0x8000
 
 struct dirent {
     unsigned long d_fileno;
@@ -15,5 +16,6 @@ struct dirent {
 };
 
 int getdirentries(int, char *, int, long *);
+int getdirfsid(const char *);
 
 #endif

@@ -177,6 +177,9 @@ and the file size as `st_size[0]` and `st_size[1]`, low word first.
 Advance by each record's `d_reclen` to find the next record. The file number
 and the starting position returned through `base` each use two words, low
 word first.
+OR `DIRENT_ONE` with the buffer size to read at most one record.
+`getdirfsid(path)` returns comparable mount identifiers for directories and
+returns `-1` if the directory cannot be resolved.
 
 SubC uses byte alignment for character fields and two-byte alignment for
 integer and pointer fields. Rebuild modules that share C structs together

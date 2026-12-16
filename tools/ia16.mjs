@@ -283,6 +283,7 @@ trap lseek32, ${constant('SYS_LSEEK32')}, bx, dx, cx
 trap dup, ${constant('SYS_DUP')}, bx
 trap dup2, ${constant('SYS_DUP2')}, bx, dx
 trap getdirentries, ${constant('SYS_GETDIRENTRIES')}, bx, dx, cx, si
+trap getdirfsid, ${constant('SYS_DIRFSID')}, dx
 trap getenv, ${constant('SYS_GETENV')}, dx
 trap listen, ${constant('SYS_LISTEN')}, bx, dx
 trap shutdown, ${constant('SYS_SHUTDOWN')}, bx, dx

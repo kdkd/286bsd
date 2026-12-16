@@ -1,4 +1,5 @@
 %define DIR_HEADER_BYTES 8
+%define DIR_FSID_PRIVATE_HOME 6
 DIR_SPOOL_START equ 3072
 
 vfs_open_directory:
@@ -42,7 +43,57 @@ vfs_directory_seek:
     mov [ss:di+VFS_POS], ax
     jmp sys_return
 
-; BX is the descriptor number, DX the output buffer, CX its capacity,
+; Return a mount identity for the directory named by DX.
+proc_dirfsid:
+    call vfs_copy_path
+    jc .invalid
+    call vfs_lookup_directory
+    jc .invalid
+    mov ax, cx
+    cmp ax, VFS_DIR_FAT
+    jbe .result                 ; /usr (also /spool) or /mnt/dos
+    push ds
+    pop es
+    mov si, vfs_path
+    cmp word [src_count], 0
+    je .usr
+    mov di, .source_mount
+    call vfs_directory_prefix
+    mov al, VFS_DIR_SOURCE
+    jnc .result
+.usr:
+    cmp byte [spool_ready], 0
+    je .ram
+    mov di, .usr_mount
+    call vfs_directory_prefix
+    mov al, VFS_DIR_SPOOL
+    jnc .result
+.ram:
+    mov di, .tmp_mount
+    call vfs_directory_prefix
+    mov al, VFS_DIR_RAM
+    jnc .result
+    mov di, .root_mount
+    call vfs_directory_prefix
+    jnc .private
+    mov di, .home_mount
+    call vfs_directory_prefix
+    jnc .private
+    mov al, VFS_DIR_FIXED
+.result:
+    jmp sys_return
+.private:
+    mov al, DIR_FSID_PRIVATE_HOME
+    jmp .result
+.invalid:
+    jmp syscall.invalid
+.source_mount db "/usr/src",0
+.usr_mount db "/usr",0
+.tmp_mount db "/tmp",0
+.root_mount db "/root",0
+.home_mount db "/home",0
+
+; BX is the descriptor number, DX the output buffer, CX its capacity and flags,
 ; and SI points to the four-byte base entry position.
 proc_getdirentries:
     call vfs_descriptor
@@ -62,7 +113,10 @@ proc_getdirentries:
     ja syscall.invalid
     cmp word [bp+F_DX], 0
     je syscall.invalid
+    push word [bp+F_CX]
+    and byte [bp+F_CX+1], ~(DIRENT_ONE >> 8) & 0xff
     call vfs_user_buffer
+    pop word [bp+F_CX]
     jc syscall.invalid
     call vfs_directory_path
     jc syscall.invalid
@@ -77,7 +131,11 @@ proc_getdirentries:
     call vfs_directory_emit
     jc .full
     inc word [vfs_dir_cursor]
-    jnz .next
+    jz .overflow
+    test byte [bp+F_CX+1], DIRENT_ONE >> 8
+    jz .next
+    jmp .done
+.overflow:
     dec word [vfs_dir_cursor]
     jmp .done
 .full:
@@ -258,7 +316,9 @@ vfs_directory_emit:
     mov di, [vfs_dir_written]
     add di, ax
     jc .full
-    cmp di, [bp+F_CX]
+    mov dx, [bp+F_CX]
+    and dh, ~(DIRENT_ONE >> 8) & 0xff
+    cmp di, dx
     ja .full
     xchg di, [vfs_dir_written]
     add di, [bp+F_DX]

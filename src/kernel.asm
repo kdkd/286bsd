@@ -3,8 +3,10 @@ bits 16
 org 0x100
 %include "abi.inc"
 %include "path.inc"
-%ifdef CF_SPLIT_EXEC
 %ifdef CF_DOS_IMAGE
+%ifdef CF_SPLIT_EXEC
+    %define CF_RECLAIM_ROOT_PROBE 1
+%elifdef CF_SRC_CACHE
     %define CF_RECLAIM_ROOT_PROBE 1
 %endif
 %endif
@@ -2219,6 +2221,7 @@ sysvec:
     dw proc_fd_truncate32
     dw proc_fdopen
     dw proc_execv
+    dw proc_dirfsid
 %endif
 %if ($-sysvec)/2 != SYS_LAST_CALL+1
     %error Syscall table and dispatch limit do not agree

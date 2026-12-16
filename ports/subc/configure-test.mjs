@@ -74,9 +74,16 @@ static int check_directory(void)
     if (getdirentries(fd, &entry, 12, base) != 12) return 20;
     if (base[0] != 1 || base[1] || entry.d_namlen != 2 ||
         strcmp(entry.d_name, "..")) return 21;
-    if (lseek(fd, 0, SEEK_SET) || getdirentries(fd, &entry, 12, base) != 12 ||
+    if (lseek(fd, 0, SEEK_SET) ||
+        getdirentries(fd, &entry, DIRENT_ONE | sizeof(entry), base) != 12 ||
         base[0] || strcmp(entry.d_name, ".")) return 22;
     if (close(fd) || getdirentries(fd, &entry, sizeof(entry), base) != -1) return 23;
+    if (getdirfsid("/usr") <= 0 || getdirfsid("/usr") != getdirfsid("/spool") ||
+        getdirfsid("/usr") == getdirfsid("/") || getdirfsid("/missing") != -1) return 24;
+    if (getdirfsid("/usr/include") != getdirfsid("/usr") ||
+        getdirfsid("/usr/src") == getdirfsid("/usr") ||
+        getdirfsid("/root") == getdirfsid("/") ||
+        getdirfsid("/tmp") == getdirfsid("/root")) return 25;
     return 0;
 }
 
@@ -183,9 +190,9 @@ const commands = [
   'subcc -E -o descriptor-expanded.c /spool/descriptor.c',
   'subcc -E -o descriptor-expanded.c /spool/absent.c; test "$?" -eq 1',
   'subcc -o descriptor descriptor-expanded.c',
-  './descriptor',
   'srcmount',
-  'subcc -o du /usr/src/ports/extra/du.c getopt.o',
+  './descriptor',
+  'subcc -o du /usr/src/ports/extra/du.c',
   './du -s /etc',
   'subcc -o process /spool/process.c', './process',
   'subcc -E /usr/byte.c | grep -F "typedef unsigned char octet"',

@@ -21,6 +21,8 @@ cf_root_slot db "?"
 %endif
 %ifdef CF_RECLAIM_ROOT_PROBE
 cf_root_read_only db " (ro)",13,10,0
+%elifdef CF_RAW_INSTALL
+cf_root_read_only db ", read-only",13,10,0
 %else
 cf_root_read_only db ", read-only files loaded on demand",13,10,0
 %endif
@@ -89,7 +91,7 @@ cf_root_boot:
 %endif
     cmp word [di+14], 0
     jne .size_ok
-%ifdef CF_RECLAIM_ROOT_PROBE
+%ifdef CF_COMMAND_OVERLAYS
     ; The spool and source mounts select their layouts from this limit.
     ; Bound I/O by the actual partition instead of a legacy image size.
     mov al, [di+13]
@@ -102,17 +104,6 @@ cf_root_boot:
     mov al, [di+13]
     cmp al, ch
     jae .size_ok
-%ifdef CF_COMMAND_OVERLAYS
-    mov ch, CF_SPOOL_PRIOR_MAX_SECTORS/256
-    cmp al, ch
-    jae .size_ok
-    mov ch, CF_SPOOL_WIDE_SECTORS/256
-    cmp al, ch
-    jae .size_ok
-    mov ch, CF_SPOOL_SPLIT_SECTORS/256
-    cmp al, ch
-    jae .size_ok
-%endif
     mov ch, CF_SPOOL_SOURCE_SECTORS/256
     cmp al, ch
     jae .size_ok
@@ -192,8 +183,9 @@ cf_root_boot_return equ $
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [swap_enabled], 0
 %endif
-    mov word [cf_volume], 0
-    mov word [cf_volume+2], 0
+    xor ax, ax
+    mov [cf_volume], ax
+    mov [cf_volume+2], ax
 .missing:
     mov si, cf_root_missing
     ret

@@ -701,6 +701,7 @@
 %define SYS_FTRUNCATE32 121
 %define SYS_FDOPEN 122
 %define SYS_EXECVE 123
+%define SYS_DIRFSID 124
 %define HOSTNAME_BYTES 32
 %define SCRIPT_FRAME_SAVE 0
 %define SCRIPT_FRAME_RESTORE 1
@@ -739,6 +740,7 @@
 %define DIR_TYPE_CHR 2
 %define DIR_TYPE_DIR 4
 %define DIR_TYPE_REG 8
+%define DIRENT_ONE 0x8000
 ; Retry transient RTC updates in user mode so the scheduler can still run.
 %macro rtc_read_retry 1
     sys SYS_TICKS
@@ -758,7 +760,7 @@
 %%done:
 %endmacro
 %ifdef CF_COMMAND_OVERLAYS
-    %assign SYS_LAST_CALL SYS_EXECVE
+    %assign SYS_LAST_CALL SYS_DIRFSID
 %elifdef CF_EXTENDED_IO
     %assign SYS_LAST_CALL SYS_RMDIR
 %elifdef CF_ROOT

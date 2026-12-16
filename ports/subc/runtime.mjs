@@ -83,6 +83,7 @@ const fields = {
   syscall: constants.get('SYSCALL'),
   exit: constants.get('SYS_EXIT'),
   getdirentries: constants.get('SYS_GETDIRENTRIES'),
+  dirfsid: constants.get('SYS_DIRFSID'),
   seek32: constants.get('SYS_LSEEK32'),
   fork: constants.get('SYS_FORK'),
   waitpid: constants.get('SYS_WAITPID'),

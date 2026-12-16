@@ -800,7 +800,7 @@ disk_unmounted_msg db "Shared /tmp is RAM-only. Last disk generation ",0
 %ifdef FLOPPY_STORE
 disk_mounted_msg db "Shared /tmp backed by floppy snapshots. Disk generation ",0
 %else
-disk_mounted_msg db "Shared /tmp backed by IDE snapshots. Disk generation ",0
+disk_mounted_msg db "/tmp IDE snapshots. Disk generation ",0
 %endif
 %ifdef CF_ROOT
 disk_boot_mounted db "disk0: CF snapshots mounted on /tmp and homes",13,10,0

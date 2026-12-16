@@ -12,28 +12,12 @@ cf_file_mount:
     jnz .bad
     test cx, cx
     jnz .bad
-%ifdef CF_RECLAIM_ROOT_PROBE
     ; The chain and root signature determine the layout after the size check.
     cmp si, CF_VOLUME_SECTORS/128
     jb .bad
     cmp si, CF_SPOOL_MAX_SECTORS/128
     ja .bad
     mov ax, si
-%else
-    mov ax, si
-    test ah, ah
-    jnz .bad
-    mov si, cf_file_sizes
-    mov cx, cf_file_sizes_end-cf_file_sizes
-.size_option:
-    cmp al, [si]
-    je .size
-    inc si
-    loop .size_option
-    stc
-    ret
-.size:
-%endif
     shl ax, 7
     mov [cf_limit], ax
     mov si, CF_FILE_MAP
@@ -76,14 +60,6 @@ cf_file_mount:
 .bad:
     stc
     ret
-
-; The upper word of each supported byte length, in units of 128 sectors.
-%ifndef CF_RECLAIM_ROOT_PROBE
-cf_file_sizes db CF_SPOOL_SECTORS/128, CF_SPOOL_LEGACY_SOURCE_SECTORS/128
-              db CF_SPOOL_SOURCE_SECTORS/128, CF_SPOOL_SPLIT_SECTORS/128, CF_SPOOL_WIDE_SECTORS/128
-              db CF_SPOOL_PRIOR_MAX_SECTORS/128, CF_SPOOL_MAX_SECTORS/128
-cf_file_sizes_end:
-%endif
 
 ; Use the same relative LBA and ES:DI or DS:SI contract as ata_transfer.
 ; Each extent records an exclusive file-sector end and its first disk LBA.

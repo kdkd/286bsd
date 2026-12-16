@@ -541,6 +541,12 @@ try {
         const total = sectors + 1 + Math.ceil(large.length / bytesPerSector);
         await command('/spool/du -ck /mnt/dos/USAGE /mnt/dos/BIG.BIN',
           '\r\n' + Math.ceil(total / 2) + '\ttotal\r\n');
+        const mounts = await command('/spool/du -sx /mnt /mnt/./dos/USAGE',
+          '\r\n' + (sectors + 1) + '\t/mnt/./dos/USAGE\r\n');
+        assert.ok(mounts.includes('\r\n0\t/mnt\r\n'), mounts);
+        await command('echo $?', '\r\n0\r\n');
+        const depth = await command('/spool/du -x -d 1 -- /mnt', '\r\n0\t/mnt\r\n');
+        assert.ok(!depth.includes('\t/mnt/dos'), depth);
         const partial = await command('/spool/du -a /mnt/dos/OVERSIZE', 'at286% ');
         const fixtureBlocks = Math.ceil(cutText.length / bytesPerSector);
         assert.ok(partial.includes(`\r\n${fixtureBlocks}\t/mnt/dos/OVERSIZE/FOUND.TXT\r\n`), partial);
@@ -549,7 +555,7 @@ try {
         assert.ok(partial.includes(`\r\n${2 * fixtureBlocks}\t/mnt/dos/OVERSIZE\r\n`), partial);
         await command('echo $?', '\r\n1\r\n');
         await command('rm /spool/du', 'at286% ');
-        console.log('Passed: du totals large FAT16 images and keeps counting after an overlong path.');
+        console.log('Passed: du totals large FAT16 images, honors mount boundaries, and continues past overlong paths.');
         await command('file -b /mnt/dos/DOCS/HELLO.TXT /mnt/dos/DOCS/EXEC.BIN',
           '\r\ntext\r\n286BSD native i286 executable\r\n');
         await command('file -b /mnt/dos/DOCS/DOS.EXE /mnt/dos/DOCS/SHORT.EXE',
