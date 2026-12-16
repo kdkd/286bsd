@@ -449,6 +449,8 @@ proc_jobctl:
     je .ok
     cmp ax, JOB_KILL
     je .kill
+    cmp ax, JOB_TTY_INT
+    je .interrupt_tree
 %endif
     cmp ax, JOB_TERM
     jne syscall.invalid
@@ -460,6 +462,16 @@ proc_jobctl:
     jmp .terminate
 .kill:
     mov ax, 137
+    jmp .terminate
+.interrupt_tree:
+    cmp byte [active+bx], PROC_DONE
+    je syscall.invalid
+    ; Closing the worker follows the live child slots for this keypress.
+    inc byte [tty_interrupt_tree]
+    mov ax, 130
+    call worker_terminate
+    dec byte [tty_interrupt_tree]
+    jmp .ok
 %endif
 .terminate:
     cmp word [active+bx], PROC_DONE

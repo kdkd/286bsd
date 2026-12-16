@@ -371,6 +371,19 @@ async function checkDosSplit() {
   writeFileSync(loop, 'echo load-loop-started\nwhile true; do\ntrue\ndone\n');
   run(process.execPath, ['tools/cfspool.mjs', 'put', image, 'load-loop.sh', loop]);
   const driverSources = {
+    'foreground-tree.c': [
+      'int main(void) {',
+      '    if (fork() == 0) {',
+      '        if (fork() == 0) {',
+      '            puts("foreground tree ready");',
+      '            while (1) {}',
+      '        }',
+      '        while (1) {}',
+      '    }',
+      '    while (1) {}',
+      '    return 0;',
+      '}',
+    ],
     'driver-main.c': [
       '#include <driver.h>', 'int driver_M999_helper(void);', 'static int delta = 39;',
       'int main(void) { return delta + driver_M999_helper() + BASE + FROM_HEADER; }',
@@ -411,6 +424,14 @@ async function checkDosSplit() {
     await expect(prompt);
     const load = await commandLine('uptime', 'load averages:');
     assert.ok(Number(load.match(/load averages: (\d+\.\d+)/)?.[1]) > 0, load);
+    await commandLine('cc -o /usr/tree-probe /usr/foreground-tree.c', 'cc: wrote /usr/tree-probe');
+    write('/usr/tree-probe\r');
+    await expect('\r\nforeground tree ready\r\n', false);
+    write(Buffer.of(3));
+    await expect(prompt);
+    await commandLine('echo $?', '\r\n130\r\n');
+    assert.doesNotMatch(await commandLine('ps -ax', prompt), /tree-probe/);
+    console.log('Ctrl-C stopped the foreground process and both descendants.');
     await checkSplitResident(commandLine, residentKiB);
     await commandLine('file /usr/bin/subc', 'separate instruction and data segments');
     await commandLine('mkdir -p /usr/tmp', prompt);

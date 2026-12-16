@@ -98,14 +98,14 @@ console_speed:
 
 proc_serial:
     test bx, bx
-    jnz syscall.invalid
+    jnz .invalid
     cmp byte [serial_divisor], 0
-    je syscall.invalid
+    je .invalid
     mov ax, [bp+F_BX]
     test ax, ax
     jz .report
     cmp ax, 96
-    ja syscall.invalid
+    ja .invalid
     push ax
     uart_dx 5
     mov cx, 0xffff
@@ -115,6 +115,7 @@ proc_serial:
     jnz .change
     loop .drain
     pop ax
+.invalid:
     jmp syscall.invalid
 .change:
     pop ax

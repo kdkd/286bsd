@@ -345,6 +345,7 @@ net_store_ready resb 1
 overlay_cache_ready resb 1
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+tty_interrupt_tree resb 1
 %ifndef CF_RECLAIM_ROOT_PROBE
 session_input_high resw TTY_COUNT
 w_idle_seconds resd 1

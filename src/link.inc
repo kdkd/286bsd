@@ -2,18 +2,18 @@
 ; session's clock module. Read requests expose the complete COM byte stream.
 proc_kernel_link:
     cmp bx, 2*TTY_COUNT
-    jae syscall.invalid
+    jae kernel_link_invalid
     mov cx, [bp+F_CX]
     test cx, cx
-    jz syscall.invalid
+    jz kernel_link_invalid
     cmp cx, CLOCK_MODULE_BYTES
-    ja syscall.invalid
+    ja kernel_link_invalid
     mov si, [bp+F_DX]
     mov ax, si
     add ax, cx
-    jc syscall.invalid
+    jc kernel_link_invalid
     cmp ax, [user_sizes+bx]
-    ja syscall.invalid
+    ja kernel_link_invalid
     imul di, bx, CLOCK_MODULE_BYTES/2
     add di, CLOCK_LINK_BASE
     mov ax, CLOCK_LINK_SEG
@@ -35,24 +35,30 @@ proc_kernel_link:
     jmp vfs_empty
 
 proc_kernel_size:
-    tty_slot_from di, bx
-    shr di, 1
-    cmp byte [linked_ready+di], 0
-    je syscall.invalid
+    call kernel_link_status
+    je kernel_link_invalid
     mov ax, IMAGE_BYTES
     jmp sys_return
 
-proc_kernel_read:
+kernel_link_invalid:
+    jmp syscall.invalid
+
+; ZF is set until this terminal has linked a kernel.
+kernel_link_status:
     tty_slot_from di, bx
     shr di, 1
     cmp byte [linked_ready+di], 0
-    je syscall.invalid
+    ret
+
+proc_kernel_read:
+    call kernel_link_status
+    je kernel_link_invalid
     mov si, [bp+F_BX]
     mov cx, [bp+F_CX]
     cmp cx, KERNEL_COPY_LIMIT
-    ja syscall.invalid
+    ja kernel_link_invalid
     cmp si, IMAGE_BYTES
-    ja syscall.invalid
+    ja kernel_link_invalid
     mov ax, IMAGE_BYTES
     sub ax, si
     cmp cx, ax
@@ -62,9 +68,9 @@ proc_kernel_read:
     mov di, [bp+F_DX]
     mov ax, di
     add ax, cx
-    jc syscall.invalid
+    jc kernel_link_invalid
     cmp ax, USER_BYTES
-    ja syscall.invalid
+    ja kernel_link_invalid
     mov es, [user_alias+bx]
     push cx
     mov bx, [current]

@@ -215,8 +215,17 @@ worker_reparent:
     jne .advance
     not word [ss:WORKER_PARENT_OFFSET+si]
     cmp byte [active+si], PROC_DONE
-    jne .advance
+    jne .live
     mov [active+si], ax
+    jmp .advance
+.live:
+    cmp byte [tty_interrupt_tree], 0
+    je .advance
+    pusha
+    mov bx, si
+    mov ax, 130
+    call worker_terminate
+    popa
 .advance:
     add si, 2
     cmp si, 2*PROC_COUNT

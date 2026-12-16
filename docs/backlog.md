@@ -141,6 +141,8 @@
     console interrupted `make buildworld` and returned status 130.
     Ctrl-C also stopped an assembler pass over Telnet while a second
     guest stayed connected.
+    Foreground Ctrl-C cancels the native worker and its attached child
+    processes. The split FreeDOS server test covers two levels of descendants.
     Extend interruption to other long-running built-ins and verify it
     on physical hardware while another session is active.
     Ctrl-T reports the resident build command, process state, and CPU

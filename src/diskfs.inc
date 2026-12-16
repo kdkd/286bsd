@@ -349,7 +349,7 @@ proc_sync:
     cmp byte [disk_mounted], 0
     je .done
     call disk_sync
-    jc syscall.invalid
+    jc proc_reboot.invalid
 .done:
     jmp vfs_empty
 
@@ -357,16 +357,16 @@ proc_sync:
 ; Save mounted files first and keep the running session if the reset fails.
 proc_reboot:
     test bx, bx
-    jnz syscall.invalid
+    jnz .invalid
     cmp word [bp+F_BX], 1
-    ja syscall.invalid
+    ja .invalid
 %ifdef CF_COMMAND_OVERLAYS
     call vga_restore
 %endif
     cmp byte [disk_mounted], 0
     je .ready
     call disk_sync
-    jc syscall.invalid
+    jc .invalid
 .ready:
 %ifdef CF_CONSOLE_BELL
     call console_bell_stop
@@ -384,7 +384,7 @@ proc_reboot:
     jmp .halted
 .reset:
     call kbc_input_ready
-    jc syscall.invalid
+    jc .invalid
     mov si, reboot_msg
     call kputs
     mov al, 0xfe
@@ -392,6 +392,7 @@ proc_reboot:
     mov cx, -1
 .waiting:
     loop .waiting
+.invalid:
     jmp syscall.invalid
 
 reboot_msg db "Rebooting",13,10,0

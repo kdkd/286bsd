@@ -248,6 +248,7 @@
 %define JOB_INT  3
 %define JOB_KILL 4
 %define JOB_CHECK 5
+%define JOB_TTY_INT 6
 %define TTY_STATUS_KEY 20       ; Ctrl-T
 %define WAIT_BACKGROUND 1
 %define SYS_IDENTITY 20

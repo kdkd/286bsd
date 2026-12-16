@@ -841,8 +841,10 @@ foreground:
 .interrupt:
 %ifdef CF_COMMAND_OVERLAYS
     mov byte [U(script_stop)], 1
-%endif
+    mov dx, JOB_TTY_INT
+%else
     mov dx, JOB_INT
+%endif
     jmp short .signal
 .stop:
     mov dx, JOB_STOP
