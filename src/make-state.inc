@@ -96,3 +96,13 @@ overlay_make_world_report:
     say built_world
     jmp ok
 built_world db "Built userland targets",13,10,0
+
+overlay_make_rule_error:
+    say make_manifest_error
+    mov ax, 1
+    test byte [U(make_dry_run)], MAKE_DRY_QUERY
+    jz .done
+    inc ax
+.done:
+    ret
+make_manifest_error db "make: bad or missing rule",13,10,0

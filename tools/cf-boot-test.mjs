@@ -6840,6 +6840,14 @@ async function checkMakeSyntax(serial) {
       '$(PREFIX)$(NAME):', '\t@echo second ${.TARGET}',
       '$(PREFIX)${FILE:S/.s$/.o/}:', '\t@echo suffix $@', '',
     ].join('\n')],
+    ['make-shared-rule.mk', [
+      'GOALS=stage finish',
+      'VALUE=unused target: text',
+      '  first\tfirst-long:', '\t@echo default [$@]',
+      '${GOALS}: prepare', '\t@echo target [${.TARGET}] source [$<]',
+      'prepare:', '\t@echo prepared',
+      '',
+    ].join('\n')],
   ]) {
     writeFileSync(input, contents);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, name, input]);
@@ -6904,6 +6912,16 @@ async function checkMakeSyntax(serial) {
     await command('make -f /spool/make-rule-names.mk NAME=cli', '\r\nfirst /spool/make-name-cli\r\n');
     await command('make -f /spool/make-rule-names.mk /spool/make-name-out.o', '\r\nsuffix /spool/make-name-out.o\r\n');
     await command('make -f /spool/make-rule-names.mk -V NAME', '\r\nsecond\r\n');
+    const shared = 'make -f /spool/make-shared-rule.mk';
+    const firstName = await command(shared, '\r\ndefault [first]\r\n');
+    assert.doesNotMatch(firstName, /default \[first-long\]/);
+    await command(shared + ' first-long', '\r\ndefault [first-long]\r\n');
+    const sharedRecipe = await command(shared + ' stage finish', '\r\ntarget [finish] source [prepare]\r\n');
+    assert.match(sharedRecipe, /\r\nprepared\r\ntarget \[stage\] source \[prepare\]\r\n/);
+    await command(shared + ' GOALS="copy install" install',
+      '\r\nprepared\r\ntarget [install] source [prepare]\r\n');
+    await command(shared + ' target', 'make: bad or missing rule');
+    await command('echo $?', '\r\n1\r\n');
     const multiple = await command('make -f /spool/make-lex.mk /spool/make-plain quiet', 'quiet-mode');
     assert.ok(multiple.includes('cc: wrote /spool/make-plain\r\n'), multiple);
     await command('make -f /spool/make-deps.mk INPUTS=/spool/source.c alias marker',
@@ -6993,6 +7011,7 @@ async function checkMakeSyntax(serial) {
   writeFileSync(disk, clean);
   console.log('Passed: make honors .MAIN for default selection, skips .PHONY, expands BSD target and prerequisite variables, and previews recipes.');
   console.log('Passed: make expands rule names and .PHONY lists using preceding assignments and command-line overrides.');
+  console.log('Passed: several targets can share a rule while each recipe receives its own target name.');
   console.log('Passed: make imports exported values, honors empty settings and conditional defaults, and scopes command-line overrides to one build.');
   console.log('Passed: make -V prints raw values and blank unset values without running recipes or bootstrap targets.');
   console.log('Passed: make previews and builds an implicit source through variables and rejects recursive expansion.');

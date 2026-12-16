@@ -855,41 +855,69 @@ make_rule:
     jnc .line
     ret
 .line:
-%ifdef CF_COMMAND_OVERLAYS
-    mov [U(make_rule_name)], di
-%endif
     push si
     push cx
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [di], 9
+    je .skip
+    ; The manifest cursor and count are saved while scanning the names.
+    xor cx, cx
+.word:
+    mov [U(make_rule_name)], di
+%endif
     mov si, [U(make_key)]
 .compare:
+    test bx, bx
+    jz .skip
     lodsb
     test al, al
     jz .colon
-    test bx, bx
-    jz .skip
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [di], ' '
+    jbe .seek
+%endif
     cmp al, [di]
+%ifdef CF_COMMAND_OVERLAYS
+    jne .seek
+%else
     jne .skip
+%endif
     inc di
     dec bx
     jmp .compare
 .colon:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [di], ':'
+    je .separator
+    cmp byte [di], ' '
+    ja .seek
+    inc cx                     ; This name ended at a word boundary.
+.seek:
     test bx, bx
     jz .skip
-    cmp byte [di], ' '
-    je .name_space
-    cmp byte [di], 9
-    jne .separator
-.name_space:
+    mov al, [di]
+    cmp al, '='
+    je .skip
+    cmp al, ':'
+    je .matched
     inc di
     dec bx
-    jmp .colon
+    cmp al, ' '
+    ja .seek
+    jcxz .word
+    jmp .seek
+.matched:
+    jcxz .skip
 .separator:
-%endif
-    test bx, bx
-    jz .skip
+    cmp bx, 1
+    jbe .prerequisites
+    cmp byte [di+1], '='
+    je .skip
+.prerequisites:
+%else
     cmp byte [di], ':'
     jne .skip
+%endif
     inc di
     dec bx
     mov si, di
@@ -951,18 +979,12 @@ make_rule:
     pop si
     jmp .next
 
+%ifndef CF_COMMAND_OVERLAYS
 make_rule_error:
     say make_manifest_error
     mov ax, 1
-%ifdef CF_COMMAND_OVERLAYS
-    test byte [U(make_dry_run)], MAKE_DRY_QUERY
-    jz .done
-    inc ax
-.done:
-%endif
     ret
 
-%ifndef CF_COMMAND_OVERLAYS
 %include "as-command.inc"
 %endif
 
@@ -1102,8 +1124,8 @@ make_kernel_space db "kernel ",0
 %else
 make_kernel_space db "kernel ",0
 make_usage db "usage: make [-f FILE] [TARGET | world | buildkernel | kernel SOURCE]",13,10,0
-%endif
 make_manifest_error db "make: bad or missing rule",13,10,0
+%endif
 make_manifest_path db "/usr/src/"
 make_local_path db "Makefile",0
 %ifndef CF_COMMAND_OVERLAYS

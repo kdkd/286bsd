@@ -6,6 +6,8 @@ resident_symbol "overlay_make_load_manifest", overlay_make_load_manifest
 resident_symbol "overlay_make_next_dependency", overlay_make_next_dependency
 resident_symbol "overlay_make_options", overlay_make_options
 resident_symbol "overlay_make_recipe", overlay_make_recipe
+resident_symbol "overlay_make_rule_error", overlay_make_rule_error
+resident_symbol "overlay_make_world_report", overlay_make_world_report
 resident_symbol "overlay_make_restore_state", overlay_make_restore_state
 resident_symbol "overlay_make_save_state", overlay_make_save_state
 resident_symbol "overlay_sum", overlay_sum
@@ -13,4 +15,3 @@ resident_symbol "overlay_md5", overlay_md5
 resident_symbol "overlay_pipeline_syntax_message", overlay_pipeline_syntax_message
 resident_symbol "overlay_disk_input_error", overlay_disk_input_error
 resident_symbol "overlay_script_usage", overlay_script_usage
-resident_symbol "overlay_make_world_report", overlay_make_world_report

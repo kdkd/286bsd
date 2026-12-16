@@ -74,6 +74,7 @@ shell_import "files_make_kernel", make_kernel
 shell_import "files_make_kernel_space", make_kernel_space
 shell_import "files_make_manifest_buffer", make_manifest_buffer
 shell_import "files_make_manifest_size", make_manifest_size
+shell_import "files_make_saved_manifest_bytes", make_saved_manifest_bytes
 shell_import "files_make_program_rule", make_program_rule
 shell_import "files_make_rule_error", make_rule_error
 shell_import "files_make_world", make_world

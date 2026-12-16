@@ -291,7 +291,7 @@ make_expand_rule_line:
     sub cx, si
     test ah, ah
     jz .copy_name
-    call make_single_rule_name
+    call make_rule_names
     jc .invalid
 .copy_name:
     call make_write_rule_span
@@ -356,7 +356,7 @@ make_rule_separator:
     stc
     ret
 
-make_single_rule_name:
+make_rule_names:
 .leading:
     jcxz .bad
     cmp byte [si], ' '
@@ -369,21 +369,31 @@ make_single_rule_name:
     add di, cx
 .trim:
     cmp byte [di-1], ' '
-    ja .length
+    ja .names
     dec di
     dec cx
     jmp .trim
-.length:
-    cmp cx, FILE_NAME
-    jae .bad
+.names:
     mov di, si
     mov dx, cx
+    xor ah, ah
 .name:
     mov al, [di]
-    cmp al, ' '
-    jbe .bad
     cmp al, ':'
     je .bad
+    cmp al, ' '
+    je .blank
+    cmp al, 9
+    je .blank
+    cmp al, ' '
+    jb .bad
+    inc ah
+    cmp ah, FILE_NAME
+    jae .bad
+    jmp .next
+.blank:
+    xor ah, ah
+.next:
     inc di
     dec dx
     jnz .name

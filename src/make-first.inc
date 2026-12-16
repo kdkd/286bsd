@@ -19,6 +19,14 @@ make_first_target:
     pop cx
     pop si
     jc .line
+.leading:
+    cmp byte [di], ' '
+    ja .classify
+    inc di
+    dec bx
+    jnz .leading
+    jmp .line
+.classify:
     cmp bx, 6
     jb .ordinary
     cmp word [di], '.M'
@@ -42,7 +50,7 @@ make_first_target:
     je .copy
     cmp byte [di], ' '
 %ifdef CF_COMMAND_OVERLAYS
-    jbe .after_name
+    jbe .copy
 %else
     jbe .error
 %endif
@@ -52,22 +60,6 @@ make_first_target:
     jae .error
     dec bx
     jnz .name
-%ifdef CF_COMMAND_OVERLAYS
-    jmp .error
-.after_name:
-    cmp byte [di], ' '
-    je .skip_blank
-    cmp byte [di], 9
-    jne .separator
-.skip_blank:
-    inc di
-    dec bx
-    jnz .after_name
-    jmp .error
-.separator:
-    cmp byte [di], ':'
-    je .copy
-%endif
 .error:
     stc
     ret

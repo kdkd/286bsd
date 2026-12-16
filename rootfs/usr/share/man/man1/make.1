@@ -24,9 +24,9 @@ DESCRIPTION
     sets the format for all queried variables. An unset variable prints
     an empty line.
 
-    A rule gives a target followed by a colon and its prerequisites.
-    The prerequisites are made in order before the tab-indented recipe
-    runs. A failed command, missing file or dependency cycle stops make.
+    A rule lists targets, a colon, and prerequisites. make builds the
+    prerequisites in order, then runs the shared recipe for the requested
+    target. A failed command, missing file or dependency cycle stops make.
     A target with a recorded modification time is current when it is
     newer than every prerequisite with a date on /spool or /mnt/dos.
     List rules after .PHONY: to make them run regardless of file dates.
