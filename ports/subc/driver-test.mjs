@@ -9,6 +9,7 @@ const work = process.argv[2];
 const disk = join(work, 'compiler.img');
 const source = join(work, 'probe.c');
 const helper = join(work, 'helper.c');
+const unused = join(work, 'unused.c');
 writeFileSync(source, [
   'static int value(void) { return RESULT; }',
   '#ifdef BUILD_BATCH',
@@ -19,8 +20,10 @@ writeFileSync(source, [
   '#endif',
 ].join('\n') + '\n');
 writeFileSync(helper, 'static int value(void) { return 3; }\nint helper(void) { return value(); }\n');
+writeFileSync(unused, 'int missing(void);\nint main(void) { return missing(); }\n');
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-probe.c', source]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-helper.c', helper]);
+execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-unused.c', unused]);
 
 const guest = spawn(process.env.QEMU || 'qemu-system-i386', [
   '-machine', 'isapc', '-cpu', '486', '-m', '8M', '-boot', 'c',
@@ -135,10 +138,12 @@ try {
   await command('export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/spool/bin');
   await command('cp driver-helper.o driver-long-helper.o');
   await status(0);
-  await command('ar q driver.a driver-probe.o driver-long-helper.o');
+  await command("ash -c 'cc -c driver-unused.c'");
+  await status(0);
+  await command('ar q driver.a driver-long-helper.o driver-probe.o driver-unused.o');
   await status(0);
   const members = await command('ar t driver.a');
-  assert.match(members, /\r\ndriver-probe\.o\r\ndriver-long-helper\.o\r\n/);
+  assert.match(members, /\r\ndriver-long-helper\.o\r\ndriver-probe\.o\r\ndriver-unused\.o\r\n/);
   await command("ash -c 'cc driver.a -o driver-library'");
   await status(0);
   await command('./driver-library');

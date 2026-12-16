@@ -255,9 +255,10 @@ Link C sources and combined SubC objects with `cc`, for example
 `cc -o demo main.c helper.o`. The driver also reads explicit archive
 paths created by `ar q`, such as `cc -o demo main.c ./libhelper.a`.
 `cc -o demo main.c -L./lib -lhelper` looks for `libhelper.a` in the
-`-L` directories in order, then in `/usr/lib` and `/lib`. The driver
-links every object in each archive. Use `subcc -msplit` to link programs
-with separate instruction and data segments.
+`-L` directories in order, then in `/usr/lib` and `/lib`. Each archive
+supplies objects for unresolved symbols as the linker reaches it. Place
+an archive after the files or libraries that use it. Use `subcc -msplit`
+to link programs with separate instruction and data segments.
 `make test-ash-toolchain` also runs the bundled Autoconf 2.13 example
 with Ash, the standalone driver, and the split-text BSD `sed`.
 `configure` finds `cc` and the executable `/lib/cpp` through its normal

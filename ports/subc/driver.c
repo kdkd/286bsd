@@ -7,6 +7,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "symbols.h"
+
+#define SUBC_RUNTIME "/usr/src/ports/subc/subc-286.inc"
+
 static int run(char **arguments, int output)
 {
     int status;
@@ -112,59 +116,115 @@ static int copy_member(FILE *input, long size, int fd)
     return 0;
 }
 
-static int append_archive(const char *path, char *member, int *module, int output)
+static int read_symbols(const char *path, struct symbols *symbols)
 {
-    char header[60], name[64];
-    FILE *input = fopen(path, "rb");
-    long size, name_size;
-    size_t count;
-    int fd, pad, metadata, result = 1;
+    FILE *input = fopen(path, "r");
+    int result;
 
     if (!input) {
         perror(path);
         return 1;
     }
-    if (fread(header, 1, 8, input) != 8 || memcmp(header, "!<arch>\n", 8))
-        goto invalid;
+    result = scan_symbols(input, -1L, symbols, 0);
+    fclose(input);
+    if (result < 0) fprintf(stderr, "cc: cannot read symbols from %s\n", path);
+    return result < 0;
+}
+
+static int member_needed(FILE *input, long size, struct symbols *symbols)
+{
+    char signature[sizeof(object)];
+
+    if (size < (long)sizeof(signature) ||
+        fread(signature, 1, sizeof(signature), input) != sizeof(signature) ||
+        memcmp(signature, object, sizeof(object) - 1))
+        return -1;
+    size -= sizeof(signature);
+    if (signature[sizeof(signature) - 1] == '\r') {
+        if (!size || fgetc(input) != '\n') return -1;
+        size--;
+    } else if (signature[sizeof(signature) - 1] != '\n') {
+        return -1;
+    }
+    return scan_symbols(input, size, symbols, 1);
+}
+
+static int append_archive(const char *path, char *member, const char *assembly,
+    int *module, int output)
+{
+    char header[60], name[64];
+    FILE *input = fopen(path, "rb");
+    struct symbols symbols = { { NULL } };
+    long size, name_size, offset;
+    size_t count;
+    int fd, pad, metadata, needed, previous, result = 1;
+
+    if (!input) {
+        perror(path);
+        return 1;
+    }
+    if (fread(header, 1, 8, input) != 8 || memcmp(header, "!<arch>\n", 8)) {
+        fprintf(stderr, "cc: invalid archive %s\n", path);
+        goto done;
+    }
+    if (read_symbols(SUBC_RUNTIME, &symbols) || read_symbols(assembly, &symbols))
+        goto done;
     fd = mkstemp(member);
     if (fd < 0) {
         perror(member);
-        fclose(input);
-        return 1;
+        goto done;
     }
-    close(fd);
-    while ((count = fread(header, 1, sizeof(header), input)) != 0) {
-        if (count != sizeof(header) || memcmp(header + 58, "`\n", 2))
-            goto invalid_member;
-        size = archive_size(header + 48, 10);
-        if (size < 0) goto invalid_member;
-        pad = size & 1;
-        memcpy(name, header, 16);
-        name[16] = 0;
-        if (!memcmp(name, "#1/", 3)) {
-            name_size = archive_size(name + 3, 13);
-            if (name_size <= 0 || name_size >= sizeof(name) || name_size > size ||
-                fread(name, 1, (size_t)name_size, input) != (size_t)name_size)
+    if (close(fd) < 0) goto invalid_member;
+    /* A selected member can refer to an earlier member in this archive. */
+    do {
+        previous = *module;
+        if (fseek(input, 8L, SEEK_SET)) goto invalid_member;
+        while ((count = fread(header, 1, sizeof(header), input)) != 0) {
+            if (count != sizeof(header) || memcmp(header + 58, "`\n", 2))
                 goto invalid_member;
-            name[name_size] = 0;
-            size -= name_size;
+            size = archive_size(header + 48, 10);
+            if (size < 0) goto invalid_member;
+            pad = size & 1;
+            memcpy(name, header, 16);
+            name[16] = 0;
+            if (!memcmp(name, "#1/", 3)) {
+                name_size = archive_size(name + 3, 13);
+                if (name_size <= 0 || name_size >= (long)sizeof(name) || name_size > size ||
+                    fread(name, 1, (size_t)name_size, input) != (size_t)name_size)
+                    goto invalid_member;
+                name[name_size] = 0;
+                size -= name_size;
+            }
+            metadata = (name[0] == '/' && (name[1] == ' ' || name[1] == '/')) ||
+                !strncmp(name, "/SYM64/", 7) || !strncmp(name, "__.SYMDEF", 9);
+            if (metadata) {
+                if (copy_member(input, size, -1)) goto invalid_member;
+            } else {
+                offset = ftell(input);
+                if (offset < 0) goto invalid_member;
+                needed = member_needed(input, size, &symbols);
+                if (needed < 0) goto invalid_member;
+                if (!needed) {
+                    if (pad && fgetc(input) != '\n') goto invalid_member;
+                    continue;
+                }
+                if (fseek(input, offset, SEEK_SET)) goto invalid_member;
+                if (*module >= 999) goto invalid_member;
+                fd = open(member, O_WRONLY | O_TRUNC);
+                if (fd < 0) goto invalid_member;
+                result = copy_member(input, size, fd);
+                if (close(fd) < 0 || result) goto invalid_member;
+                result = append_object(member, ++*module, output);
+                if (result) goto cleanup;
+                if (read_symbols(member, &symbols)) {
+                    result = 1;
+                    goto cleanup;
+                }
+            }
+            if (pad && fgetc(input) != '\n') goto invalid_member;
         }
-        metadata = (name[0] == '/' && (name[1] == ' ' || name[1] == '/')) ||
-            !strncmp(name, "/SYM64/", 7) || !strncmp(name, "__.SYMDEF", 9);
-        if (metadata) {
-            if (copy_member(input, size, -1)) goto invalid_member;
-        } else {
-            if (*module >= 999) goto invalid_member;
-            fd = open(member, O_WRONLY | O_TRUNC);
-            if (fd < 0) goto invalid_member;
-            result = copy_member(input, size, fd);
-            if (close(fd) < 0 || result) goto invalid_member;
-            result = append_object(member, ++*module, output);
-            if (result) goto cleanup;
-        }
-        if (pad && fgetc(input) != '\n') goto invalid_member;
-    }
-    if (ferror(input)) goto invalid_member;
+        if (ferror(input)) goto invalid_member;
+    } while (*module != previous);
     result = 0;
     goto cleanup;
 
@@ -173,12 +233,10 @@ invalid_member:
     fprintf(stderr, "cc: incomplete or invalid archive %s\n", path);
 cleanup:
     unlink(member);
+done:
     fclose(input);
+    free_symbols(&symbols);
     return result;
-invalid:
-    fprintf(stderr, "cc: invalid archive %s\n", path);
-    fclose(input);
-    return 1;
 }
 
 static int translate(const char *source, int mode, int module, int fd,
@@ -205,7 +263,7 @@ static int translate(const char *source, int mode, int module, int fd,
 static int compile(char **sources, int count, const char *output, int mode,
     char **subc, int last)
 {
-    static const char header[] = "%include \"/usr/src/ports/subc/subc-286.inc\"\n";
+    static const char header[] = "%include \"" SUBC_RUNTIME "\"\n";
     static const char footer[] = "\nsubc_program_end:\n";
     static const char temp_output[] = ".cc-out.XXXXXX";
     static const char temp_assembly[] = ".cc-asm.XXXXXX";
@@ -271,7 +329,7 @@ static int compile(char **sources, int count, const char *output, int mode,
         }
         if (!mode && has_suffix(basename_of(source), ".a")) {
             memcpy(member + length, temp_member, sizeof(temp_member));
-            result = append_archive(source, member, &module, fd);
+            result = append_archive(source, member, assembly, &module, fd);
         } else if (!mode && has_suffix(basename_of(source), ".o")) {
             result = append_object(source, ++module, fd);
         } else {
