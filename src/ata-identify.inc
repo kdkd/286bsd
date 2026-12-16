@@ -110,6 +110,7 @@ ata_boot_log:
 .copy_suffix:
     rep movsb
     jmp .publish
+ata_boot_log_end:
 
 ; Keep the normal flush when supported or when the cache state is unknown.
 ; Completed sector writes suffice for devices with a reported uncached path.

@@ -434,8 +434,9 @@ With at least 1,920 KiB of extended memory, this build can run native
 programs with a separate instruction segment. That includes the SubC
 compiler that rebuilds itself. The assembler uses CF for its temporary
 work extents until 4,672 KiB of extended memory is available.
-The companion image carries a standalone
-CF boot kernel within its 127-sector boot area. Build fresh pairs on
+The split DOS launcher mounts its companion FAT16 image file directly.
+Raw CF partition boot uses the standalone kernel in the image's
+127-sector boot area. Build fresh pairs on
 the host or use the rebuilt DOS repacker after an in-guest `buildworld`.
 `DOS_SPLIT_SUBC=1` adds the compiler, headers, and rebuild sources to
 either FreeDOS split build. To include those files and the server tools

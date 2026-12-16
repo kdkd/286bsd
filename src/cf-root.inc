@@ -32,6 +32,12 @@ cf_root_boot:
     mov dx, ATA_ALT
     mov al, 2
     out dx, al                 ; PIO with device interrupts disabled
+%ifdef CF_DOS_FILE_ONLY
+    cmp word [0], 0x20cd
+    jne .missing
+    call cf_file_mount
+    jc .missing
+%else
     xor dx, dx
     mov cx, 1
     mov di, swap_sector
@@ -139,6 +145,7 @@ cf_root_boot:
     mov [cf_volume], ax
     mov ax, [di+10]
     mov [cf_volume+2], ax
+%endif
 .verify:
     call media_verify_disk
     jc .unmarked
@@ -190,12 +197,14 @@ cf_root_boot_return equ $
     mov si, cf_root_missing
     ret
 %ifdef CF_DOS_IMAGE
+%ifndef CF_DOS_FILE_ONLY
 .file:
     cmp word [0], 0x20cd
     jne .missing
     call cf_file_mount
     jc .missing
     jmp .verify
+%endif
 %endif
 %ifdef CF_RECLAIM_ROOT_PROBE
 cf_root_boot_end:

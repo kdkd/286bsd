@@ -15,6 +15,9 @@ fat_mount_primary:
     mov di, swap_sector
     call ata_primary_read
     jc .bad
+%ifdef CF_DOS_FILE_ONLY
+    mov byte [ata_readable], 1
+%endif
     cmp word [swap_sector+510], 0xaa55
     jne .bad
     mov si, swap_sector+446

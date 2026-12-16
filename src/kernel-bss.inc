@@ -375,8 +375,13 @@ TOP_CORE_KIB equ (CORE_PARAS+CORE_AUX_PARAS+(NETBUF_BYTES+15)/16+63)/64
 %endif
 
 %ifdef CF_RECLAIM_ROOT_PROBE
+%ifdef CF_DOS_FILE_ONLY
+; These fields become live after the boot-only ATA identify report.
+absolute ata_boot_log
+%else
 ; These fields become live after the boot volume probe returns.
 absolute dos_image_report_limit
+%endif
 root_probe_state:
 active resw PROC_COUNT
 session_bss
@@ -387,7 +392,13 @@ npx_state resb 1
 npx_word resw 1
 shift_state resb 1
 root_probe_state_end:
+%ifdef CF_DOS_FILE_ONLY
+%if root_probe_state_end > ata_boot_log_end
+    %error Process accounting overlaps live ATA code
+%endif
+%else
 %if root_probe_state_end > cf_root_boot_end
     %error Process accounting overlaps live CF kernel code
+%endif
 %endif
 %endif

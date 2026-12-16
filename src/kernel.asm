@@ -6,6 +6,7 @@ org 0x100
 %ifdef CF_DOS_IMAGE
 %ifdef CF_SPLIT_EXEC
     %define CF_RECLAIM_ROOT_PROBE 1
+    %define CF_DOS_FILE_ONLY 1
 %elifdef CF_SRC_CACHE
     %define CF_RECLAIM_ROOT_PROBE 1
 %endif
@@ -1335,6 +1336,11 @@ reclaim_startup:
 %endif
 %ifdef CF_ROOT
     call cf_root_boot
+%ifdef CF_DOS_FILE_ONLY
+    push si
+    call ata_boot_log
+    pop si
+%endif
 %ifdef CF_RECLAIM_ROOT_PROBE
     push ds
     pop es
@@ -1344,9 +1350,11 @@ reclaim_startup:
     rep stosb
 %endif
 %ifdef CF_COMMAND_OVERLAYS
+%ifndef CF_DOS_FILE_ONLY
     push si
     call ata_boot_log
     pop si
+%endif
 %endif
     call boot_log
 %ifdef CF_COMMAND_OVERLAYS
