@@ -550,7 +550,8 @@ function writeSourceTree(fd, {
     }
   }
 
-  const cfPorts = new Set(['/usr/src/ports/dhrystone', '/usr/src/ports/extra', '/usr/src/ports/games', '/usr/src/ports/cal.c',
+  const cfPorts = new Set(['/usr/src/ports/dhrystone', '/usr/src/ports/extra', '/usr/src/ports/games',
+    '/usr/src/ports/mininasm', '/usr/src/ports/cal.c',
     '/usr/src/ports/jot.c',
     '/usr/src/ports/hello.s', '/usr/src/ports/bootdemo.s', '/usr/src/ports/pmboot.s', '/usr/src/ports/pmcheck.s',
     '/usr/src/ports/pmdos.s', '/usr/src/ports/cfinstall.s',
