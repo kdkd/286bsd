@@ -176,6 +176,15 @@ test-ia16-ash-split:
 	    $(MAKE) cf-ash-split DISK="$$scratch/disk.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/ash/test.mjs "$$scratch" build/ia16-ash-split/ash --split
 .PHONY: ia16-yacc test-ia16-yacc
+.PHONY: ia16-mininasm test-ia16-mininasm
+ia16-mininasm: build/shell-cf-split.bin
+	$(MAKE) -f ports/mininasm/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+test-ia16-mininasm: ia16-mininasm
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-update DISK="$$scratch/assembler.img" && \
+	    QEMU="$(QEMU)" NASM="$(NASM)" $(NODE) ports/mininasm/test.mjs "$$scratch" build/ia16-mininasm/mininasm
+
 ia16-bc: build/shell-cf-split.bin
 	$(MAKE) -f ports/bc/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
