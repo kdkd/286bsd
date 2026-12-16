@@ -502,7 +502,7 @@ pack_check_sources:
     mov ax, [data_buffer+20]
     test ax, ax
     jz pack_bad_source
-    cmp ax, 1024
+    cmp ax, SRCFS_MAX
     ja pack_bad_source
     mov [source_records], ax
     add ax, 7

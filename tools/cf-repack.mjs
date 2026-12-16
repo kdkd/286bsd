@@ -4,7 +4,7 @@ import {
   atEditorLba, bootDosOnly, bootFlags, bootLba, bootMagic, bootMax, checksumWords, dosComMax, filesOverlayLba, legacyShellBuildLba,
   netRuntimeLba, rootLba, sectorBytes,
   shellBuildEnd, shellBuildLba, shellEnd, shellExtraLba, shellLayoutMagic, shellLayoutOffset, shellLba, shellMagic, sourceLba,
-  pipelineLba, terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
+  pipelineLba, sourceRecordLimit, terminalCount, volumeMagic, vtSwapGeometryOffset, vtSwapLba, vtSwapMagic,
 } from './cf-layout.mjs';
 
 const workstationMagic = Buffer.from('286BSD-CF-LINK1\0');
@@ -85,7 +85,7 @@ function checkSourceRanges(read, volumeBytes, writes) {
   const indexAt = headerAt + sectorBytes;
   const indexBytes = count * 64;
   const first = sourceLba + 1 + Math.ceil(indexBytes / sectorBytes);
-  if (!startsWith(header, sourceMagic) || !count || count > 1024 ||
+  if (!startsWith(header, sourceMagic) || !count || count > sourceRecordLimit ||
       header.readUInt16LE(22) !== first || first * sectorBytes > volumeBytes) {
     throw new Error('Invalid CF source index');
   }
