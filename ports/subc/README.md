@@ -236,14 +236,18 @@ source archive, with the CC0 notice. Archive SHA-256
 `make cf-ash-toolchain` builds a split CF image with Ash, SubC, mininasm,
 and a native compiler driver at `/usr/bin/cc`. Boot it with extended
 memory, mount the sources with `srcmount`, and run `ash -i`. The driver
-accepts one C source file, with `-E` for preprocessing, `-c` for object
-output, and `-D`, `-U`, `-I`, and `-o` options. Options can appear before or
-after the source file.
+accepts one C source file. Use `-E` for preprocessing, `-c` for object
+output, or `-S` for assembly. Options `-D`, `-U`, `-I`, and `-o` can
+appear before or after the source file.
 
 ```sh
 cc /usr/src/ports/subc/sample.c -o demo
 ./demo
 ```
+
+`cc -S` writes a `.s` file in the current directory unless `-o` gives
+another path. The assembly includes the startup code and can be passed
+directly to `mininasm`.
 
 Use `subcc` for multi-file links and separate instruction and data output.
 `make test-ash-toolchain` also runs the bundled Autoconf 2.13 example

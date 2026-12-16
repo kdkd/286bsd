@@ -1,8 +1,8 @@
-#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syslimits.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -43,7 +43,7 @@ int main(int argc, char **argv)
     static const char temp_assembly[] = ".cc-asm.XXXXXX";
     const char *source = NULL, *output = NULL, *leaf, *slash;
     const char *argument, *value;
-    char default_object[64], assembly[96], target[96], definitions[160];
+    char default_output[64], assembly[96], target[96], definitions[160];
     char source_path[PATH_MAX], output_path[PATH_MAX];
     char *subc[17], *assembler[8];
     int index, option, operands_only = 0;
@@ -72,7 +72,7 @@ int main(int argc, char **argv)
         }
         for (argument++; *argument; argument++) {
             option = *argument;
-            if (option == 'c' || option == 'E') {
+            if (option == 'c' || option == 'E' || option == 'S') {
                 if (mode && mode != option) goto usage;
                 mode = option;
                 continue;
@@ -120,11 +120,11 @@ int main(int argc, char **argv)
     }
     if (!output) {
         output = "a.out";
-        if (mode == 'c') {
-            if (length >= sizeof(default_object)) goto usage;
-            memcpy(default_object, leaf, length + 1);
-            default_object[length - 1] = 'o';
-            output = default_object;
+        if (mode == 'c' || mode == 'S') {
+            if (length >= sizeof(default_output)) goto usage;
+            memcpy(default_output, leaf, length + 1);
+            default_output[length - 1] = mode == 'c' ? 'o' : 's';
+            output = default_output;
         }
     }
     if (!*output || !strcmp(source, output) ||
@@ -140,21 +140,23 @@ int main(int argc, char **argv)
     fd = mkstemp(target);
     if (fd < 0) goto failure;
     has_target = 1;
-    if (mode) {
-        if (mode == 'c' && write(fd, object, sizeof(object) - 1) != sizeof(object) - 1)
-            goto failure;
-        result = run(subc, fd);
-    } else {
+    if (!mode) {
         if (close(fd) < 0) goto failure;
         memcpy(assembly, output, length);
         memcpy(assembly + length, temp_assembly, sizeof(temp_assembly));
         fd = mkstemp(assembly);
         if (fd < 0) goto failure;
         has_assembly = 1;
+    }
+    if (mode == 'c' && write(fd, object, sizeof(object) - 1) != sizeof(object) - 1)
+        goto failure;
+    if (!mode || mode == 'S') {
         if (write(fd, header, sizeof(header) - 1) != sizeof(header) - 1)
             goto failure;
-        result = run(subc, fd);
-        if (result) goto cleanup;
+    }
+    result = run(subc, fd);
+    if (result) goto cleanup;
+    if (!mode || mode == 'S') {
         if (write(fd, footer, sizeof(footer) - 1) != sizeof(footer) - 1)
             goto failure;
     }
@@ -182,7 +184,7 @@ usage:
     if (is_cpp)
         fprintf(stderr, "usage: cpp [-o output] [-D name] [-U name] [-I dir] [file]\n");
     else
-        fprintf(stderr, "usage: cc [-c|-E] [-o output] [-D name] [-U name] [-I dir] file.c\n");
+        fprintf(stderr, "usage: cc [-c|-E|-S] [-o output] [-D name] [-U name] [-I dir] file.c\n");
     return 2;
 failure:
     perror("cc");

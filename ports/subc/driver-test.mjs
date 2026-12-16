@@ -68,6 +68,16 @@ try {
   await command("ash -c 'cc -c -DRESULT=47 driver-probe.c'");
   await status(0);
   assert.match(await command('file driver-probe.o'), /SubC.*object/);
+  await command("ash -c 'cc -S -DRESULT=31 driver-probe.c'");
+  await status(0);
+  await command("ash -c 'cc -S -o driver-probe.s driver-probe.c'");
+  await status(1);
+  await command('mininasm -O999 -f bin -o driver-assembly driver-probe.s');
+  await status(0);
+  await command('chmod 755 driver-assembly');
+  await status(0);
+  await command('./driver-assembly');
+  await status(31);
   await command("ash -c 'cc -DRESULT=47 -o ./driver-probe.c driver-probe.c'");
   await status(2);
   await command("ash -c 'cc driver-probe.c -DRESULT=47 -o driver-probe'");
