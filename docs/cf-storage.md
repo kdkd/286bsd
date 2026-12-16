@@ -163,11 +163,11 @@ on an emulated 286, run `make test-vga-cache BSD286_TEST_VGA_DOSBOX=dosbox-x`.
 On the DOSBox-X 286 with a 1 MiB ET4000, a second checksum pass over
 351,678 bytes across ten source files used 766 ATA sector reads with
 256 KiB and 399 with 832 KiB. Both modes returned the same checksums.
-On the physical 6 MHz IBM AT, the earlier single-plane probe verified
-256 KiB on the SpeedSTAR Plus. After one warm-up read in each mode,
-a checksum of
-`/usr/src/sys/kern/Makefile.at` used 55 ATA sectors with the cache enabled
-and 72 with it disabled. Both reads returned the same checksum.
+The physical 6 MHz IBM AT detected all 1 MiB on its Diamond SpeedSTAR
+Plus and used 832 KiB for cache. On the same ten-file workload, a
+repeated pass used 985 ATA sector reads and 23.47 seconds with 256 KiB.
+With 832 KiB it used 618 reads and 22.78 seconds. Both passes returned
+the same checksums and the XTIDE driver reported zero transfer errors.
 
 For a DOS-launched XTIDE workstation, `make dos-cf-xtide-vga-cache`
 builds the matching loader and disk image in `build/xtide-vga`.

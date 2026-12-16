@@ -294,13 +294,11 @@
    CF with VGA and serial output, let a second person log in over
    Telnet, and run a workload while showing the machine's hardware
    report and timing. The [IBM AT demo](at-demo.md) has the commands.
-10. The physical AT's Diamond SpeedSTAR Plus passed a probe for 1 MiB
-    of video RAM. The optional workstation used 256 KiB for read-only
-    CF data on the AT. The repeated source checksum used 55 ATA sectors
-    with the cache enabled and 72 with it disabled. DOSBox-X verified
-    832 KiB of cache after the expanded bank probe. A repeated pass over
-    ten source files used 399 ATA sectors at 832 KiB and 766 at 256 KiB.
-    Verify the expanded cache and measure elapsed time on the IBM AT.
+10. The physical AT's Diamond SpeedSTAR Plus passed the expanded probe
+    for 1 MiB of video RAM, making 832 KiB available for read-only CF
+    caching. On a repeated pass over ten source files, XTIDE reads
+    dropped from 985 to 618 and elapsed time from 23.47 to 22.78 seconds
+    compared with the 256 KiB cache.
     [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
 11. The server keeps verified shell overlays in extended RAM.
     The repeated checksum and disk-counter commands took 23 ATA reads
