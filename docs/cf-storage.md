@@ -137,18 +137,22 @@ make run-cf DISK=build/cf-vga-cache.img
 The kernel tests an unused color-text plane and uses 32 or 64 KiB as a
 second-level cache for read-only CF root and source sectors. It also
 checks for a Tseng ET4000 and tests whether its 64 KiB banks alias. Two
-independent banks provide 128 KiB of cache and four provide 256 KiB. The
-probe restores the bytes, register values, and bank selector it checks.
-On a 1 MiB ET4000, the reported cache capacity is the space available in
-one of the four planes. The CPU accesses one 64 KiB bank at a time
-through the VGA aperture. Reserving a single plane keeps text cells and
-character fonts available to the console.
+independent banks provide 128 KiB of cache and four provide 256 KiB. If
+all 16 bank and plane combinations on an ET4000 pass the independence
+check, `dmesg` reports 1 MiB of video RAM and the cache uses 832 KiB.
+The CPU accesses one 64 KiB bank at a time through the VGA aperture.
+The cache leaves bank zero of three planes available for text cells and
+character fonts. The probe restores the bytes, register values, and bank
+selector it checks. The larger cache uses 640 additional bytes of
+conventional RAM for tags.
 [Tseng ET4000 data book](https://www.bitsavers.org/components/tsengLabs/Tseng_Labs_ET4000_Graphics_Controller_1990.pdf)
 
 `diskctl cache` shows the VGA hit counter and usable capacity. Read a
 stock file such as `/usr/share/man/whatis` twice to see the counter change.
 At the console, use `diskctl vga off` and `diskctl vga on` to compare
-the same workload. Changing that setting clears the VGA cache entries.
+the same workload. Use `diskctl vga 256` to cap a four-bank card at
+256 KiB for comparison. `diskctl vga on` restores the detected capacity.
+Changing the setting clears the VGA cache entries.
 Entering VGA graphics or remounting the source volume discards the cached
 entries. The ordinary CF cache serves requests while graphics is active
 or if the VGA probe fails. `/tmp` and `/spool` keep their usual storage.
@@ -156,9 +160,12 @@ or if the VGA probe fails. `/tmp` and `/spool` keep their usual storage.
 Run `make test-vga-cache` to verify the cache and graphics transitions
 in QEMU with and without an ISA VGA adapter. To include the Tseng tests
 on an emulated 286, run `make test-vga-cache BSD286_TEST_VGA_DOSBOX=dosbox-x`.
-On the physical 6 MHz IBM AT, the SpeedSTAR Plus passed the four-bank
-probe in FreeDOS. The XTIDE workstation reported 256 KiB of usable cache.
-After one warm-up read in each mode, a checksum of
+On the DOSBox-X 286 with a 1 MiB ET4000, a second checksum pass over
+351,678 bytes across ten source files used 766 ATA sector reads with
+256 KiB and 399 with 832 KiB. Both modes returned the same checksums.
+On the physical 6 MHz IBM AT, the earlier single-plane probe verified
+256 KiB on the SpeedSTAR Plus. After one warm-up read in each mode,
+a checksum of
 `/usr/src/sys/kern/Makefile.at` used 55 ATA sectors with the cache enabled
 and 72 with it disabled. Both reads returned the same checksum.
 

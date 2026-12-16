@@ -1246,6 +1246,13 @@ reclaim_startup:
     mov si, boot_video_rom_msg
     call boot_log
 .clock_log:
+%ifdef CF_VGA_CACHE
+    cmp byte [vga_cache_expanded], 0
+    je .vga_cache_reported
+    mov si, vga_cache_expanded_msg
+    call boot_log
+.vga_cache_reported:
+%endif
     call cpu_clock_log
 %endif
     mov si, no_serial_msg

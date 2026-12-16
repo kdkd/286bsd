@@ -162,6 +162,9 @@ proc_diskctl:
 %endif
 %endif
 %ifdef CF_VGA_CACHE
+    mov cx, 2
+    cmp ax, DISKCTL_VGA_256
+    je proc_vga_cache_toggle
     mov cx, ax
     sub cx, DISKCTL_VGA_ON
     cmp cx, 1

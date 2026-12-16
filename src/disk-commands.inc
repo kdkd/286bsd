@@ -59,6 +59,10 @@ cmd_diskctl:
     mov bx, DISKCTL_VGA_OFF
     mov di, U(disk_vga_off_arg)
     call same
+    je .vga
+    mov bx, DISKCTL_VGA_256
+    mov di, U(disk_vga_256_arg)
+    call same
     jne .check_ram
 .vga:
     sys SYS_DISKCTL
@@ -99,11 +103,12 @@ disk_io_arg db "io",0
 disk_partitions_arg db "partitions",0
 disk_vga_on_arg db "vga on",0
 disk_vga_off_arg db "vga off",0
+disk_vga_256_arg db "vga 256",0
 disk_vga_error db "diskctl: VGA cache unavailable from this session",13,10,0
 disk_ram_on_arg db "ram on",0
 disk_ram_off_arg db "ram off",0
 disk_usage db "usage: diskctl [mount | off | cache | io | partitions]",13,10
-           db "               [vga on | vga off | ram on | ram off]",13,10,0
+           db "               [vga on | vga off | vga 256 | ram on | ram off]",13,10,0
 %else
 disk_usage db "usage: diskctl [mount | off]",13,10,0
 %endif

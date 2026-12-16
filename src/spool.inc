@@ -922,7 +922,7 @@ proc_cf_cache:
     call ram_cache_report
 %endif
 %ifdef CF_VGA_CACHE
-    cmp word [vga_cache_mask], 0
+    cmp word [vga_cache_last_slot], 0
     je .done
     mov si, vga_cache_off_msg
     cmp byte [vga_cache_disabled], 0
@@ -933,7 +933,7 @@ proc_cf_cache:
     call kdecimal
     mov si, vga_cache_size_prefix
     call tty_puts
-    mov ax, [vga_cache_mask]
+    mov ax, [vga_cache_last_slot]
     inc ax
     shr ax, 1
     call kdecimal

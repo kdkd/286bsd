@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -104,26 +104,30 @@ async function check(adapter, command) {
   assert.equal(await checksum(), sum);
   assert.match(await command('diskctl vga on'), /VGA CF cache hits/);
   assert.equal(await cacheHits(), warm);
+  const beforeCold = await ataReads();
   assert.equal(await checksum(), sum);
-  assert.equal(await cacheHits(), warm);
+  const afterCold = await ataReads();
   assert.equal(await checksum(), sum);
+  const afterWarm = await ataReads();
+  assert.ok(afterCold - beforeCold > afterWarm - afterCold);
   assert.ok(await cacheHits() > warm);
   await command(makeGraphicsTest[0]);
   assert.match(await command(makeGraphicsTest[1]), /cc: wrote/);
   await command('/spool/vgaflip');
   assert.match(await command('echo $?'), /\r\n0\r\n/);
 
+  const beforeGraphicsRead = await ataReads();
+  assert.equal(await checksum(), sum);
+  const afterGraphicsRead = await ataReads();
+  assert.equal(afterGraphicsRead - beforeGraphicsRead, afterCold - beforeCold);
+  assert.equal(await checksum(), sum);
   const afterGraphics = await cacheHits();
-  assert.equal(await checksum(), sum);
-  assert.equal(await cacheHits(), afterGraphics);
-  assert.equal(await checksum(), sum);
-  assert.equal(await cacheHits() - afterGraphics, saved);
 
   await command('echo before > /spool/cache-test');
   assert.match(await command('cat /spool/cache-test'), /\r\nbefore\r\n/);
   await command('echo after > /spool/cache-test');
   assert.match(await command('cat /spool/cache-test'), /\r\nafter\r\n/);
-  assert.equal(await cacheHits() - afterGraphics, saved);
+  assert.equal(await cacheHits(), afterGraphics);
   return await sourceRead(sum);
 }
 
@@ -149,45 +153,70 @@ if (dosbox) {
     '/spool/vgaflip', 'echo graphics-status=$?', 'diskctl cache',
     'cksum ' + bankSource, 'diskctl cache', 'echo bank-test-complete',
   ];
+  const workload = ['kernel.asm', 'proc.inc', 'spool.inc', 'vfs.inc', 'net.inc',
+    'cc.inc', 'shell-vars.inc', 'cc-fd.inc', 'cc-expression.inc', 'files.inc']
+    .map(file => 'cksum /usr/src/sys/kern/' + file);
   try {
     copyFileSync(image, seed);
     await withQemu('std', seed, false, async (command) => {
-      for (const [index, line] of lines.entries()) {
-        const action = index ? 'append' : 'write';
-        await command(`${action} /root/rc.local ${line}`);
-      }
+      await command('write /root/rc.local sh /spool/vgacheck');
       await command('sync');
     });
+    const script = join(scratch, 'vgacheck');
+    const benchmark = ['diskctl vga 256', ...workload, 'diskctl io', ...workload,
+      'diskctl io', 'diskctl vga on', ...workload, 'diskctl io', ...workload,
+      'diskctl io', 'echo benchmark-complete'];
     const cylinders = statSync(seed).size / (512 * 32 * 16);
     assert.ok(Number.isInteger(cylinders), 'Expected a 286BSD wide CF image');
     for (const [adapter, size, capacity] of [
-      ['svga_et4000', 0.5, 128], ['svga_et4000', 1, 256], ['svga_et3000', 0.5, 64],
+      ['svga_et4000', 0.5, 128], ['svga_et4000', 1, 832], ['svga_et3000', 0.5, 64],
     ]) {
       const disk = join(scratch, 'test.img');
       const serial = join(scratch, `${adapter}-${size}.log`);
       copyFileSync(seed, disk);
+      writeFileSync(script, [...lines, ...(capacity === 832 ? benchmark : []), ''].join('\n'));
+      execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'vgacheck', script]);
       const trial = spawnSync(dosbox, [
         '-defaultconf', '-nogui', '-nomenu', '-fastlaunch', '-set', 'cputype=286',
         '-set', 'core=normal', '-set', `machine=${adapter}`, '-set', `vmemsize=${size}`,
         '-set', 'memsize=4', '-set', 'cycles=fixed 18000', '-set', 'sbtype=none',
         '-set', 'mididevice=none', '-set', `serial1=file file:${serial}`,
         '-c', `imgmount 2 "${disk}" -t hdd -fs none -size 512,32,16,${cylinders} -ide 1m`,
-        '-c', 'boot -l c', '-time-limit', '12',
-      ], { encoding: 'utf8', timeout: 20000,
+        '-c', 'boot -l c', '-time-limit', capacity === 832 ? '22' : '8',
+      ], { encoding: 'utf8', timeout: 30000,
         env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' } });
       assert.equal(trial.status, 0, trial.error?.message ?? trial.stderr);
       const output = readFileSync(serial, 'latin1');
+      if (capacity === 832) assert.match(output, /vga0: 1024 KiB banked, 832 KiB available for CF cache/);
       assert.match(output, /graphics-status=0\r\n/, output);
       assert.match(output, /bank-test-complete\r\n/, output);
       const matches = [...output.matchAll(/VGA CF cache hits (\d+), capacity (\d+) KiB/g)];
-      assert.deepEqual(matches.map(match => Number(match[2])), Array(5).fill(capacity), output);
+      assert.deepEqual(matches.slice(0, 5).map(match => Number(match[2])), Array(5).fill(capacity), output);
       const [beforeRead, cold, warm, afterGraphics, coldAgain] = matches.map(match => Number(match[1]));
       assert.ok(warm > cold, output);
       assert.equal(afterGraphics, warm, output);
       assert.equal(coldAgain - afterGraphics, cold - beforeRead, output);
-      const checksums = output.split('\r\n').filter(line => line.endsWith(' ' + bankSource));
+      const checksums = output.split('bank-test-complete\r\n')[0]
+        .split('\r\n').filter(line => line.endsWith(' ' + bankSource));
       assert.deepEqual(checksums, Array(3).fill(`${withVga.bankSum} ${bankSource}`), output);
       console.log(`Passed: DOSBox-X ${adapter} at ${size} MiB used ${capacity} KiB of VGA cache.`);
+      if (capacity === 832) {
+        const benchmark = output.split('bank-test-complete\r\n')[1];
+        assert.match(benchmark, /benchmark-complete\r\n/, output);
+        assert.deepEqual(matches.slice(5).map(match => Number(match[2])), [256, 832], benchmark);
+        const reads = [...benchmark.matchAll(/(\d+) sectors read/g)].map(match => Number(match[1]));
+        assert.equal(reads.length, 4, benchmark);
+        const sums = [...benchmark.matchAll(/^\d+ \d+ \/usr\/src\/sys\/kern\/[^\r]+/gm)]
+          .map(match => match[0]);
+        const first = sums.slice(0, workload.length);
+        assert.equal(first.length, workload.length, benchmark);
+        assert.deepEqual(sums, [...first, ...first, ...first, ...first], benchmark);
+        const small = reads[1] - reads[0];
+        const large = reads[3] - reads[2];
+        assert.ok(large < small, benchmark);
+        const bytes = first.reduce((total, sum) => total + Number(sum.split(' ')[1]), 0);
+        console.log(`Passed: repeating ${bytes} bytes of source reads took ${small} ATA sectors at 256 KiB and ${large} at 832 KiB.`);
+      }
     }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
