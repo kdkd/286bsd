@@ -99,6 +99,12 @@ EXAMPLES
     to /usr/man/man1. Override DESTDIR, PREFIX, BINDIR or MANDIR
     to select another writable path. Define NOMAN to skip the manual.
 
+    Set LIB and SRCS and use .include <bsd.lib.mk> with the standalone
+    SubC toolchain to build a static library. For example, LIB=demo and
+    SRCS=helper.c extra.c produce libdemo.a. Set CC=/usr/bin/cc to use
+    the standalone driver. make install copies the archive to
+    /usr/local/lib. DESTDIR, PREFIX, or LIBDIR select the installation path.
+
     Set SUBDIR to a list of directories and use .include <bsd.subdir.mk>
     to run all, clean, or install in each directory in order. The child
     build receives DESTDIR. Set MAKE to select the command used for the

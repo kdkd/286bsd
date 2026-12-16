@@ -259,6 +259,12 @@ paths created by `ar q`, such as `cc -o demo main.c ./libhelper.a`.
 supplies objects for unresolved symbols as the linker reaches it. Place
 an archive after the files or libraries that use it. Use `subcc -msplit`
 to link programs with separate instruction and data segments.
+
+For a static library, set `LIB`, `SRCS`, and `CC=/usr/bin/cc` in a
+Makefile and include `<bsd.lib.mk>`. Run `make` to build `lib${LIB}.a`,
+or `make DESTDIR=/usr/stage install` to stage it under
+`/usr/stage/usr/local/lib`.
+
 `make test-ash-toolchain` also runs the bundled Autoconf 2.13 example
 with Ash, the standalone driver, and the split-text BSD `sed`.
 `configure` finds `cc` and the executable `/lib/cpp` through its normal

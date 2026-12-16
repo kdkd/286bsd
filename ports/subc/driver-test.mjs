@@ -11,6 +11,7 @@ const source = join(work, 'probe.c');
 const helper = join(work, 'helper.c');
 const unused = join(work, 'unused.c');
 const replacement = join(work, 'replacement.c');
+const libraryMakefile = join(work, 'Library.mk');
 writeFileSync(source, [
   'static int value(void) { return RESULT; }',
   '#ifdef BUILD_BATCH',
@@ -23,10 +24,18 @@ writeFileSync(source, [
 writeFileSync(helper, 'static int value(void) { return 3; }\nint helper(void) { return value(); }\n');
 writeFileSync(unused, 'int missing(void);\nint main(void) { return missing(); }\n');
 writeFileSync(replacement, 'int helper(void) { return 9; }\n');
+writeFileSync(libraryMakefile, [
+  'LIB=demo',
+  'CC=/usr/bin/cc',
+  'SRCS=helper.c unused.c',
+  '.include <bsd.lib.mk>',
+  '',
+].join('\n'));
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-probe.c', source]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-helper.c', helper]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-unused.c', unused]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-replace.c', replacement]);
+execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'Library.mk', libraryMakefile]);
 
 const guest = spawn(process.env.QEMU || 'qemu-system-i386', [
   '-machine', 'isapc', '-cpu', '486', '-m', '8M', '-boot', 'c',
@@ -193,6 +202,36 @@ try {
   await status(0);
   await command('./driver-library');
   await status(56);
+  await command('mkdir /usr/libdemo');
+  await status(0);
+  for (const [from, to] of [['Library.mk', 'Makefile'], ['driver-helper.c', 'helper.c'],
+    ['driver-unused.c', 'unused.c']]) {
+    await command(`cp ${from} /usr/libdemo/${to}`);
+    await status(0);
+  }
+  await command('make -C /usr/libdemo');
+  await status(0);
+  await command('make -q -C /usr/libdemo');
+  await status(0);
+  await command("ash -c 'cc driver-probe.o -L/usr/libdemo -ldemo -o driver-library'");
+  await status(0);
+  await command('./driver-library');
+  await status(50);
+  await command('sleep 2');
+  await command('cp -f driver-replace.c /usr/libdemo/helper.c');
+  await status(0);
+  await command('make -q -C /usr/libdemo');
+  await status(1);
+  await command('make -C /usr/libdemo DESTDIR=/usr/lib-stage install');
+  await status(0);
+  await command("ash -c 'cc driver-probe.o -L/usr/lib-stage/usr/local/lib -ldemo -o driver-library'");
+  await status(0);
+  await command('./driver-library');
+  await status(56);
+  await command('make -C /usr/libdemo clean');
+  await status(0);
+  await command('test ! -e /usr/libdemo/libdemo.a');
+  await status(0);
   await command('cp -R /usr/src/examples/autoconf /usr');
   await status(0);
   await command('cd /usr/autoconf');
