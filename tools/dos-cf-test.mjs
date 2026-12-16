@@ -1633,6 +1633,13 @@ async function checkDosCf() {
     await expect(prompt);
     await commandLine('echo $?', '\r\n130\r\n');
     console.log('Passed: Ctrl-C cancels a long DOS CF checksum and returns to the shell.');
+    const findLine = 'sh -c "find ' + '/mnt/dos '.repeat(11) + '/etc/fstab; echo find-continued"';
+    await commandLine(findLine, '\r\n/mnt/dos\r\n', false);
+    send('\x03');
+    const stoppedFind = await expect(prompt);
+    assert.doesNotMatch(stoppedFind, /\r\n(?:\/etc\/fstab|find-continued)\r\n/);
+    await commandLine('echo $?', '\r\n130\r\n');
+    console.log('Passed: Ctrl-C stops a FAT find, skips remaining roots and returns 130 from the script.');
     if (net) await commandLine('dmesg', 'ne0: NE2000 at ' + ne2kBase + ', polled ISA Ethernet');
     await commandLine('dmesg', diskReport);
     await commandLine('stty speed', '\r\n9600 baud (COM1, 8N1)\r\n');

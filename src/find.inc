@@ -281,10 +281,13 @@ find_run:
     pop dx
     pop cx
     pop bx
+    cmp ax, 130
+    je .return_status
     or dx, ax
     add bx, 2
     loop .next_root
     mov ax, dx
+.return_status:
     ret
 .default_path:
     mov si, U(empty_string)
@@ -293,6 +296,8 @@ find_run:
 %endif
 .path:
 %ifdef CF_COMMAND_OVERLAYS
+    call find_poll_break
+    je find_interrupted
     mov [U(find_root_input)], si
     call resolve_path
     jc .root_error
@@ -456,6 +461,10 @@ find_run:
     xor bx, bx
 %endif
 .disk:
+%ifdef CF_COMMAND_OVERLAYS
+    call find_poll_break
+    je find_interrupted
+%endif
     call source_entry
     jc .source_done
     mov si, U(src_record)+1
@@ -486,6 +495,8 @@ find_run:
 .source_done:
 %ifdef CF_COMMAND_OVERLAYS
     call find_dos_mount
+    cmp ax, 130
+    je .return_status
     push ax
     mov si, [U(find_root)]
     call spool_is_usr_root
@@ -500,6 +511,8 @@ find_run:
     jc .mount_done
     call find_spool_walk.entries
     pop dx
+    cmp ax, 130
+    je .return_status
     or ax, dx
     ret
 .mount_done:
@@ -528,6 +541,19 @@ find_run:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
+; Keep iterator registers intact across the nonblocking terminal check.
+find_poll_break:
+    push ax
+    sys SYS_TTY_BREAK
+    cmp al, 3
+    pop ax
+    ret
+
+find_interrupted:
+    mov byte [U(script_stop)], 1
+    mov ax, 130
+    ret
+
 ; SI is an absolute path. Return its bitmap byte in DI and bit in AL.
 find_stock_bit:
     push si
@@ -573,6 +599,10 @@ find_spool_walk:
 .entries:
     xor bx, bx
 .next:
+%ifdef CF_COMMAND_OVERLAYS
+    call find_poll_break
+    je find_interrupted
+%endif
     call find_spool_entry
     jnz file_error
     cmp byte [U(src_record)], 0
@@ -729,6 +759,8 @@ find_fat_walk:
     mov si, U(find_fat_path_error)
     jmp .report
 .walk_error:
+    cmp ax, 130
+    je find_interrupted
     mov si, U(find_fat_error)
 .report:
     push si
@@ -741,6 +773,8 @@ find_fat_walk:
 ; BP locates the end of the parent path. The path limit also bounds depth.
 find_fat_children:
 .next:
+    call find_poll_break
+    je .interrupt
     xor cx, cx
     call fat_dir_step
     test ax, ax
@@ -789,7 +823,9 @@ find_fat_children:
     pop word [U(fat_block_index)]
     pop word [U(fat_cluster)]
     pop bp
+    mov byte [ds:bp], 0
     jc .error
+    jmp .next
 .parent:
     mov byte [ds:bp], 0
     jmp .next
@@ -797,6 +833,8 @@ find_fat_children:
     add sp, 4
     mov byte [U(find_fat_path_limit)], 1
     jmp .next
+.interrupt:
+    mov ax, 130
 .error:
     stc
     ret
