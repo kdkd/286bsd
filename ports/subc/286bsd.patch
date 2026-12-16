@@ -1363,7 +1363,7 @@
 +++ b/scan.c
 @@ -8,0 +9 @@
 +#include "condition.h"
-@@ -9,0 +11,32 @@
+@@ -9,0 +11,36 @@
 +#define INPUT_BLOCK 128
 +#define BUFFERED_INPUTS 4
 +
@@ -1374,9 +1374,12 @@
 +};
 +
 +static struct input_block input_blocks[BUFFERED_INPUTS];
++static int input_pending[2], input_pending_count;
 +
 +void reset_input(void)
 +{
++    /* Includes switch source files after the directive ends. */
++    input_pending_count = 0;
 +    if (Inclev < BUFFERED_INPUTS) {
 +        input_blocks[Inclev].offset = 0;
 +        input_blocks[Inclev].length = 0;
@@ -1387,6 +1390,7 @@
 +{
 +    struct input_block *block;
 +
++    if (input_pending_count) return input_pending[--input_pending_count];
 +    if (Inclev >= BUFFERED_INPUTS) return fgetc(Infile);
 +    block = &input_blocks[Inclev];
 +    if (block->offset == block->length) {
@@ -1396,28 +1400,48 @@
 +    }
 +    return block->bytes[block->offset++] & 255;
 +}
-@@ -27 +60 @@
+@@ -11 +48 @@
+-	int	c;
++	int	c, tail;
+@@ -27 +64,18 @@
 -	c = fgetc(Infile);
++	/* Splice physical lines before recognizing tokens or comments. */
 +	c = read_input();
-@@ -105,0 +139 @@
++	while (c == '\\') {
++		c = read_input();
++		if (c == '\r') {
++			tail = read_input();
++			if (tail == '\n')
++				c = tail;
++			else
++				input_pending[input_pending_count++] = tail;
++		}
++		if (c != '\n') {
++			input_pending[input_pending_count++] = c;
++			return '\\';
++		}
++		Line++;
++		c = read_input();
++	}
+@@ -105,0 +160 @@
 +		if (i == TEXTLEN - 1) fatal("integer literal too long");
-@@ -134 +168 @@
+@@ -134 +189 @@
 -	int	i = 0;
 +	int	i = 0, too_long = 0;
-@@ -137,5 +171 @@
+@@ -137,5 +192 @@
 -		if (lim-1 == i) {
 -			error("identifier too long", NULL);
 -			i++;
 -		}
 -		else if (i < lim-1) {
 +		if (i < lim-1)
-@@ -143 +173,2 @@
+@@ -143 +194,2 @@
 -		}
 +		else
 +			too_long = 1;
-@@ -147,0 +179 @@
+@@ -147,0 +200 @@
 +	if (too_long) error("identifier too long: %s", buf);
-@@ -164 +196,7 @@
+@@ -164 +217,7 @@
 -			if ('\n' == c) nl = 1;
 +			if ('\n' == c) {
 +				if (Pp_line) {
@@ -1426,21 +1450,21 @@
 +				}
 +				nl = 1;
 +			}
-@@ -207,0 +246 @@
+@@ -207,0 +267 @@
 +			if (!strcmp(s, "#elif")) return P_ELIF;
-@@ -212,0 +252 @@
+@@ -212,0 +273 @@
 +			if (!strcmp(s, "#if")) return P_IF;
-@@ -269,0 +310 @@
+@@ -269,0 +331 @@
 +		if (!strcmp(s, "unsigned")) return UNSIGNED;
-@@ -282,2 +323 @@
+@@ -282,2 +344 @@
 -static int macro(char *name) {
 -	int	y;
 +static int macro_line;
-@@ -284,0 +325,3 @@
+@@ -284,0 +346,3 @@
 +static int macro(char *name, int line) {
 +	int	y, length;
 +
-@@ -288,2 +331,18 @@
+@@ -288,2 +352,18 @@
 -	playmac(Mtext[y]);
 -	return 1;
 +	if (Mtext[y]) {
@@ -1461,12 +1485,12 @@
 +	Text[length + 2] = 0;
 +	Value = length + 2;
 +	return STRLIT;
-@@ -293 +352 @@
+@@ -293 +373 @@
 -	int	c, t;
 +	int	c, t, line;
-@@ -304,0 +364 @@
+@@ -304,0 +385 @@
 +		line = Mp ? macro_line : Line;
-@@ -496 +556,6 @@
+@@ -496 +577,6 @@
 -			scanident(next(), &Text[1], TEXTLEN-1);
 +			do c = next(); while (' ' == c || '\t' == c);
 +			if ('\n' == c || EOF == c) {
@@ -1474,7 +1498,7 @@
 +				return P_NULL;
 +			}
 +			scanident(c, &Text[1], TEXTLEN-1);
-@@ -519,4 +584,7 @@
+@@ -519,4 +605,7 @@
 -				Value = scanident(c, Text, TEXTLEN);
 -				if (Expandmac && macro(Text))
 -					break;
@@ -1486,13 +1510,13 @@
 +					if (t) return t;
 +				}
 +				if (!Pp_line && (t = keyword(Text)) != 0)
-@@ -535 +603 @@
+@@ -535 +624 @@
 -	int	t;
 +	int t, want_char = 0;
-@@ -537 +605 @@
+@@ -537 +626 @@
 -	do {
 +	for (;;) {
-@@ -541 +609,6 @@
+@@ -541 +630,6 @@
 -	} while (frozen(1));
 +		if (frozen(1)) continue;
 +		if (t != UNSIGNED || !Expandmac || Preprocess || want_char) break;
@@ -1500,7 +1524,7 @@
 +	}
 +	if (want_char && t != CHAR)
 +		error("expected char after unsigned", NULL);
-@@ -546,0 +620,10 @@
+@@ -546,0 +641,10 @@
 +int scan_condition(int expand) {
 +	int old, token;
 +

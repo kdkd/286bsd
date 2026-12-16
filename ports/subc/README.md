@@ -68,6 +68,7 @@ then search the `-I` directories in order before using the bundled headers.
 Headers can use `#if` and `#elif` with integer expressions, object-like
 macros, and `defined(NAME)`. Undefined names evaluate to zero, and
 `&&` and `||` short-circuit during evaluation.
+Backslash continuations join source lines in both LF and DOS CRLF files.
 
 ```sh
 subc -DVERSION=2 -I include src/main.c > main.s

@@ -123,6 +123,31 @@ const optionSources = {
     'static int header_line = __LINE__ - 1;',
   ],
   'options/nested/location.h': ['static char nested_name[] = __FILE__;'],
+  'options/splice.c': [
+    '//'.padEnd(127, ' ') + '\\',
+    'This physical line is part of the comment.',
+    '#include \\',
+    '    "splice.h"',
+    '#if VALUE != \\',
+    '\\',
+    '    42',
+    '#error multiline conditional failed',
+    '#endif',
+    'static char text[] = "line\\',
+    'break \\\\";',
+    'int ma\\',
+    'in(void) {',
+    '    if (text[4] != \'b\' || text[10] != \'\\\\\') return 1;',
+    '    return VALUE;',
+    '}',
+  ],
+  'options/splice.h': [
+    '#define VALUE (20 + \\\r',
+    '    22)\r',
+    '#if __LINE__ != 3\r',
+    '#error wrong physical line after CRLF splice\r',
+    '#endif\r',
+  ],
   'options/casts.c': [
     'typedef char byte;',
     'typedef int word;',
@@ -199,6 +224,12 @@ const commands = [
   './subc.new -M options/location.c',
   './subc.new location-expanded.c > location.s',
   'as -O -b -o location location.s', './location; test "$?" -eq 42',
+  './subc.new options/splice.c > splice.s',
+  'as -O -b -o splice splice.s', './splice; test "$?" -eq 42',
+  './subc.new -E options/splice.c > splice-expanded.c',
+  './subc.new splice-expanded.c > splice.s',
+  'as -O -b -o splice splice.s', './splice; test "$?" -eq 42',
+  'rm splice.s splice-expanded.c splice options/splice.c options/splice.h',
   './subc.new options/casts.c > casts.s',
   'as -O -b -o casts casts.s', './casts; test "$?" -eq 42',
   './subc.new options/cast-target.c > rejected.s; test "$?" -eq 1',
@@ -226,5 +257,6 @@ console.log('The rebuilt compiler used ordered include paths, command-line defin
 console.log('The native compiler and assembler kept identifiers distinct through 40 characters.');
 console.log('Automatic initializers called functions and ran in declaration order.');
 console.log('Source location macros tracked include files, macro invocations and #line directives.');
+console.log('Backslash continuations joined LF and CRLF source before tokenization and preprocessing.');
 console.log('Casts through typedefs load values at their original widths and narrow byte results.');
 console.log('sizeof handles arrays, string literals and unary operands without evaluating them.');
