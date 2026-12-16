@@ -344,7 +344,7 @@ proc_exec:
 %endif
     add si, EXEC_LAUNCH_HEADER
     mov di, worker_args
-    mov cx, EXEC_ARG_BYTES
+    mov cx, EXEC_SHELL_ARG_BYTES
     rep movsb
     mov byte [es:di-1], 0
 %ifdef CF_COMMAND_OVERLAYS

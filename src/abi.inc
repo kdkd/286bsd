@@ -464,10 +464,12 @@
 %define EXEC_HEADER 8
 %define EXEC_LEGACY_TAG (EXEC_TAG ^ EXEC_ABI ^ 3)
 %define EXEC_PREVIOUS_TAG (EXEC_TAG ^ EXEC_ABI ^ 4)
-%define EXEC_ARG_BYTES 160
+%define EXEC_SHELL_ARG_BYTES 160
 %ifdef CF_COMMAND_OVERLAYS
+    %define EXEC_ARG_BYTES 320
     %define EXEC_ARG_COUNT 16
 %else
+    %define EXEC_ARG_BYTES EXEC_SHELL_ARG_BYTES
     %define EXEC_ARG_COUNT 8
 %endif
 %define EXEC_PATH_BYTES 96
@@ -476,9 +478,9 @@
 %define EXEC_LEGACY_TEXT_BYTES 768
 %define EXEC_PREVIOUS_TEXT_BYTES 1008
 %ifdef CF_COMMAND_OVERLAYS
-    %define EXEC_ABI 10
+    %define EXEC_ABI 11
     ; Keep the larger argv before the text and a separate 512-byte data sector.
-    %define EXEC_TEXT_BYTES 3560
+    %define EXEC_TEXT_BYTES 3400
     %assign CC_TEXT_BYTES 3392
     %define EXEC_HEAP_ORIGIN (WORKER_BYTES+16)
     %define EXEC_HEAP_TAG (EXEC_TAG ^ 0x8000)
@@ -512,7 +514,7 @@
 %else
     %define EXEC_LAUNCH_HEADER 4
 %endif
-%assign EXEC_LAUNCH_BYTES EXEC_LAUNCH_HEADER+EXEC_ARG_BYTES
+%assign EXEC_LAUNCH_BYTES EXEC_LAUNCH_HEADER+EXEC_SHELL_ARG_BYTES
 %define TTY_FEED_BYTES 16
 %define SYS_SLEEP_SPAWN 28
 %define SYS_SLEEP_POLL  29

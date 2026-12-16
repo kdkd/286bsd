@@ -1349,7 +1349,7 @@ native_arguments_error:
 pack_native_args:
     push si
     mov di, U(native_args)
-    mov cx, EXEC_ARG_BYTES
+    mov cx, EXEC_SHELL_ARG_BYTES
     xor al, al
     rep stosb
     mov di, U(native_args)
@@ -1383,12 +1383,12 @@ pack_native_args:
     call shell_arg_byte
     jc .full
     jz .end_argument
-    cmp di, U(native_args)+EXEC_ARG_BYTES-1
+    cmp di, U(native_args)+EXEC_SHELL_ARG_BYTES-1
     jae .full
     stosb
     jmp .argument
 .end_argument:
-    cmp di, U(native_args)+EXEC_ARG_BYTES
+    cmp di, U(native_args)+EXEC_SHELL_ARG_BYTES
     jae .full
     inc di
 %else
@@ -1421,7 +1421,7 @@ pack_native_args:
     cmp byte [si], ' '
 %endif
     jbe .terminate
-    cmp di, U(native_args)+EXEC_ARG_BYTES-2
+    cmp di, U(native_args)+EXEC_SHELL_ARG_BYTES-2
     jae .full
     movsb
     jmp .copy_word
@@ -1662,7 +1662,7 @@ script_arg_reserved equ previous_cwd+FILE_NAME
 dot_argument_frames equ script_arg_reserved+2
 shell_end equ dot_argument_frames+2
 %else
-shell_end equ native_args+EXEC_ARG_BYTES
+shell_end equ native_args+EXEC_SHELL_ARG_BYTES
 %endif
 %if ED_BUFFER_CAPACITY+1+FILE_NAME+edit_row_bytes+edit_state_bytes > CC_SOURCE_MAX+1+EXEC_LAUNCH_BYTES
     %error Editor scratch exceeds shell workspace

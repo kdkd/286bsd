@@ -19,13 +19,14 @@ $(BUILD)/chmod: ports/fscommands/chmod.c
 $(BUILD)/cmp: ports/fscommands/cmp.c
 $(BUILD)/mv: ports/fscommands/mv.c
 $(BUILD)/rm: ports/fscommands/rm.c
+$(BUILD)/rm: LAYOUT_FLAGS = --large-text --heap-bss
 
 $(BUILD)/chmod $(BUILD)/cmp $(BUILD)/mkdir $(BUILD)/mv $(BUILD)/rm: ports/fscommands/Makefile $(SHELL_IMAGE) tools/ia16.mjs \
     $(wildcard tools/ia16-* rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
 	@mkdir -p "$(BUILD)"
 	@set -e; work=$$(mktemp -d "$(BUILD)/$(@F).XXXXXX"); \
 	    trap 'rm -rf "$$work"' EXIT; \
-	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout"; \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" $(LAYOUT_FLAGS); \
 	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/crt.o" "$$work/layout/crt.asm"; \
 	    sources="$(filter ports/fscommands/%.c,$^)"; \
 	    if test "$(@F)" = rm; then sources="$$sources $$work/layout/fts.c"; fi; \

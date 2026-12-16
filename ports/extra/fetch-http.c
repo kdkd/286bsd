@@ -47,7 +47,7 @@ static int content_length(char *text, int *low, int *high, char *digits)
     return *text != 0;
 }
 
-/* Native exec accepts at most 160 bytes across the argument strings. */
+/* Leave room for a redirect at the resident shell's argument limit. */
 static char redirected[160];
 
 /* Merge a Location reference with the URL of the current request. */

@@ -4155,14 +4155,14 @@ async function checkExecArgumentBounds(command) {
   const source = '/spool/exec-bounds.c';
   const child = '/spool/exec-bounds-child';
   await command('write ' + child + '.c int main(int argc,char **argv){', prompt);
-  await command('append ' + child + '.c if(argc!=1 || strlen(argv[0])!=159 || argv[0][158]!=90) return 11;', prompt);
+  await command('append ' + child + '.c if(argc!=1 || strlen(argv[0])!=319 || argv[0][318]!=90) return 11;', prompt);
   await command('append ' + child + '.c return 49;}', prompt);
   await command('cc -o ' + child + ' ' + child + '.c', 'cc: wrote ' + child);
   const lines = [
-    'int main(void){char data[161]; char *args[2];',
-    'memset(data,65,160); data[160]=0; args[0]=data; args[1]=0;',
+    'int main(void){char data[321]; char *args[2];',
+    'memset(data,65,320); data[320]=0; args[0]=data; args[1]=0;',
     'if(execv("' + child + '",args)!=-1) return 12;',
-    'data[158]=90; data[159]=0; return execv("' + child + '",args);}',
+    'data[318]=90; data[319]=0; return execv("' + child + '",args);}',
   ];
   for (const [index, line] of lines.entries()) {
     await command((index ? 'append ' : 'write ') + source + ' ' + line, prompt);
@@ -4171,7 +4171,7 @@ async function checkExecArgumentBounds(command) {
   await command('./a.out', prompt);
   await command('echo $?', '\r\n49\r\n');
   await command('rm ' + source + ' ' + child + '.c ' + child, prompt);
-  console.log('Passed: execv accepts exactly 160 argument bytes and preserves the caller after an oversized attempt.');
+  console.log('Passed: execv accepts exactly 320 argument bytes and preserves the caller after an oversized attempt.');
 }
 
 async function checkExecv(command) {

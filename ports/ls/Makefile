@@ -16,7 +16,7 @@ $(BUILD)/ls: ports/ls/ls.c ports/ls/Makefile ports/extra/realpath.c $(SHELL_IMAG
 	@mkdir -p "$(BUILD)"
 	@set -e; work=$$(mktemp -d "$(BUILD)/ls.XXXXXX"); \
 	    trap 'rm -rf "$$work"' EXIT; \
-	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout"; \
+	    $(NODE) tools/ia16.mjs layout "$(SHELL_IMAGE)" "$$work/layout" --large-text --heap-bss; \
 	    $(NASM) -I src/ -I "$$work/layout/" -f elf32 -o "$$work/crt.o" "$$work/layout/crt.asm"; \
 	    for source in ports/ls/ls.c "$$work/layout/path.c" "$$work/layout/scandir.c"; do \
 	        object=$$(basename "$$source" .c).o; \
