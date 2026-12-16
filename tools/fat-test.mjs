@@ -541,8 +541,15 @@ try {
         const total = sectors + 1 + Math.ceil(large.length / bytesPerSector);
         await command('/spool/du -ck /mnt/dos/USAGE /mnt/dos/BIG.BIN',
           '\r\n' + Math.ceil(total / 2) + '\ttotal\r\n');
+        const partial = await command('/spool/du -a /mnt/dos/OVERSIZE', 'at286% ');
+        const fixtureBlocks = Math.ceil(cutText.length / bytesPerSector);
+        assert.ok(partial.includes(`\r\n${fixtureBlocks}\t/mnt/dos/OVERSIZE/FOUND.TXT\r\n`), partial);
+        assert.ok(partial.includes(`\r\n${fixtureBlocks}\t/mnt/dos/OVERSIZE/${nearLimitDirectory}/GO.T\r\n`), partial);
+        assert.ok(partial.includes('\r\ndu: cannot read or total /mnt/dos/OVERSIZE\r\n'), partial);
+        assert.ok(partial.includes(`\r\n${2 * fixtureBlocks}\t/mnt/dos/OVERSIZE\r\n`), partial);
+        await command('echo $?', '\r\n1\r\n');
         await command('rm /spool/du', 'at286% ');
-        console.log('Passed: du totals FAT16 images beyond 16 MiB in block and human-readable units.');
+        console.log('Passed: du totals large FAT16 images and keeps counting after an overlong path.');
         await command('file -b /mnt/dos/DOCS/HELLO.TXT /mnt/dos/DOCS/EXEC.BIN',
           '\r\ntext\r\n286BSD native i286 executable\r\n');
         await command('file -b /mnt/dos/DOCS/DOS.EXE /mnt/dos/DOCS/SHORT.EXE',

@@ -118,6 +118,7 @@ int main(int argc, char **argv)
     unsigned char st[6];
     /* Save each parent directory's cursor, path length, and running total. */
     int walk[BASEPOS+4];
+    int *frame, *total;
     int arg, fd, fd_depth, is_dir, n, i, depth, mode=0, low, high;
     int report_depth=-1, status=0;
 
@@ -141,8 +142,9 @@ int main(int argc, char **argv)
     if (report_depth<0 || report_depth>LASTLV/WALK_FRAME)
         report_depth=LASTLV/WALK_FRAME;
     report_depth=report_depth*WALK_FRAME;
-    walk[BASEPOS+2]=0;
-    walk[BASEPOS+3]=0;
+    total=&walk[BASEPOS];
+    total[2]=0;
+    total[3]=0;
     arg=optind;
     do {
         if (arg==argc) {
@@ -164,12 +166,15 @@ int main(int argc, char **argv)
         walk[2]=0;
         walk[3]=0;
         for (;;) {
+            frame=&walk[depth];
             is_dir=fd_depth==depth;
             if (!is_dir) {
                 if (stat(path,st)) {
                     status=ioerr(path);
-                    if (fd>=0) close(fd);
-                    break;
+                    if (!depth) break;
+                    depth=depth-WALK_FRAME;
+                    path[frame[1-WALK_FRAME]]=0;
+                    continue;
                 }
                 st[1]=st[1]&0xf0;
                 is_dir=st[1]==64;
@@ -185,7 +190,7 @@ int main(int argc, char **argv)
                     }
                     fd=open(path,O_RDONLY);
                     if (fd<0) return ioerr(path);
-                    if (lseek(fd,walk[depth],SEEK_SET)<0) return ioerr(path);
+                    if (lseek(fd,frame[0],SEEK_SET)<0) return ioerr(path);
                     fd_depth=depth;
                 }
                 for (i=12; i<=ENTMAX; i=i+4) {
@@ -195,25 +200,29 @@ int main(int argc, char **argv)
                 if (n<0) return ioerr(path);
                 if (n) {
                     i=strlen(path);
-                    walk[depth+1]=i;
+                    frame[1]=i;
                     if (path[i-1]!='/') {
                         path[i]='/';
                         i++;
                     }
                     n=entry[7];
-                    if (i+n>=PATHLEN || depth==LASTLV) return ioerr(path);
+                    if (i+n>=PATHLEN || depth==LASTLV) {
+                        path[frame[1]]=0;
+                        status=ioerr(path);
+                        continue;
+                    }
                     memcpy(&path[i],&entry[8],n+1);
                     depth=depth+WALK_FRAME;
-                    walk[depth]=2;
-                    walk[depth+2]=0;
-                    walk[depth+3]=0;
+                    frame[WALK_FRAME]=2;
+                    frame[WALK_FRAME+2]=0;
+                    frame[WALK_FRAME+3]=0;
                     continue;
                 }
                 close(fd);
                 fd=-1;
                 fd_depth=-1;
-                low=walk[depth+2];
-                high=walk[depth+3];
+                low=frame[2];
+                high=frame[3];
             } else if (st[1]==128) {
                 /* Shift the little-endian byte count by nine, then round. */
                 low=(st[3]>>1)+((st[4]&127)<<7);
@@ -224,27 +233,25 @@ int main(int argc, char **argv)
             }
             if (!depth || (mode&1) || (is_dir && depth<=report_depth))
                 if (!report(path,low,high,mode)) return ioerr(path);
-            if (!depth) {
+            n=!depth;
+            if (n) {
                 if (!(mode&32)) break;
-                i=BASEPOS;
+                frame=total;
             } else {
                 depth=depth-WALK_FRAME;
-                path[walk[depth+1]]=0;
-                i=depth;
+                frame=frame-WALK_FRAME;
+                path[frame[1]]=0;
             }
-            low=walk[i+2]+low;
-            high=walk[i+3]+high+(low>>14);
+            low=frame[2]+low;
+            high=frame[3]+high+(low>>14);
             if (high>=BLOCK_BASE) return ioerr(path);
-            walk[i+2]=low&(BLOCK_BASE-1);
-            walk[i+3]=high;
-            if (i==BASEPOS) break;
+            frame[2]=low&(BLOCK_BASE-1);
+            frame[3]=high;
+            if (n) break;
         }
         arg++;
     } while (arg<argc);
-    if (mode&32) {
-        low=walk[BASEPOS+2];
-        high=walk[BASEPOS+3];
-        if (!report("total",low,high,mode)) return 1;
-    }
+    if ((mode&32) && !report("total",total[2],total[3],mode))
+        return 1;
     return status;
 }
