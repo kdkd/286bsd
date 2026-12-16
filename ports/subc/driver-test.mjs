@@ -127,11 +127,27 @@ try {
   await status(47);
 
   await command('mkdir /spool/bin');
-  for (const tool of ['tr', 'install']) {
+  for (const tool of ['tr', 'install', 'ar-write']) {
     await command(`cc -o /spool/bin/${tool} /usr/src/ports/extra/${tool}.c`);
     await status(0);
   }
   await command('export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/spool/bin');
+  await command('cp driver-helper.o driver-long-helper.o');
+  await status(0);
+  await command('ar q driver.a driver-probe.o driver-long-helper.o');
+  await status(0);
+  const members = await command('ar t driver.a');
+  assert.match(members, /\r\ndriver-probe\.o\r\ndriver-long-helper\.o\r\n/);
+  await command("ash -c 'cc driver.a -o driver-library'");
+  await status(0);
+  await command('./driver-library');
+  await status(50);
+  await command('cp driver-probe.c invalid.a');
+  await status(0);
+  await command("ash -c 'cc invalid.a -o driver-library'");
+  await status(1);
+  await command('./driver-library');
+  await status(50);
   await command('cp -R /usr/src/examples/autoconf /usr');
   await status(0);
   await command('cd /usr/autoconf');

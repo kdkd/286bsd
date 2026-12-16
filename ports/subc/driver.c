@@ -1,3 +1,4 @@
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,6 +75,112 @@ static int append_object(const char *path, int module, int fd)
     return run(sed, fd);
 }
 
+static long archive_size(const char *field, size_t width)
+{
+    unsigned long size = 0;
+    size_t i = 0;
+
+    while (i < width && field[i] == ' ') i++;
+    if (i == width || field[i] < '0' || field[i] > '9') return -1;
+    while (i < width && field[i] >= '0' && field[i] <= '9') {
+        size = size * 10 + (field[i++] - '0');
+        if (size > 65535UL) return -1;
+    }
+    while (i < width && field[i] == ' ') i++;
+    return i == width ? (long)size : -1;
+}
+
+static int copy_member(FILE *input, long size, int fd)
+{
+    char buffer[512];
+    size_t count, written;
+    ssize_t sent;
+
+    while (size) {
+        count = size > sizeof(buffer) ? sizeof(buffer) : (size_t)size;
+        if (fread(buffer, 1, count, input) != count) return 1;
+        if (fd >= 0) {
+            written = 0;
+            while (written < count) {
+                sent = write(fd, buffer + written, count - written);
+                if (sent <= 0) return 1;
+                written += sent;
+            }
+        }
+        size -= count;
+    }
+    return 0;
+}
+
+static int append_archive(const char *path, char *member, int *module, int output)
+{
+    char header[60], name[64];
+    FILE *input = fopen(path, "rb");
+    long size, name_size;
+    size_t count;
+    int fd, pad, metadata, result = 1;
+
+    if (!input) {
+        perror(path);
+        return 1;
+    }
+    if (fread(header, 1, 8, input) != 8 || memcmp(header, "!<arch>\n", 8))
+        goto invalid;
+    fd = mkstemp(member);
+    if (fd < 0) {
+        perror(member);
+        fclose(input);
+        return 1;
+    }
+    close(fd);
+    while ((count = fread(header, 1, sizeof(header), input)) != 0) {
+        if (count != sizeof(header) || memcmp(header + 58, "`\n", 2))
+            goto invalid_member;
+        size = archive_size(header + 48, 10);
+        if (size < 0) goto invalid_member;
+        pad = size & 1;
+        memcpy(name, header, 16);
+        name[16] = 0;
+        if (!memcmp(name, "#1/", 3)) {
+            name_size = archive_size(name + 3, 13);
+            if (name_size <= 0 || name_size >= sizeof(name) || name_size > size ||
+                fread(name, 1, (size_t)name_size, input) != (size_t)name_size)
+                goto invalid_member;
+            name[name_size] = 0;
+            size -= name_size;
+        }
+        metadata = (name[0] == '/' && (name[1] == ' ' || name[1] == '/')) ||
+            !strncmp(name, "/SYM64/", 7) || !strncmp(name, "__.SYMDEF", 9);
+        if (metadata) {
+            if (copy_member(input, size, -1)) goto invalid_member;
+        } else {
+            if (*module >= 999) goto invalid_member;
+            fd = open(member, O_WRONLY | O_TRUNC);
+            if (fd < 0) goto invalid_member;
+            result = copy_member(input, size, fd);
+            if (close(fd) < 0 || result) goto invalid_member;
+            result = append_object(member, ++*module, output);
+            if (result) goto cleanup;
+        }
+        if (pad && fgetc(input) != '\n') goto invalid_member;
+    }
+    if (ferror(input)) goto invalid_member;
+    result = 0;
+    goto cleanup;
+
+invalid_member:
+    result = 1;
+    fprintf(stderr, "cc: incomplete or invalid archive %s\n", path);
+cleanup:
+    unlink(member);
+    fclose(input);
+    return result;
+invalid:
+    fprintf(stderr, "cc: invalid archive %s\n", path);
+    fclose(input);
+    return 1;
+}
+
 static int translate(const char *source, int mode, int module, int fd,
     char **subc, int last)
 {
@@ -102,11 +209,12 @@ static int compile(char **sources, int count, const char *output, int mode,
     static const char footer[] = "\nsubc_program_end:\n";
     static const char temp_output[] = ".cc-out.XXXXXX";
     static const char temp_assembly[] = ".cc-asm.XXXXXX";
+    static const char temp_member[] = ".cc-lib.XXXXXX";
     const char *slash, *source = sources[0];
-    char default_output[PATH_MAX], assembly[96], target[96];
+    char default_output[PATH_MAX], assembly[96], target[96], member[96];
     char source_path[PATH_MAX], output_path[PATH_MAX];
     char *assembler[8];
-    int index, fd = -1, result = 1, has_target = 0, has_assembly = 0;
+    int index, module = 0, fd = -1, result = 1, has_target = 0, has_assembly = 0;
     size_t length;
 
     if (mode == 'E' && !output) return translate(source, mode, 0, -1, subc, last);
@@ -142,6 +250,7 @@ static int compile(char **sources, int count, const char *output, int mode,
         if (close(fd) < 0) goto failure;
         memcpy(assembly, output, length);
         memcpy(assembly + length, temp_assembly, sizeof(temp_assembly));
+        memcpy(member, output, length);
         fd = mkstemp(assembly);
         if (fd < 0) goto failure;
         has_assembly = 1;
@@ -155,10 +264,19 @@ static int compile(char **sources, int count, const char *output, int mode,
     }
     for (index = 0; index < count; index++) {
         source = sources[index];
-        if (!mode && has_suffix(basename_of(source), ".o"))
-            result = append_object(source, index + 1, fd);
-        else
-            result = translate(source, mode, mode == 'c' ? 999 : index + 1, fd, subc, last);
+        if (module >= 999) {
+            fputs("cc: too many link modules\n", stderr);
+            result = 1;
+            goto cleanup;
+        }
+        if (!mode && has_suffix(basename_of(source), ".a")) {
+            memcpy(member + length, temp_member, sizeof(temp_member));
+            result = append_archive(source, member, &module, fd);
+        } else if (!mode && has_suffix(basename_of(source), ".o")) {
+            result = append_object(source, ++module, fd);
+        } else {
+            result = translate(source, mode, mode == 'c' ? 999 : ++module, fd, subc, last);
+        }
         if (result) goto cleanup;
     }
     if (!mode || mode == 'S') {
@@ -264,7 +382,9 @@ int main(int argc, char **argv)
     if (mode != 'E') {
         for (index = 0; index < count; index++) {
             leaf = basename_of(sources[index]);
-            if (!has_suffix(leaf, ".c") && (mode || !has_suffix(leaf, ".o"))) goto usage;
+            if (!has_suffix(leaf, ".c") &&
+                (mode || (!has_suffix(leaf, ".o") && !has_suffix(leaf, ".a"))))
+                goto usage;
         }
     }
     if (!mode) return compile(sources, count, output, mode, subc, last);
