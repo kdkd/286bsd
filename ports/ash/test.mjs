@@ -109,6 +109,29 @@ for (const [name, content] of [
     'echo survived fatal redirection',
     '',
   ].join('\n')],
+  ['ash-kill.sh', [
+    'test "$(kill -l)" = "INT KILL TERM STOP CONT" || exit 1',
+    'test "$(kill -l 143)" = TERM || exit 2',
+    '(read unused; test "$?" -eq 1) &',
+    'wait "$!" || exit 11',
+    '/tmp/waiter &',
+    'pid=$!',
+    'kill -0 "$pid" || exit 3',
+    'if kill -s 65551 "$pid" 2>/dev/null; then exit 4; fi',
+    'kill -STOP %1 || exit 5',
+    'kill -s SIGCONT %1 || exit 6',
+    'kill -- 0 "$pid" 2>/dev/null',
+    'test "$?" -eq 1 || exit 7',
+    'wait "$pid"',
+    'test "$?" -eq 143 || exit 8',
+    '/tmp/waiter | /tmp/waiter &',
+    'pid=$!',
+    'kill -KILL %1 || exit 9',
+    'wait "$pid"',
+    'test "$?" -eq 137 || exit 10',
+    'echo Ash child signals passed',
+    '',
+  ].join('\n')],
   ['ash-files.sh', [
     'mkdir -p /usr/ash-files/a/b || exit 41',
     'mkdir -p /usr/ash-files/a/b || exit 42',
@@ -401,6 +424,8 @@ try {
 
   await serialInput('write /tmp/waiter.c int main(void){sleep(25);return 0;}\r', /at286% $/);
   await serialInput('cc -o /tmp/waiter /tmp/waiter.c\r', /cc: wrote \/tmp\/waiter\r\nat286% $/);
+  await serialInput('/usr/ash /usr/ash-kill.sh\r', /\r\nAsh child signals passed\r\nat286% $/);
+  console.log('Passed: Ash redirects background input and signals children and pipelines.');
   await serialInput("/usr/ash -c '/tmp/waiter; echo continued' &\r", /started PID [1-9]\d*\r\nat286% $/);
   const ashPid = received.match(/started PID ([1-9]\d*)/)[1];
   await serialInput('ps -ax\r', / +ttyv0 +S +waiter\r\nat286% $/);

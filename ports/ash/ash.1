@@ -26,6 +26,13 @@ DESCRIPTION
      see which command ash would run. Use trap 'command' 0 to run a
      command when the shell exits.
 
+     Use kill PID to terminate a child and wait PID to collect its
+     status. Signal names and numbers are accepted by kill -s SIGNAL
+     or kill -SIGNAL. Use %N to signal the live members of job N, as
+     listed by jobs. Signal 0 checks for a child. Use kill -l to list
+     supported signals, or kill -l STATUS to decode the exit status
+     returned by wait.
+
      The optional CF image includes basename, cat, dirname, env, grep,
      head, sed, sort, uname, uniq, and wc in /usr/bin. The resident
      login shell runs 286BSD's built-in administrative and development

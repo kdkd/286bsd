@@ -1,3 +1,5 @@
+#include <sys/types.h>
+
 typedef void (*sighandler_t)(int);
 #define SIG_DFL ((sighandler_t)0)
 #define SIG_IGN ((sighandler_t)1)
@@ -16,5 +18,8 @@ typedef void (*sighandler_t)(int);
 #define SIGPIPE 13
 #define SIGALRM 14
 #define SIGTERM 15
+#define SIGSTOP 17
 #define SIGTSTP 18
+#define SIGCONT 19
 sighandler_t signal(int, sighandler_t);
+int kill(pid_t, int);

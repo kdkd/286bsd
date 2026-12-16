@@ -57,6 +57,8 @@
  	    sp->u.num = isatty(sp->u.num);
 --- a/builtins.table
 +++ b/builtins.table
+@@ -68,0 +69 @@
++killcmd	kill
 @@ -70,7 +70,7 @@
  #linecmd 	line
  localcmd 	local
@@ -281,6 +283,149 @@
  		parsefile->buf = ckmalloc(BUFSIZ);
 --- a/jobs.c
 +++ b/jobs.c
+@@ -60,0 +61 @@
++#include <limits.h>
+@@ -371,0 +372,130 @@
++static void
++ash_background_stdin(void)
++{
++	int fd = open("/dev/null", O_RDONLY);
++
++	if (fd < 0 || dup2(fd, STDIN_FILENO) < 0)
++		error("Can't open %s", "/dev/null");
++	if (fd != STDIN_FILENO)
++		close(fd);
++}
++
++
++static const struct {
++	const char *name;
++	int number;
++} kill_signals[] = {
++	{ "INT", SIGINT }, { "KILL", SIGKILL }, { "TERM", SIGTERM },
++	{ "STOP", SIGSTOP }, { "CONT", SIGCONT }
++};
++
++static int
++kill_number(const char *text)
++{
++	unsigned int value = 0;
++	unsigned int digit;
++
++	if (!is_digit(*text))
++		return -1;
++	do {
++		digit = *text++ - '0';
++		if (value > (INT_MAX - digit) / 10)
++			return -1;
++		value = value * 10 + digit;
++	} while (is_digit(*text));
++	return *text ? -1 : (int)value;
++}
++
++static int
++kill_signal(const char *name)
++{
++	int i, number = kill_number(name);
++
++	if (!number)
++		return 0;
++	if (prefix("SIG", name))
++		name += 3;
++	for (i = 0; i < sizeof(kill_signals) / sizeof(kill_signals[0]); i++) {
++		if (number == kill_signals[i].number || equal(name, kill_signals[i].name))
++			return kill_signals[i].number;
++	}
++	return -1;
++}
++
++int
++killcmd(int argc, char **argv)
++{
++	int sig = SIGTERM;
++	int i, index, failed = 0;
++	struct job *job;
++
++	argv++;
++	if (*argv && equal(*argv, "-l")) {
++		if (argc == 2) {
++			for (i = 0; i < sizeof(kill_signals) / sizeof(kill_signals[0]); i++) {
++				if (i) out1c(' ');
++				out1str((char *)kill_signals[i].name);
++			}
++			out1c('\n');
++			return 0;
++		}
++		index = kill_number(argv[1]);
++		if (index >= 128)
++			index -= 128;
++		if (argc == 3)
++			for (i = 0; i < sizeof(kill_signals) / sizeof(kill_signals[0]); i++) {
++				if (index == kill_signals[i].number) {
++					out1fmt("%s\n", kill_signals[i].name);
++					return 0;
++				}
++			}
++		goto usage;
++	}
++	if (*argv && **argv == '-' && !equal(*argv, "--")) {
++		if (equal(*argv, "-s")) {
++			argv++;
++			if (!*argv) goto usage;
++			sig = kill_signal(*argv++);
++		} else {
++			sig = kill_signal(*argv++ + 1);
++		}
++	}
++	if (*argv && equal(*argv, "--"))
++		argv++;
++	if (sig < 0 || !*argv)
++		goto usage;
++
++	for (; *argv; argv++) {
++		int sent = 0, rejected = 0;
++
++		if (**argv == '%') {
++			index = kill_number(*argv + 1) - 1;
++			if (index >= 0 && index < njobs && jobtab[index].used) {
++				job = &jobtab[index];
++				for (i = 0; i < job->nprocs; i++) {
++					if (job->ps[i].status != -1)
++						continue;
++					if (kill(job->ps[i].pid, sig) == 0)
++						sent = 1;
++					else
++						rejected = 1;
++				}
++			}
++		} else {
++			index = kill_number(*argv);
++			sent = index > 0 && kill(index, sig) == 0;
++		}
++		if (!sent || rejected) {
++			outfmt(out2, "kill: %s: no such child or signal unavailable\n", *argv);
++			failed = 1;
++		}
++	}
++	return failed;
++
++usage:
++	out2str("usage: kill [-s SIGNAL | -SIGNAL] PID_OR_JOB ...\n"
++	        "       kill -l [STATUS]\n");
++	return 2;
++}
++
++
+@@ -568,3 +568 @@
+-				close(0);
+-				if (open("/dev/null", O_RDONLY) != 0)
+-					error("Can't open %s", "/dev/null");
++				ash_background_stdin();
+@@ -579,3 +579 @@
+-				close(0);
+-				if (open("/dev/null", O_RDONLY) != 0)
+-					error("Can't open %s", "/dev/null");
++				ash_background_stdin();
 @@ -673 +673 @@
 -		kill(getpid(), SIGINT);
 +		_exit(128 + SIGINT);

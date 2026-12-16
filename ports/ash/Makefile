@@ -17,7 +17,7 @@ else
 BUILD ?= build/ia16-ash
 MODEL = tiny
 LAYOUT_FLAGS = --large-text --heap-bss
-STACK_BYTES = 6144
+STACK_BYTES = 5120
 endif
 SHELL_IMAGE ?= build/shell-cf-split.bin
 UPSTREAM = vendor/elks-0.9.2/ash
