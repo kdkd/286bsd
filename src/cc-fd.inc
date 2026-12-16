@@ -1185,6 +1185,7 @@ cc_fd_calls:
     cc_builtin_inline "dup", cc_dup_code, CC_ARGS_N
     cc_builtin_inline "dup2", cc_dup2_code, CC_ARGS_NN
     cc_builtin_inline "fork", cc_fork_code, CC_ARGS_NONE
+    cc_builtin_target "kill", W(lib_kill), CC_ARGS_NN
     cc_builtin_target "free", CC_FREE_TARGET, CC_ARGS_P
     cc_builtin_inline "waitpid", cc_waitpid_code, CC_ARGS_NPN
     cc_builtin_inline "pipe", cc_pipe_code, CC_ARGS_P

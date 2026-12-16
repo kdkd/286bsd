@@ -1325,7 +1325,6 @@ cc_find_builtin:
     je .direct
     mov ax, U(cc_fixed_arguments)
 .direct:
-    clc
     ret
 .missing:
     pop si

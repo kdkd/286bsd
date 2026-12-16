@@ -1,6 +1,6 @@
 %ifdef CF_COMMAND_OVERLAYS
 cmd_kill:
-    xor dx, dx
+    mov dx, JOB_TERM
     cmp byte [si], '-'
     je .options
     cmp byte [si], 0

@@ -242,13 +242,20 @@
 %define PROC_SLEEP_SWAPPED 6
 %define PROC_VT_PARKED 7
 
+%ifdef CF_COMMAND_OVERLAYS
+%define JOB_TERM 15
+%define JOB_STOP 17
+%define JOB_CONT 19
+%define JOB_INT  2
+%define JOB_KILL 9
+%define JOB_CHECK 0
+%define JOB_TTY_INT 255
+%else
 %define JOB_TERM 0
 %define JOB_STOP 1
 %define JOB_CONT 2
 %define JOB_INT  3
-%define JOB_KILL 4
-%define JOB_CHECK 5
-%define JOB_TTY_INT 6
+%endif
 %define TTY_STATUS_KEY 20       ; Ctrl-T
 %define WAIT_BACKGROUND 1
 %define SYS_IDENTITY 20

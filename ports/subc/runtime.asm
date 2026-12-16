@@ -157,6 +157,24 @@ subc_memory_return:
     pop bx
     pop bp
     ret
+
+@prefix@fork:
+    mov ax, @fork@
+    int @syscall@
+    ret
+
+@prefix@waitpid:
+    push bp
+    mov bp, sp
+    push bx
+    mov bx, [bp+4]
+    mov dx, [bp+6]
+    mov cx, [bp+8]
+    mov ax, @waitpid@
+    int @syscall@
+    pop bx
+    pop bp
+    ret
 %endif
 
 @prefix@isalnum:

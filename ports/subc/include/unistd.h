@@ -17,6 +17,7 @@ int isatty(int fd);
 int chdir(char *path);
 char *getcwd(char *buffer, int size);
 int unlink(char *path);
+int fork(void);
 
 extern char *optarg;
 extern int opterr;

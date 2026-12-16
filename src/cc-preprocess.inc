@@ -128,10 +128,7 @@ cc_pp_line:
     ret
 .ordinary:
     cmp byte [U(cc_pp_disabled)], 0
-    je .active
-    xor ax, ax
-    ret
-.active:
+    jne .dropped
     cmp byte [si], 0
     je .keep
     cmp byte [U(cc_pp_in_header)], 0
@@ -163,13 +160,12 @@ cc_pp_line:
     mov bx, U(cc_pp_file_headers)
     xor dx, dx
     call cc_find_token_stride
-    jnc .include_file
+    jnc .include_system
     call cc_match_header
+    cmc
+.include_system:
     pop si
-    jnc .keep
-    jmp .include
-.include_file:
-    pop si
+    jc .keep
 .include:
     cmp byte [U(cc_pp_code)], 0
     jne .early_invalid
@@ -571,15 +567,12 @@ cc_pp_close_paren:
     cmp byte [si], ')'
     jne cc_pp_unary.bad
     inc si
-    clc
     ret
 
 cc_pp_truth:
-    test ax, ax
-    mov ax, 0
-    jz .done
-    inc ax
-.done:
+    neg ax
+    sbb ax, ax
+    neg ax
     ret
 
 %macro cc_pp_slot 2
@@ -806,7 +799,7 @@ cc_pp_error db "error",0
 cc_pp_error_prefix db "cc: #error ",0
 cc_pp_include_token db "include",0
 ; These headers supply declarations to the native compiler directly.
-cc_pp_file_headers db "limits.h>",0,"stddef.h>",0,"sys/vga.h>",0,0
+cc_pp_file_headers db "limits.h>",0,"signal.h>",0,"stddef.h>",0,"sys/vga.h>",0,0
 cc_pp_lint db "lint",0
 cc_pp_disabled db 0
 cc_pp_else_seen db 0

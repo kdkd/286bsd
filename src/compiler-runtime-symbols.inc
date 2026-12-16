@@ -13,6 +13,7 @@ compiler_import "lib_gettimeofday", lib_gettimeofday
 compiler_import "lib_getuid", lib_getuid
 compiler_import "lib_ioctl", lib_ioctl
 compiler_import "lib_isatty", lib_isatty
+compiler_import "lib_kill", lib_kill
 compiler_import "lib_lseek", lib_lseek
 compiler_import "lib_mkdir", lib_mkdir
 compiler_import "lib_open", lib_open

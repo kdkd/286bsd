@@ -47,7 +47,7 @@ function workerRoutine(name) {
 }
 const descriptorEntries = [
   ['open', 2], ['read', 3], ['write', 3], ['lseek', 3], ['getcwd', 2],
-  ['stat', 2], ['fstat', 2],
+  ['stat', 2], ['fstat', 2], ['kill', 2],
   ['chdir', 1], ['unlink', 1], ['close', 0], ['isatty', 0],
 ].map(([name, stackWords]) => {
   // The worker helpers take Pascal-order stack arguments or one word in AX.
@@ -73,6 +73,8 @@ const fields = {
   syscall: constants.get('SYSCALL'),
   exit: constants.get('SYS_EXIT'),
   seek32: constants.get('SYS_LSEEK32'),
+  fork: constants.get('SYS_FORK'),
+  waitpid: constants.get('SYS_WAITPID'),
   librarySelector: constants.get('WORKER_LIBRARY_SELECTOR'),
 };
 

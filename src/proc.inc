@@ -387,10 +387,13 @@ return_child:
     inc ax
     jmp sys_return
 
-; Locate a session-owned child by PID. PID 0 selects the first child.
+; A shell selects its session's worker, or its first job with PID zero.
+; A native worker can select only a child it created.
 select_child:
+%ifndef CF_COMMAND_OVERLAYS
     cmp bx, 2*TTY_COUNT
     jae .missing
+%endif
     mov ax, [bp+F_BX]
     test ax, ax
     jz .first
@@ -401,13 +404,26 @@ select_child:
     jae .missing
     shl ax, 1
     mov si, ax
+%ifdef CF_COMMAND_OVERLAYS
+    cmp bx, 2*TTY_COUNT
+    jb .session
+    cmp [ss:WORKER_PARENT_OFFSET+si], bx
+    jne .missing
+    jmp .owned
+.session:
+%endif
     tty_slot si
     cmp si, bx
     jne .missing
+%ifdef CF_COMMAND_OVERLAYS
+.owned:
+%endif
     mov bx, ax
     jmp .test
 .first:
 %ifdef CF_COMMAND_OVERLAYS
+    cmp bx, 2*TTY_COUNT
+    jae .missing
     mov di, 2*TTY_COUNT-2
 .next:
     call next_tty_worker
@@ -464,6 +480,8 @@ proc_jobctl:
     mov ax, 137
     jmp .terminate
 .interrupt_tree:
+    cmp word [ss:WORKER_PARENT_OFFSET+bx], 0
+    jne syscall.invalid
     cmp byte [active+bx], PROC_DONE
     je syscall.invalid
     ; Closing the worker follows the live child slots for this keypress.

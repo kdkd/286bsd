@@ -287,6 +287,7 @@ trap getenv, ${constant('SYS_GETENV')}, dx
 trap listen, ${constant('SYS_LISTEN')}, bx, dx
 trap shutdown, ${constant('SYS_SHUTDOWN')}, bx, dx
 trap fork, ${constant('SYS_FORK')}
+trap kill, ${constant('SYS_JOBCTL')}, bx, dx
 trap waitpid, ${constant('SYS_WAITPID')}, bx, dx, cx
 trap pipe, ${constant('SYS_PIPE')}, dx
 trap sleep, ${constant('SYS_SLEEP_BLOCK')}, bx

@@ -90,6 +90,21 @@ int main(void)
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'descriptor.c', descriptorFixture]);
 for (const [name, source] of Object.entries({
   'macro.c': 'int result = VALUE;\n',
+  'process.c': `#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main(void)
+{
+    int child = fork(), status;
+    if (child < 0) return 1;
+    if (!child) for (;;) {}
+    if (waitpid(child, &status, WNOHANG)) return 2;
+    if (kill(child, 0) || kill(child, SIGTERM)) return 3;
+    if (waitpid(child, &status, 0) != child || status != SIGTERM) return 4;
+    return 0;
+}
+`,
   'byte.c': `#define BYTE unsigned char
 typedef BYTE octet;
 struct packet { unsigned char code; };
@@ -144,6 +159,7 @@ const commands = [
   'subcc -E -o descriptor-expanded.c /spool/absent.c; test "$?" -eq 1',
   'subcc -o descriptor descriptor-expanded.c',
   './descriptor',
+  'subcc -o process /spool/process.c', './process',
   'subcc -E /usr/byte.c | grep -F "typedef unsigned char octet"',
   'subcc -E -o byte-expanded.c /usr/byte.c',
   'grep "typedef unsigned char octet" byte-expanded.c',

@@ -1,0 +1,25 @@
+KILL(2)                  286BSD System Calls                  KILL(2)
+
+NAME
+     kill - signal a native child process
+
+SYNOPSIS
+     #include <signal.h>
+
+     int kill(pid_t pid, int sig);
+
+DESCRIPTION
+     On disk-loaded CF builds, send a signal to a child of the caller
+     created by fork(2). Pass the child's positive process ID. Use
+     signal zero to check whether the child is present.
+
+     SIGINT, SIGTERM and SIGKILL terminate the child. SIGSTOP stops a
+     running child, and SIGCONT resumes a stopped one. waitpid(2)
+     returns the terminating signal through WTERMSIG.
+
+RETURN VALUES
+     Return zero when the request succeeds or -1 if the PID, signal,
+     or requested state change is unavailable.
+
+SEE ALSO
+     kill(1), fork(2), waitpid(2)

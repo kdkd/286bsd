@@ -68,6 +68,10 @@ terminals. Parent and child share open file descriptions and their
 file positions.
 Use `waitpid(pid, status, 0)` to collect a child, or `WNOHANG` to check
 without waiting.
+Use `kill(pid, signal)` from `<signal.h>` to signal a direct child.
+The supported signals are `SIGINT`, `SIGKILL`, `SIGTERM`, `SIGSTOP`, and
+`SIGCONT`. Signal 0 checks whether the child still has a process slot.
+See `man 2 kill` for return values.
 
 When a program has separate instruction and data segments, `fork()`
 shares the read-only instruction bank. A child keeps that mapping if

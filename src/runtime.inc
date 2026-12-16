@@ -144,6 +144,16 @@ run_image_end:
 %%done:
     ret
 %ifdef CF_COMMAND_OVERLAYS
+    ; Keep the existing worker entry offsets by using the reserved tail.
+%if %0
+lib_kill:
+%endif
+    pop cx
+    pop dx                      ; signal
+    pop bx                      ; PID
+    push cx
+    sys SYS_JOBCTL
+    ret
     times 51-($-%%start) db 0x90
 %endif
 %endmacro

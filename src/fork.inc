@@ -143,16 +143,11 @@ proc_waitpid:
     mov si, [bp+F_BX]
     cmp si, -1
     je .any
-    dec si
-    cmp si, TTY_COUNT
-    jb syscall.invalid
-    cmp si, PROC_COUNT
-    jae syscall.invalid
-    shl si, 1
-    cmp [ss:WORKER_PARENT_OFFSET+si], bx
-    jne syscall.invalid
-    cmp word [active+si], 0
-    je syscall.invalid
+    push bx
+    call select_child
+    mov si, bx
+    pop bx
+    jc syscall.invalid
     jmp .status
 .any:
     xor dx, dx

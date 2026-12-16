@@ -4922,6 +4922,20 @@ async function checkFork(guest, expect, command) {
       'if(waitpid(pid,0,0)!=-1 || read(fd,b,1)!=1 || b[0]!=100) return 35;',
       'return close(fd);}',
     ]],
+    ['/spool/kill-child.c', [
+      '#include <signal.h>',
+      '#include <sys/wait.h>',
+      '#include <unistd.h>',
+      'int main(void){int p,q,st[1];',
+      'p=fork(); if(p<0) return 50; if(!p){sleep(30); return 51;}',
+      'q=fork(); if(q<0) return 52; if(!q) return kill(p,SIGTERM)!=-1;',
+      'if(waitpid(q,st,0)!=q || st[0] || waitpid(p,st,WNOHANG)) return 53;',
+      'if(kill(p,0) || kill(0,SIGTERM)!=-1 || kill(-1,SIGTERM)!=-1 || kill(p,99)!=-1) return 54;',
+      'if(kill(p,SIGSTOP) || waitpid(p,st,WNOHANG) || kill(p,SIGCONT)) return 55;',
+      'if(kill(p,SIGTERM) || waitpid(p,st,0)!=p || st[0]!=SIGTERM) return 56;',
+      'if(kill(p,0)!=-1) return 57;',
+      'puts("native child signal ok"); return 0;}',
+    ]],
   ];
   for (const [file, lines] of sources) {
     for (const [index, line] of lines.entries()) {
@@ -4932,6 +4946,9 @@ async function checkFork(guest, expect, command) {
   await command('cc -o /spool/fork-child /spool/fork-child.c', 'cc: wrote /spool/fork-child');
   await command('cc /spool/fork-parent.c', 'bytes of 80286 code');
   await command('./a.out', '\r\nfork child replaced\r\n');
+  await command('echo $?', '\r\n0\r\n');
+  await command('cc -o /spool/kill-child /spool/kill-child.c', 'cc: wrote /spool/kill-child');
+  await command('/spool/kill-child', '\r\nnative child signal ok\r\n');
   await command('echo $?', '\r\n0\r\n');
   await command('write /root/fork-in.c int main(void){int p,s[1]; p=fork(); if(p<0) return 32;', prompt);
   await command('append /root/fork-in.c if(!p){sleep(1); puts("child reads tty"); return getchar();}', prompt);
@@ -4960,11 +4977,15 @@ async function checkFork(guest, expect, command) {
   await command('echo $?', '\r\n22\r\n');
   await command('wait', prompt);
   await command('echo $?', '\r\n0\r\n');
+  // The shell does not wait for an orphaned worker. Let it exit on its own.
+  await command('sleep 3', prompt);
   assert.doesNotMatch(await command('jobs', prompt), /\r\n\d+ ttyv0 /);
-  for (const file of [...sources.map(([path]) => path), '/tmp/fork-data', '/spool/fork-child', '/root/fork-in.c']) {
+  for (const file of [...sources.map(([path]) => path), '/tmp/fork-data', '/spool/fork-child',
+    '/spool/kill-child', '/root/fork-in.c']) {
     await command('rm ' + file, prompt);
   }
   console.log('Passed: fork and waitpid preserve parent IDs and shared offsets, reap multiple children, support execl and tty input, report signals and reparent children.');
+  console.log('Passed: native kill checks, stops, resumes, and signals a child without reaching its siblings.');
 }
 
 async function checkWorkerEnvironment(command) {
