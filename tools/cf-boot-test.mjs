@@ -3449,7 +3449,13 @@ async function checkFindDepth(command) {
   };
   await command('srcmount', 'Mounted read-only /usr/src overlay');
   await find('/ -maxdepth 0', ['/']);
+  await find('/ -name local -path "/usr/find depth/*"', ['/usr/find depth/one/local']);
+  await find('/ -xdev -name local -path "/usr/find depth/*"', []);
+  await find('-x / /usr -name local -path "/usr/find depth/*"', ['/usr/find depth/one/local']);
+  await find('/ -maxdepth 1 -xdev -name usr', ['/usr']);
   await find('/usr -path "*/ports/extra/zcat.c"', ['/usr/src/ports/extra/zcat.c']);
+  await find('/usr -xdev -path "*/ports/extra/zcat.c"', []);
+  await find('/usr/src/ports/extra -xdev -name zcat.c', ['/usr/src/ports/extra/zcat.c']);
   await find('/usr/src/ports/extra -name zcat.c -maxdepth 1', ['/usr/src/ports/extra/zcat.c']);
   await find('/usr/share/man/man1 -name ls.1', ['/usr/share/man/man1/ls.1']);
   await find('/etc -mindepth 1 -maxdepth 1 -name fstab', ['/etc/fstab']);
@@ -3529,6 +3535,9 @@ async function checkFindDepth(command) {
   }
   await command('write /tmp/find-size-ram abc', prompt);
   await find('/tmp -name find-size-ram -size 5c', ['/tmp/find-size-ram']);
+  await find('/ -name find-size-ram', ['/tmp/find-size-ram']);
+  await find('/ -xdev -name find-size-ram', []);
+  await find('-x /tmp -name find-size-ram', ['/tmp/find-size-ram']);
   await command('rm /tmp/find-size-ram', prompt);
   await find(`"${root}" -mindepth 2 -maxdepth 1`, []);
   for (const depth of ['-1', '"1 2"', '65536']) {

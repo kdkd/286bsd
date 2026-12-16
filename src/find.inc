@@ -14,6 +14,7 @@
 find_stock_names equ cc_source
 find_output equ find_stock_names+FIND_STOCK_BYTES
 find_roots equ find_output+FIND_BLOCK_BYTES
+find_root_name equ find_roots+2*FIND_ROOT_COUNT
 %endif
 
 cmd_find:
@@ -35,7 +36,16 @@ find_run:
     mov [U(find_age_mode)], al
     mov [U(find_newer_date)], ax
     mov [U(find_min_depth)], ax
+    mov [U(find_onefs)], al
     mov word [U(find_max_depth)], -1
+    cmp word [si], '-x'
+    jne .roots
+    cmp byte [si+2], ' '
+    ja .roots
+    mov byte [U(find_onefs)], 1
+    add si, 2
+    call skip_spaces
+.roots:
     mov bx, U(find_roots)
 .root_argument:
     cmp byte [si], 0
@@ -80,6 +90,10 @@ find_run:
 .unknown_option:
     pop si
     jmp .bad_option
+.onefs_option:
+    pop si
+    mov byte [U(find_onefs)], 1
+    jmp .options
 .nul_option:
     pop si
     mov al, 2
@@ -297,6 +311,28 @@ find_run:
 .root_ready:
     sub di, si
     mov [U(find_root_length)], di
+    mov di, U(find_root_name)
+    call copy_string
+    mov si, [U(find_root)]
+    mov word [U(find_root)], U(find_root_name)
+    mov word [U(find_mount_filter)], 0
+    cmp byte [U(find_onefs)], 0
+    je .root_resolved
+    cmp word [si], '/'
+    jne .source_boundary
+    mov si, U(find_usr_path)
+    call spool_stat
+    jmp .mount_filter
+.source_boundary:
+    call spool_is_usr_root
+    jne .root_resolved
+    mov si, U(find_src_path)
+    call source_children_start
+.mount_filter:
+    jc .root_resolved
+    mov [U(find_mount_filter)], si
+.root_resolved:
+    mov si, U(path_buf)
 %endif
 %ifdef CF_ROOT
 %ifdef CF_COMMAND_OVERLAYS
@@ -449,14 +485,25 @@ find_run:
     jmp .disk
 .source_done:
 %ifdef CF_COMMAND_OVERLAYS
+    call find_dos_mount
+    test ax, ax
+    jnz .mount_error
     mov si, [U(find_root)]
     call spool_is_usr_root
+    je .usr_mount
+    cmp word [si], '/'
     jne ok
+    cmp byte [U(find_onefs)], 0
+    jne ok
+.usr_mount:
+    mov si, U(find_usr_path)
     call spool_stat
     jnc find_spool_walk.entries
 %endif
     jmp ok
 %ifdef CF_COMMAND_OVERLAYS
+.mount_error:
+    ret
 .root_error:
     call find_flush
     mov si, U(find_error_prefix)
@@ -601,8 +648,8 @@ find_spool_path:
     jne .bad
 %ifdef CF_COMMAND_OVERLAYS
     mov si, [U(find_root)]
-    cmp byte [si+1], 'u'
-    jne .legacy
+    cmp byte [si+1], 's'
+    je .legacy
     sub di, 4
     mov word [di], '/u'
     mov word [di+2], 'sr'
@@ -631,6 +678,25 @@ find_spool_entry:
 %endif
 
 %ifdef CF_COMMAND_OVERLAYS
+; Search the DOS mount when the starting directory contains it.
+find_dos_mount:
+    mov si, U(find_dos_path)
+    mov di, [U(find_root)]
+    call match_child
+    jc ok
+    mov si, U(find_dos_path)
+    mov di, U(path_buf)
+    call copy_string
+    mov si, U(path_buf)
+    call fat_stat
+    jc ok
+    cmp byte [U(find_onefs)], 0
+    je find_fat_walk
+    mov dx, ax
+    xor ax, ax
+    call find_print
+    jmp ok
+
 find_fat_walk:
     mov dx, ax
     push ax
@@ -639,8 +705,9 @@ find_fat_walk:
     pop ax
     cmp ax, FS_DIR
     jne ok
-    cmp word [U(find_max_depth)], 0
-    je ok
+    call find_depth
+    cmp ax, [U(find_max_depth)]
+    jae ok
     mov bp, si
 .end:
     cmp byte [ds:bp], 0
@@ -764,6 +831,11 @@ find_print:
     pusha
     push si
 %ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(find_onefs)], 0
+    jz .volume_match
+    call find_mount_child
+    jnc .filtered
+.volume_match:
     cmp byte [U(find_size_mode)], 0
     je .depth_filter
     call find_size_matches
@@ -876,6 +948,36 @@ find_skip:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
+; A mount point itself matches. Only paths below it cross the boundary.
+find_mount_child:
+    pusha
+    mov di, [U(find_mount_filter)]
+    test di, di
+    jz .ram
+    push si
+    call match_child
+    pop si
+    jnc .done
+.ram:
+    cmp word [U(find_root_length)], 1
+    jne .same_volume
+    mov bx, U(find_ram_mounts)
+.next:
+    mov di, [bx]
+    test di, di
+    jz .same_volume
+    push si
+    call match_child
+    pop si
+    jnc .done
+    add bx, 2
+    jmp .next
+.same_volume:
+    stc
+.done:
+    popa
+    ret
+
 ; Leave room for a complete pathname and its terminator after each copy.
 find_buffer_path:
     mov di, U(find_output)
@@ -1087,6 +1189,15 @@ find_newer_time dw 0
 find_root_length dw 0
 find_min_depth dw 0
 find_max_depth dw 0
+find_mount_filter dw 0
+find_onefs db 0
+find_usr_path db "/usr",0
+find_src_path db "/usr/src",0
+find_dos_path db "/mnt/dos",0
+find_tmp_path db "/tmp",0
+find_private_root db "/root",0
+find_private_homes db "/home",0
+find_ram_mounts dw U(find_tmp_path), U(find_private_root), U(find_private_homes), 0
 find_name_option db "-name",0
 find_path_option db "-path",0
 find_iname_option db "-iname",0
@@ -1097,6 +1208,7 @@ find_max_option db "-maxdepth",0
 find_size_option db "-size",0
 find_mtime_option db "-mtime",0
 find_newer_option db "-newer",0
+find_onefs_option db "-xdev",0
 find_print_option db "-print",0
 find_print0_option db "-print0",0
 find_options:
@@ -1110,10 +1222,11 @@ find_options:
     dw U(find_size_option), U(find_run.size_option)
     dw U(find_mtime_option), U(find_run.mtime_option)
     dw U(find_newer_option), U(find_run.newer_option)
+    dw U(find_onefs_option), U(find_run.onefs_option)
     dw U(find_print_option), U(find_run.text_option)
     dw U(find_print0_option), U(find_run.nul_option)
     dw 0
-find_usage db "usage: find [PATH ...] [TESTS]",13,10,0
+find_usage db "usage: find [-x] [PATH ...] [TESTS]",13,10,0
 find_error_prefix db "find: ",0
 find_error_separator db ": ",0
 find_ref_error db "find: missing mtime",13,10,0

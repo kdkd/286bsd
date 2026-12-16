@@ -1644,6 +1644,13 @@ async function checkDosCf() {
     await commandLine('find /mnt/dos/NEIGHBOR.TXT /etc/fstab -type f',
       '\r\n/mnt/dos/NEIGHBOR.TXT\r\n/etc/fstab\r\n');
     await commandLine('echo $?', '\r\n0\r\n');
+    await commandLine('find /mnt -name NEIGHBOR.TXT', '\r\n/mnt/dos/NEIGHBOR.TXT\r\n');
+    await commandLine('find / -name NEIGHBOR.TXT', '\r\n/mnt/dos/NEIGHBOR.TXT\r\n');
+    await commandLine('find /mnt -maxdepth 1', '\r\n/mnt\r\n/mnt/dos\r\n');
+    const oneFileSystem = await commandLine('find -x /mnt /mnt/dos -name NEIGHBOR.TXT', prompt);
+    assert.deepEqual(oneFileSystem.split('\r\n').slice(1, -1), ['/mnt/dos/NEIGHBOR.TXT']);
+    const mountOnly = await commandLine('find /mnt -xdev', prompt);
+    assert.deepEqual(mountOnly.split('\r\n').slice(1, -1), ['/mnt', '/mnt/dos']);
     if (releaseDir) {
       await commandLine('/usr/bin/dd </mnt/dos/POS32.DAT | /usr/bin/split -b65535 - /usr/stream-', prompt);
       await commandLine('echo $?', '\r\n0\r\n');

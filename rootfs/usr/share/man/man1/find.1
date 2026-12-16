@@ -4,12 +4,13 @@ NAME
      find - walk files and directories
 
 SYNOPSIS
-     find [path ...] [options]
+     find [-x] [path ...] [options]
 
 DESCRIPTION
-     Search up to 16 paths in order, starting each at depth zero.
-     With no path, search the current directory. Report a missing
-     path, continue the search, and return status 1.
+     Search up to 16 paths, or the current directory by default.
+     Each path starts at depth zero. A missing path sets status 1.
+     -x (before paths) or -xdev lists mount points without entering
+     them. Explicit starting paths may be on any mounted filesystem.
 
      -name pattern      Match the last path component.
      -path pattern      Match the absolute path.
@@ -18,21 +19,18 @@ DESCRIPTION
      -mindepth n        Start matching at depth n.
      -maxdepth n        Stop descent at depth n.
      -size n            Match rounded 512-byte blocks, or bytes with nc.
-                        Use +n for larger or -n for smaller.
-                        Directories have size zero.
+                        +n is larger, -n smaller. Directories count as zero.
      -newer reference   Match entries with a later modification time.
-     -mtime n           Match n days since modification, rounding up
-                        to whole 24-hour periods. Use +n for older
-                        and -n for younger. Entries without a
-                        modification time are skipped.
+     -mtime n           Match age in 24-hour periods, rounded up.
+                        +n is older, -n younger. Skip undated files.
 
-     Quote wildcards. -print (the default) writes an absolute path per
-     line. Use -print0 for NUL separators and xargs -0.
+     Quote wildcards. Use -print0 for NUL separators and xargs -0.
+     The default, -print, writes one absolute path per line.
 
 EXAMPLES
      find /usr/src /usr/local -iname '*.C' -type f
      find /mnt/dos -maxdepth 1 -type f -size +128
-     find /usr -type f -mtime +7
+     find -x /mnt
 
 SEE ALSO
      du(1), ls(1), stat(1), xargs(1)
