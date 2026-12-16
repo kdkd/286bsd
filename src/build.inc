@@ -614,15 +614,6 @@ make_run_recipe:
     ret
 
 %ifdef CF_COMMAND_OVERLAYS
-make_ignore_status:
-    test ax, ax
-    jz .done
-    mov cx, ax
-    call make_report_ignored
-    xor ax, ax
-.done:
-    ret
-
 make_skip_current:
     push bx
     push cx

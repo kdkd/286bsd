@@ -134,11 +134,12 @@
     command input, and reconnect work in Chromium against QEMU. A local
     Chromium session reached the physical AT and read its 80287 boot
     message. Verify the public HTTPS deployment when it is set up.
-18. Make Ctrl-C interrupt the entire foreground command. Start with
-    `make buildworld` and other long builds, including shell or make
-    execution between child processes. Check that Ctrl-C stops the build,
-    returns an interrupted status to the prompt, and leaves other sessions
-    running. Test over the VGA keyboard, serial console, and Telnet.
+18. Make Ctrl-C interrupt the entire foreground command. The CF shell
+    now checks for Ctrl-C during assembler passes and before each make
+    recipe. In QEMU, the VGA keyboard and serial console interrupted
+    `make buildworld` and returned status 130. Extend interruption to
+    other long-running built-ins and verify it on Telnet and physical
+    hardware while another session is active.
     Add Ctrl-T delivery of `SIGINFO` with a default status line for the
     foreground job. Extend Ctrl-Z to stop a whole foreground job and
     let `jobs`, `bg`, and `fg` manage it across pipelines and nested

@@ -12,6 +12,7 @@ assemble_source:
     mov [U(asm_output_last)], dx
     mov byte [U(asm_segment_override)], 0
     mov byte [U(asm_custom_error)], 0
+    mov byte [U(asm_interrupted)], 0
     mov word [U(asm_error_text)], U(asm_error)
     mov word [U(asm_macro_base)], U(asm_macros)
     mov word [U(asm_macro_limit)], U(asm_macros_end)
@@ -98,6 +99,15 @@ assemble_source:
 %endif
     mov word [U(asm_lineno)], 0
 .line:
+%ifdef CF_COMMAND_OVERLAYS
+    ; The shell owns the terminal while the assembler is running.
+    test byte [U(asm_lineno)], 31
+    jnz .continue_line
+    sys SYS_TTY_BREAK
+    cmp al, 3
+    je .interrupt
+.continue_line:
+%endif
 %ifdef CF_AS_STORAGE
     cmp byte [U(asm_spill_option)], 0
     je .scan_line
@@ -308,6 +318,11 @@ assemble_source:
 %endif
     clc
     ret
+%ifdef CF_COMMAND_OVERLAYS
+.interrupt:
+    mov byte [U(asm_interrupted)], 1
+    jmp short .failed
+%endif
 .file_error:
     say asm_file
 .failed:

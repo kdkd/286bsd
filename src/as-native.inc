@@ -67,8 +67,7 @@ overlay_as_program:
     say asm_usage
 .failed:
     call asm_raw_abort
-    mov ax, 1
-    ret
+    jmp asm_user_failure
 
 ; Save the assembled bytes without a worker executable header.
 asm_save_raw:

@@ -2,6 +2,9 @@
 %define MAKE_REFERENCE_DEPTH 8
 
 overlay_make_recipe:
+    sys SYS_TTY_BREAK
+    cmp al, 3
+    je .interrupt
     mov di, U(build_args)
     mov ah, [U(make_mode)]
 .prefix:
@@ -34,6 +37,10 @@ overlay_make_recipe:
 .invalid:
     say make_expansion_error
     mov ax, 2
+    ret
+.interrupt:
+    mov byte [U(script_stop)], 1
+    mov ax, 130
     ret
 
 ; BP is a byte offset in the expanded dependency list, or -1 to save the

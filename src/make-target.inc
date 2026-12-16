@@ -55,12 +55,18 @@ overlay_make_select_target:
     jmp dx
 
 overlay_make_ignored:
-    push cx
+    mov ax, cx
+    ; An interrupted build must unwind even for a recipe marked to ignore errors.
+    cmp ax, 130
+    je .done
+    push ax
     say make_ignored_prefix
     pop ax
     call print_number
     say make_ignored_suffix
-    jmp ok
+    xor ax, ax
+.done:
+    ret
 
 make_ignored_prefix db "*** Error code ",0
 make_ignored_suffix db " (ignored)",13,10,0

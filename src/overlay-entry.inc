@@ -169,7 +169,13 @@ overlay_command cmd_sleep, 3, overlay_sleep
 overlay_command make_expand_recipe, CF_BUILD_OVERLAY, overlay_make_recipe
 overlay_command make_save_state, CF_BUILD_OVERLAY, overlay_make_save_state
 overlay_command make_restore_state, CF_BUILD_OVERLAY, overlay_make_restore_state
-overlay_command make_report_ignored, CF_FILES_OVERLAY, overlay_make_ignored
+make_ignore_status:
+    test ax, ax
+    jnz .report
+    ret
+.report:
+    mov cx, ax
+    overlay_call CF_FILES_OVERLAY, overlay_make_ignored
 overlay_command make_next_dependency, CF_BUILD_OVERLAY, overlay_make_next_dependency
 overlay_command cmd_test, CF_PAGER_OVERLAY, overlay_test
 overlay_command cmd_bracket, CF_PAGER_OVERLAY, overlay_bracket

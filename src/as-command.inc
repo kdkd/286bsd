@@ -1,5 +1,6 @@
 %ifdef CF_COMMAND_OVERLAYS
 overlay_as:
+    mov byte [U(asm_interrupted)], 0
     mov byte [U(asm_raw)], 0
     mov byte [U(asm_raw_stage)], 0
     call asm_pp_read_options
@@ -60,6 +61,15 @@ cmd_as:
     say asm_usage
 %endif
 .failed:
+asm_user_failure:
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [U(asm_interrupted)], 0
+    je .error
+    mov byte [U(script_stop)], 1
+    mov ax, 130
+    ret
+.error:
+%endif
     mov ax, 1
     ret
 
@@ -69,6 +79,7 @@ asm_usage db "usage: as [-p] [-L|-O] [-DNAME[=N]] [-UNAME] [-I DIR] [[-b] -o PAT
 %else
 asm_usage db "usage: as [-p] [-DNAME[=NUMBER]] [-UNAME] [-I DIR] [[-b] -o PATH] SOURCE",13,10,0
 %endif
+asm_interrupted db 0
 asm_progress_option db 0
 asm_progress_left dw 0
 asm_progress_layout db "as: layout pass",13,10,0

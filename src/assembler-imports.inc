@@ -50,6 +50,7 @@ shell_import "assembler_asm_start", asm_start
 shell_import "assembler_asm_symbol_end", asm_symbol_end
 shell_import "assembler_asm_symbol_limit", asm_symbol_limit
 shell_import "assembler_asm_symbol_table", asm_symbol_table
+shell_import "assembler_script_stop", script_stop
 shell_import "assembler_cc_id_char", cc_id_char
 shell_import "assembler_cc_output", cc_output
 shell_import "assembler_cc_source", cc_source

@@ -6665,14 +6665,21 @@ async function checkMakeRecipePrefixes(serial) {
     'stop:', '\t@-false', '\t@false', '\t@echo unexpected continuation',
     'invalid:', '\t-@echo $(LOOP)', '\t@echo unexpected continuation', '',
     'global:', '\tfalse', '\techo global continuation',
+    'interrupt:', '\t@-write /spool/make-interrupted unexpected',
     'implicit: broken.s', 'missing: /spool/absent-input', '\t@echo unexpected continuation', '',
   ].join('\n'));
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'prefix.mk', source]);
   const brokenSource = join(scratch, 'broken.s');
   writeFileSync(brokenSource, 'unsupported instruction\n');
   execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'broken.s', brokenSource]);
-  await withGuest(serial, async (_guest, expect, command) => {
+  await withGuest(serial, async (guest, expect, command) => {
     await expect(prompt);
+    const interrupted = 'make -f /spool/prefix.mk interrupt';
+    guest.stdin.write(interrupted + '\r\x03');
+    await expect(interrupted + '\r\n');
+    await command('echo $?', '\r\n130\r\n');
+    await command('test ! -e /spool/make-interrupted', prompt);
+    await command('echo $?', '\r\n0\r\n');
     const dry = await command('make -n -f /spool/prefix.mk continue', prompt);
     assert.match(dry, /\r\nfalse\r\nsh -c 'exit 7'\r\nfalse\r\nwrite /);
     assert.doesNotMatch(dry, /\(ignored\)|LOOP/);
