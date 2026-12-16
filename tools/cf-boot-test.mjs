@@ -3454,6 +3454,20 @@ async function checkFindDepth(command) {
   await find('/usr/share/man/man1 -name ls.1', ['/usr/share/man/man1/ls.1']);
   await find('/etc -mindepth 1 -maxdepth 1 -name fstab', ['/etc/fstab']);
   await find('/etc/fstab -mindepth 1', []);
+  const many = await command(
+    `find /etc/fstab "${root}/one" /usr/src/ports/extra/zcat.c -maxdepth 0`, prompt);
+  assert.deepEqual(many.split('\r\n').slice(1, -1),
+    ['/etc/fstab', root + '/one', '/usr/src/ports/extra/zcat.c'], many);
+  await command(`cd "${root}"`, prompt);
+  await find('-mindepth 1 -maxdepth 1', [root + '/one']);
+  await find('one one/two -type f -maxdepth 1', [root + '/one/local', root + '/one/two/leaf']);
+  await command('cd /root', prompt);
+  const partial = await command(
+    'find /etc/fstab /spool/find-missing /etc/hosts -maxdepth 0', '\r\n/etc/hosts\r\n');
+  assert.match(partial, /\r\n\/etc\/fstab\r\nfind: \/spool\/find-missing: No such file\r\n\/etc\/hosts\r\n/);
+  await command('echo $?', '\r\n1\r\n');
+  await command('find ' + '/ '.repeat(17) + '-maxdepth 0', 'usage: find');
+  await command('echo $?', '\r\n1\r\n');
   await find(`"${root}" -maxdepth 0`, [root]);
   await find(`"${root}" -mindepth 1 -maxdepth 1`, [root + '/one']);
   await find(`"${root}" -mindepth 2 -maxdepth 2`, [root + '/one/local', root + '/one/two']);
@@ -3521,7 +3535,7 @@ async function checkFindDepth(command) {
     await command(`find "${root}" -maxdepth ${depth}`, 'usage: find');
     await command('echo $?', '\r\n1\r\n');
   }
-  const list = 'find /usr/src/ports/extra -type f';
+  const list = 'find /usr/src/ports/extra /usr/src/ports/games -type f';
   const paths = (await command(list, prompt)).split('\r\n').slice(1, -1);
   for (const [options, end] of [['', '\r\n'], [' -print0', '\0']]) {
     const input = Buffer.from(paths.join(end) + end, 'latin1');
@@ -3538,6 +3552,7 @@ async function checkFindDepth(command) {
     await command(`rmdir "${name}"`, prompt);
   }
   console.log('Passed: find depth limits count from the starting path across root files and the CF spool.');
+  console.log('Passed: find visits multiple roots in order, defaults to the working directory, and continues after a missing root.');
   console.log('Passed: find -path matches absolute paths and combines with basename and type filters.');
   console.log('Passed: find compares byte and block counts across root, source, RAM and spool files.');
   console.log('Passed: redirected find keeps pathname order and both terminator formats across buffered writes.');

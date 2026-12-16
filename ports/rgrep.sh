@@ -1,23 +1,20 @@
 #!/bin/sh
 
-if [ $# -lt 1 ] || [ $# -gt 2 ]; then
-    echo 'usage: rgrep PATTERN [PATH]' >&2
+if [ $# -lt 1 ]; then
+    echo 'usage: rgrep PATTERN [PATH ...]' >&2
     exit 2
 fi
 
 pattern=$1
-root=.
-if [ $# -eq 2 ]; then root=$2; fi
+shift
+if [ $# -eq 0 ]; then set -- .; fi
 grep -q -e "$pattern" /dev/null
 if [ "$?" -eq 2 ]; then exit 2; fi
 
 work=$(mktemp -d /usr/.rgrep.XXXXXX) || exit 2
 trap 'rm -rf "$work"' EXIT
 paths=$work/paths
-if ! find "$root" -type f -print0 > "$paths"; then
-    echo "rgrep: cannot list $root" >&2
-    exit 2
-fi
+find "$@" -type f -print0 > "$paths" || exit 2
 
 status=1
 IFS=

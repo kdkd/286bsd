@@ -887,11 +887,13 @@ async function packagePrograms(image, seed, names, {
     await command('man -w rgrep', '\r\n/usr/share/man/man1/rgrep.1\r\n');
     await command('mkdir -p "/usr/rgrep-test/sub dir"');
     await command('write "/usr/rgrep-test/sub dir/hit file" tested line');
-    await command('rgrep tested /usr/rgrep-test', '\r\n/usr/rgrep-test/sub dir/hit file:1:tested line\r\n');
+    await command('write "/usr/rgrep-test/other file" tested again');
+    await command('rgrep tested "/usr/rgrep-test/sub dir" "/usr/rgrep-test/other file"',
+      '\r\n/usr/rgrep-test/sub dir/hit file:1:tested line\r\n/usr/rgrep-test/other file:1:tested again\r\n');
     await command('echo $?', '\r\n0\r\n');
     await command('rgrep missing /usr/rgrep-test');
     await command('echo $?', '\r\n1\r\n');
-    await command('rgrep tested /nonexistent', 'rgrep: cannot list /nonexistent');
+    await command('rgrep tested /nonexistent', 'find: /nonexistent: No such file');
     await command('echo $?', '\r\n2\r\n');
     await command('rm -rf /usr/rgrep-test');
     await command('whatis whereis', '\r\nwhereis(1) - find binaries, manuals, and sources\r\n');

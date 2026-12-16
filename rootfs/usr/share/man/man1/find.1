@@ -4,19 +4,19 @@ NAME
      find - walk files and directories
 
 SYNOPSIS
-     find [path [options]]
+     find [path ...] [options]
 
 DESCRIPTION
-     List matching absolute paths under path, which defaults to the
-     current directory. The disk-loaded shell combines these tests.
+     Search up to 16 paths in order, starting each at depth zero.
+     With no path, search the current directory. Report a missing
+     path, continue the search, and return status 1.
 
-     -name pattern      Match the last pathname component.
-     -iname pattern     Match the last component, ignoring ASCII case.
-     -path pattern      Match the entire absolute pathname.
-     -ipath pattern     Match the absolute pathname, ignoring ASCII case.
+     -name pattern      Match the last path component.
+     -path pattern      Match the absolute path.
+     -iname, -ipath     Match like -name and -path, ignoring ASCII case.
      -type f|d|c        Select files, directories, or character devices.
-     -mindepth n        Start matching at depth n, counting from zero.
-     -maxdepth n        Limit descent to depth n.
+     -mindepth n        Start matching at depth n.
+     -maxdepth n        Stop descent at depth n.
      -size n            Match rounded 512-byte blocks, or bytes with nc.
                         Use +n for larger or -n for smaller.
                         Directories have size zero.
@@ -26,11 +26,11 @@ DESCRIPTION
                         and -n for younger. Entries without a
                         modification time are skipped.
 
-     Quote wildcard patterns. The default -print writes one path per
+     Quote wildcards. -print (the default) writes an absolute path per
      line. Use -print0 for NUL separators and xargs -0.
 
 EXAMPLES
-     find /usr/src -iname '*.C' -type f
+     find /usr/src /usr/local -iname '*.C' -type f
      find /mnt/dos -maxdepth 1 -type f -size +128
      find /usr -type f -mtime +7
 

@@ -10,8 +10,10 @@
 ; so a source record needs an exact stock lookup only on a possible match.
 %define FIND_STOCK_BYTES 512
 %define FIND_BLOCK_BYTES 512
+%define FIND_ROOT_COUNT 16
 find_stock_names equ cc_source
 find_output equ find_stock_names+FIND_STOCK_BYTES
+find_roots equ find_output+FIND_BLOCK_BYTES
 %endif
 
 cmd_find:
@@ -34,16 +36,34 @@ find_run:
     mov [U(find_newer_date)], ax
     mov [U(find_min_depth)], ax
     mov word [U(find_max_depth)], -1
+    mov bx, U(find_roots)
+.root_argument:
     cmp byte [si], 0
-    je .path
+    je .roots_end
+    push bx
     call shell_path_word
+    pop bx
     jc .usage
-    push dx
+    mov di, dx
+    cmp byte [di], '-'
+    je .first_option
+    cmp bx, U(find_roots)+2*FIND_ROOT_COUNT
+    jae .usage
+    mov [bx], dx
+    add bx, 2
+    jmp .root_argument
+.first_option:
+    push bx
+    jmp .parsed_option
+.roots_end:
+    push bx
+    jmp .pattern_end
 .options:
     cmp byte [si], 0
     je .pattern_end
     call shell_path_word
     jc .bad_option
+.parsed_option:
     push si
     mov si, dx
     mov bx, U(find_options)
@@ -231,10 +251,41 @@ find_run:
     jne .bad_option
 %endif
 .pattern_end:
+%ifdef CF_COMMAND_OVERLAYS
+    pop cx
+    mov bx, U(find_roots)
+    sub cx, bx
+    shr cx, 1
+    jcxz .default_path
+    xor dx, dx
+.next_root:
+    mov si, [bx]
+    push bx
+    push cx
+    push dx
+    call .path
+    pop dx
+    pop cx
+    pop bx
+    or dx, ax
+    add bx, 2
+    loop .next_root
+    mov ax, dx
+    ret
+.default_path:
+    mov si, U(empty_string)
+%else
     pop si
+%endif
 .path:
+%ifdef CF_COMMAND_OVERLAYS
+    mov [U(find_root_input)], si
+    call resolve_path
+    jc .root_error
+%else
     call resolve_path
     jc file_error
+%endif
     mov [U(find_root)], si
 %ifdef CF_COMMAND_OVERLAYS
     mov di, si
@@ -289,7 +340,11 @@ find_run:
     jnc .single
 %endif
     call source_find
+%ifdef CF_COMMAND_OVERLAYS
+    jc .root_error
+%else
     jc file_error
+%endif
     find_kind [U(src_record)]
 %ifdef CF_COMMAND_OVERLAYS
     mov cx, [U(src_record)+SRC_LENGTH]
@@ -401,7 +456,17 @@ find_run:
     jnc find_spool_walk.entries
 %endif
     jmp ok
-%ifndef CF_COMMAND_OVERLAYS
+%ifdef CF_COMMAND_OVERLAYS
+.root_error:
+    call find_flush
+    mov si, U(find_error_prefix)
+    call print_stderr
+    mov si, [U(find_root_input)]
+    call print_stderr
+    mov si, U(find_error_separator)
+    call print_stderr
+    jmp file_error
+%else
 .bad_option:
     pop si
 .usage:
@@ -1002,6 +1067,7 @@ shell_glob find_glob_match, 0, 0
 find_root dw 0
 find_pattern dw 0
 %ifdef CF_COMMAND_OVERLAYS
+find_root_input dw 0
 find_path_pattern dw 0
 find_name_fold db 0
 find_path_fold db 0
@@ -1047,7 +1113,9 @@ find_options:
     dw U(find_print_option), U(find_run.text_option)
     dw U(find_print0_option), U(find_run.nul_option)
     dw 0
-find_usage db "usage: find [PATH] [TESTS]",13,10,0
+find_usage db "usage: find [PATH ...] [TESTS]",13,10,0
+find_error_prefix db "find: ",0
+find_error_separator db ": ",0
 find_ref_error db "find: missing mtime",13,10,0
 find_clock_error db "find: RTC unavailable",13,10,0
 %else

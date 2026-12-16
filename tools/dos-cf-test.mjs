@@ -1641,6 +1641,9 @@ async function checkDosCf() {
     await commandLine('echo $?', '\r\n0\r\n');
     await commandLine('head -n 1 /mnt/dos/NEIGHBOR.TXT', '\r\nDOS file outside the BSD image\r\n');
     await commandLine('head -n 1 "/mnt/dos/' + fatLongName + '"', '\r\n' + fatLongText + '\r\n');
+    await commandLine('find /mnt/dos/NEIGHBOR.TXT /etc/fstab -type f',
+      '\r\n/mnt/dos/NEIGHBOR.TXT\r\n/etc/fstab\r\n');
+    await commandLine('echo $?', '\r\n0\r\n');
     if (releaseDir) {
       await commandLine('/usr/bin/dd </mnt/dos/POS32.DAT | /usr/bin/split -b65535 - /usr/stream-', prompt);
       await commandLine('echo $?', '\r\n0\r\n');
