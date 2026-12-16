@@ -8,6 +8,7 @@ SYNOPSIS
      ar p archive [member]
      ar x archive [member]
      ar q[c] archive file ...
+     ar r[c] archive file ...
 
 DESCRIPTION
      t lists names, p writes member bytes to standard output, and x
@@ -18,7 +19,12 @@ DESCRIPTION
      They skip symbol indexes and accept - for standard input.
 
      On packaged images, q creates an archive or appends regular files.
-     A failed append preserves the existing archive. q adds no index.
+     r replaces the first member with each matching basename, or adds
+     the file at the end if there is no match. A failed write preserves
+     the existing archive.
+
+     q and r do not add a symbol index. r removes any old index and
+     supports short names and BSD extended names.
 
      An operation can begin with a hyphen. Errors return a nonzero status.
 

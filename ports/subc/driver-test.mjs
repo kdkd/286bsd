@@ -10,6 +10,7 @@ const disk = join(work, 'compiler.img');
 const source = join(work, 'probe.c');
 const helper = join(work, 'helper.c');
 const unused = join(work, 'unused.c');
+const replacement = join(work, 'replacement.c');
 writeFileSync(source, [
   'static int value(void) { return RESULT; }',
   '#ifdef BUILD_BATCH',
@@ -21,9 +22,11 @@ writeFileSync(source, [
 ].join('\n') + '\n');
 writeFileSync(helper, 'static int value(void) { return 3; }\nint helper(void) { return value(); }\n');
 writeFileSync(unused, 'int missing(void);\nint main(void) { return missing(); }\n');
+writeFileSync(replacement, 'int helper(void) { return 9; }\n');
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-probe.c', source]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-helper.c', helper]);
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-unused.c', unused]);
+execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-replace.c', replacement]);
 
 const guest = spawn(process.env.QEMU || 'qemu-system-i386', [
   '-machine', 'isapc', '-cpu', '486', '-m', '8M', '-boot', 'c',
@@ -152,7 +155,7 @@ try {
     await command('mkdir ' + directory);
     await status(0);
   }
-  await command('ar q support.a driver-helper.o');
+  await command('ar rc support.a driver-helper.o');
   await status(0);
   await command('cp support.a /usr/libfirst/libsupport.a');
   await status(0);
@@ -174,6 +177,22 @@ try {
   await status(1);
   await command('./driver-library');
   await status(35);
+  await command("ash -c 'cc -c -o driver-long-helper.o driver-replace.c'");
+  await status(0);
+  await command('ar -cr driver.a driver-long-helper.o');
+  await status(0);
+  assert.match(await command('ar t driver.a'),
+    /\r\ndriver-long-helper\.o\r\ndriver-probe\.o\r\ndriver-unused\.o\r\n/);
+  await command('cp driver.a driver-saved.a');
+  await status(0);
+  await command('ar r driver.a driver-helper.o missing-entry.o');
+  await status(1);
+  await command('cmp -s driver.a driver-saved.a');
+  await status(0);
+  await command("ash -c 'cc driver.a -o driver-library'");
+  await status(0);
+  await command('./driver-library');
+  await status(56);
   await command('cp -R /usr/src/examples/autoconf /usr');
   await status(0);
   await command('cd /usr/autoconf');

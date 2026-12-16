@@ -8,13 +8,18 @@ overlay_ar:
     jne .mode
     inc si
 .mode:
+    mov bx, si
     lodsb
     cmp al, 'c'
     jne .quick
     lodsb
+    cmp al, 'r'
+    je .write_mode
     cmp al, 'q'
     jne .usage
 .quick:
+    cmp al, 'r'
+    je .write_mode
     cmp al, 'q'
     je .append
     cmp al, 't'
@@ -184,7 +189,18 @@ overlay_ar:
 .writer:
     cmp byte [si], ' '
     ja .usage
-    call skip_spaces
+    jmp .lookup_writer
+.write_mode:
+    cmp byte [bx], 'r'
+    jne .replace
+    cmp byte [si], 'c'
+    jne .replace
+    inc si
+.replace:
+    cmp byte [si], ' '
+    ja .usage
+.lookup_writer:
+    mov si, bx
     mov di, U(ar_writer_name)
     call native_filter_lookup
 .missing_archive:
@@ -500,7 +516,7 @@ ar_pending dd 0
 ar_member_size dd 0
 ar_table_size dw 0
 ar_ten dw 10
-ar_usage db "usage: ar t/p/x/q ARCHIVE ...",13,10,0
+ar_usage db "usage: ar t/p/x/q/r ARCHIVE ...",13,10,0
 ar_writer_name db "ar-write",0
 ar_magic db "!<arch>",10
 ar_symbols db "__.SYMDEF",0
