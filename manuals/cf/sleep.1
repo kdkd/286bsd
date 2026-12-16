@@ -1,0 +1,19 @@
+SLEEP(1)              286BSD General Commands              SLEEP(1)
+
+NAME
+     sleep - suspend execution for an interval
+
+SYNOPSIS
+     sleep seconds
+
+DESCRIPTION
+     Wait for the specified number of seconds, then exit. On split-shell
+     CF images, a decimal fraction such as .25 is accepted. Fractions
+     round up to a hundredth of a second.
+
+     The executable in /usr/bin accepts up to 32767 whole seconds
+     plus a fractional part. The resident shell's sleep command accepts
+     up to 300 seconds and can start a background job with sleep N &.
+
+EXIT STATUS
+     Zero on success and one for invalid input or a timer failure.

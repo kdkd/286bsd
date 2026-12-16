@@ -26,7 +26,7 @@ const xtideSubc = xtideToolchain || (xtideRelease && process.env.DOS_SPLIT_SUBC 
 const ne2kBase = process.env.NE2K_BASE || (xtideRelease ? '0x320' : '0x300');
 assert.match(ne2kBase, /^0x[0-9a-f]{3}$/i);
 const ports = ['cal', 'catn', 'colrm', 'dd', 'expand', 'expr', 'expr-match', 'file2c', 'fmt', 'fold', 'join', 'jot', 'mktemp', 'printf', 'split', 'xargs'];
-const extraPorts = ['ar-write', 'atinfo', 'atinfo-json', 'awk', 'base64', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'from', 'fsck_cf', 'getconf', 'getent', 'getopt', 'gzip', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'mtree', 'nl', 'npxbench', 'paste', 'patch', 'patch-apply', 'pathchk', 'pax', 'realpath', 'rev', 'rs', 'sha256', 'sievebench', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat'];
+const extraPorts = ['ar-write', 'atinfo', 'atinfo-json', 'awk', 'base64', 'calendar', 'clock', 'colcrt', 'column', 'comm', 'compress', 'cpio', 'ctags', 'cube', 'diff', 'du', 'from', 'fsck_cf', 'getconf', 'getent', 'getopt', 'gzip', 'hd', 'htmltext', 'ident', 'install', 'lam', 'leave', 'life', 'locate', 'locate.code', 'look', 'm4', 'mandel', 'mtree', 'nl', 'npxbench', 'paste', 'patch', 'patch-apply', 'pathchk', 'pax', 'realpath', 'rev', 'rs', 'sha256', 'sievebench', 'sleep', 'soelim', 'stat', 'tar', 'tput', 'tsort', 'ul', 'unexpand', 'unifdef', 'untar', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whereis', 'yes', 'zcat'];
 const gamePrograms = ['arithmetic', 'banner', 'bcd', 'caesar', 'factor', 'fish', 'fortune', 'hangman', 'morse', 'number', 'patchbay', 'pig', 'pom', 'ppt', 'primes', 'quiz', 'random', 'reversi', 'zinfo', 'zrun'];
 const serverPorts = ['arithmetic', 'atinfo', 'atinfo-json', 'awk', 'bcd', 'caesar', 'cal', 'calendar', 'column', 'comm', 'compress', 'cron', 'crontab', 'dd', 'diff', 'dig', 'dig-response', 'du', 'expr', 'factor', 'fetch', 'fetch-data', 'fetch-http', 'fetch-range', 'finger', 'fingerd', 'fold', 'fortune', 'ftp', 'ftpget', 'getconf', 'getopt', 'gopher', 'gopherd', 'guesthttpd', 'hangman', 'hd', 'httpd', 'httpfiles', 'install', 'irc', 'join', 'look', 'm4', 'mktemp', 'morse', 'nc', 'npxbench', 'ntpdate', 'number', 'paste', 'patch', 'pig', 'pom', 'ppt', 'primes', 'printf', 'rdate', 'rev', 'reversi', 'sha256', 'sievebench', 'split', 'syslogd', 'telnet', 'tftpd', 'tftpput', 'timeserver', 'tput', 'tsort', 'unexpand', 'unvis', 'uudecode', 'uuencode', 'vis', 'what', 'whois', 'xargs', 'yes', 'zcat', 'zinfo', 'zrun'];
 const workstationTools = [...new Set([...ports, ...extraPorts, 'locate.updatedb', 'rgrep', 'tr'])];
@@ -766,6 +766,8 @@ async function packagePrograms(image, seed, names, {
     }
     const files = await command('ls -1 /usr/bin');
     assert.equal(files.split('\r\n').filter(line => line === 'uuencode').length, 1, files);
+    await command('man -w sleep', '\r\n/usr/share/man/man1/sleep.1\r\n');
+    await command('/usr/bin/sleep .02; echo $?', '\r\n0\r\n');
     await command('which patchbay', '\r\n/usr/bin/patchbay\r\n');
     await command('test ! -e /usr/local && echo clean-site', '\r\nclean-site\r\n');
     await command('mkdir /usr/site-build && cd /usr/site-build');

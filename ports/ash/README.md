@@ -35,7 +35,9 @@ The kernel has no user signal handlers or terminal process groups.
 
 Use `make cf-ash` to build `build/cf-ash.img` with an executable at
 `/bin/sh` and the FreeBSD 2.2.8 `basename`, `cat`, `dirname`, `env`, `head`,
-`sed`, `sort`, `uname`, `uniq`, and `wc` in `/usr/bin`. It also includes a native
+`sed`, `sort`, `uname`, `uniq`, and `wc` in `/usr/bin`. The standalone
+`sleep` accepts fractional seconds and works in Ash scripts and jobs.
+The image also includes a native
 `grep` using the FreeBSD 2.2.8 regex library and a one-column `ls` with
 `-a`, `-A`, `-d`, `-i`, `-p`, and `-r`. Scripts can use
 `mkdir -p`, `rm -rf`, and `rmdir` on writable filesystems.

@@ -157,18 +157,22 @@ cf-ash-bin: ia16-ash ia16-sed $(ASH_UTILS)
 	cp build/ia16-ash/ash build/ia16-ash-bin/ash
 	cp build/ia16-sed/bsdsed build/ia16-ash-bin/sed
 
-cf-ash: cf-ash-bin
-	BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_PORT_BIN_DIR=build/ia16-ash-bin \
-	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 \
-	    DISK="$(or $(DISK),build/cf-ash.img)"
+cf-ash: cf-ash-bin ia16-sleep
+	@set -e; scratch=$$(mktemp -d); trap 'rm -r "$$scratch"' EXIT; \
+	    cp -R build/ia16-ash-bin/. "$$scratch/"; \
+	    cp build/ia16-sleep/sleep "$$scratch/"; \
+	    BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_PORT_BIN_DIR="$$scratch" \
+	      $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 \
+	      DISK="$(or $(DISK),build/cf-ash.img)"
 
 define stage_split_ash
 $(call stage_ash_utils,$(1)) \
 cp build/ia16-ash-split/ash "$(1)/ash"; \
-cp build/ia16-sed-split/bsdsed "$(1)/sed";
+cp build/ia16-sed-split/bsdsed "$(1)/sed"; \
+cp build/ia16-sleep/sleep "$(1)/";
 endef
 
-cf-ash-split: $(ASH_UTILS) ia16-ash-split ia16-sed-split
+cf-ash-split: $(ASH_UTILS) ia16-ash-split ia16-sed-split ia16-sleep
 	@set -e; scratch=$$(mktemp -d); trap 'rm -r "$$scratch"' EXIT; \
 	    $(call stage_split_ash,$$scratch) \
 	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
@@ -177,7 +181,7 @@ cf-ash-split: $(ASH_UTILS) ia16-ash-split ia16-sed-split
 ia16-subc-driver: build/shell-cf-split.bin
 	$(MAKE) -f ports/subc/Makefile driver NODE="$(NODE)" NASM="$(NASM)"
 
-ASH_TOOLCHAIN = $(ASH_UTILS) ia16-ash-split ia16-sed-split subc-self ia16-subc-driver ia16-mininasm
+ASH_TOOLCHAIN = $(ASH_UTILS) ia16-ash-split ia16-sed-split ia16-sleep subc-self ia16-subc-driver ia16-mininasm
 
 define stage_ash_toolchain
 $(call stage_split_ash,$(1)) \
@@ -203,10 +207,9 @@ cf-ash-server: cf-ash-bin
 	    BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_EXTRA_PORT_BIN_DIR=build/ia16-ash-bin \
 	    $(NODE) tools/release.mjs --server "$(or $(DISK),build/cf-server-ash.img)"
 
-test-ia16-ash: cf-ash-bin
+test-ia16-ash:
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
-	    BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_PORT_BIN_DIR=build/ia16-ash-bin \
-	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
+	    $(MAKE) cf-ash DISK="$$scratch/disk.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/ash/test.mjs "$$scratch" build/ia16-ash/ash && \
 	    $(NODE) ports/ee/test.mjs "$(QEMU)" "$$scratch/disk.img"
 
@@ -240,6 +243,10 @@ ia16-ls: build/shell-cf-split.bin
 .PHONY: ia16-fscommands
 ia16-fscommands: build/shell-cf-split.bin
 	$(MAKE) -f ports/fscommands/Makefile NODE="$(NODE)" NASM="$(NASM)"
+
+.PHONY: ia16-sleep
+ia16-sleep: build/shell-cf-split.bin
+	$(MAKE) -f ports/extra/Makefile.sleep-ia16 NODE="$(NODE)" NASM="$(NASM)"
 
 test-ia16-head: ia16-head
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \

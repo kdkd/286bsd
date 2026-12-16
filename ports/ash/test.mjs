@@ -302,6 +302,9 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', 'cc -o /usr/ash-api /usr/ash-api-build.c',
   '--command', '/usr/ash-api',
   '--command', 'ash -c "echo native Almquist shell"',
+  '--command', "ash -c 'command -v sleep && sleep .02 && echo standalone sleep passed'",
+  '--command', "/usr/ash -c 'sleep 32768'; test \"$?\" -eq 1",
+  '--command', "/usr/ash -c 'sleep 301 & p=$!; sleep .02; kill -TERM \"$p\"; wait \"$p\"; test \"$?\" -eq 143'",
   '--command', 'ash -c "man -w ash"',
   '--command', 'mkdir -p /usr/man/man1',
   '--command', 'write /usr/man/man1/ash-site.1 Local Ash manual',
@@ -338,6 +341,7 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--check-status',
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nnative Almquist shell\r\n/);
+assert.match(output, /\r\n\/usr\/bin\/sleep\r\nstandalone sleep passed\r\n/);
 assert.match(output, /\r\n\/usr\/share\/man\/man1\/ash[.]1\r\n/);
 assert.match(output, /\r\n\/usr\/man\/man1\/ash-site[.]1\r\n/);
 assert.match(output, /\r\nLocal Ash manual\r\n/);
