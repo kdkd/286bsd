@@ -11,6 +11,7 @@ DESCRIPTION
      Each path starts at depth zero. A missing path sets status 1.
      -x (before paths) or -xdev lists mount points without entering
      them. Explicit starting paths may be on any mounted filesystem.
+     DOS paths over 63 bytes are skipped and set exit status 1.
 
      -name pattern      Match the last path component.
      -path pattern      Match the absolute path.

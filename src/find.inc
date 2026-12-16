@@ -486,24 +486,29 @@ find_run:
 .source_done:
 %ifdef CF_COMMAND_OVERLAYS
     call find_dos_mount
-    test ax, ax
-    jnz .mount_error
+    push ax
     mov si, [U(find_root)]
     call spool_is_usr_root
     je .usr_mount
     cmp word [si], '/'
-    jne ok
+    jne .mount_done
     cmp byte [U(find_onefs)], 0
-    jne ok
+    jne .mount_done
 .usr_mount:
     mov si, U(find_usr_path)
     call spool_stat
-    jnc find_spool_walk.entries
-%endif
-    jmp ok
-%ifdef CF_COMMAND_OVERLAYS
-.mount_error:
+    jc .mount_done
+    call find_spool_walk.entries
+    pop dx
+    or ax, dx
     ret
+.mount_done:
+    pop ax
+    ret
+%else
+    jmp ok
+%endif
+%ifdef CF_COMMAND_OVERLAYS
 .root_error:
     call find_flush
     mov si, U(find_error_prefix)
@@ -715,10 +720,21 @@ find_fat_walk:
     inc bp
     jmp .end
 .ready:
+    mov byte [U(find_fat_path_limit)], 0
     call fat_rewind
     call find_fat_children
-    jnc ok
-    say find_fat_error
+    jc .walk_error
+    cmp byte [U(find_fat_path_limit)], 0
+    je ok
+    mov si, U(find_fat_path_error)
+    jmp .report
+.walk_error:
+    mov si, U(find_fat_error)
+.report:
+    push si
+    call find_flush
+    pop si
+    call print_stderr
     mov ax, 1
     ret
 
@@ -779,6 +795,8 @@ find_fat_children:
     jmp .next
 .path_error:
     add sp, 4
+    mov byte [U(find_fat_path_limit)], 1
+    jmp .next
 .error:
     stc
     ret
@@ -787,6 +805,8 @@ find_fat_children:
     ret
 
 find_fat_error db "find: FAT walk failed",13,10,0
+find_fat_path_error db "find: skipped FAT paths longer than 63 bytes",13,10,0
+find_fat_path_limit db 0
 
 ; Count the components after the starting path. Its length stays fixed
 ; when the FAT reader extends the pathname in place.

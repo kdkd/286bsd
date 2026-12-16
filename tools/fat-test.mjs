@@ -335,6 +335,9 @@ function fixture() {
     execFileSync('mcopy', ['-i', dosImage, text, longDirectory.replace('/mnt/dos', '::') + '/Agenda Draft.txt']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/LONG/Project A.txt']);
     execFileSync('mcopy', ['-i', dosImage, text, '::/' + wideName]);
+    execFileSync('mmd', ['-i', dosImage, '::/OVERSIZE']);
+    execFileSync('mcopy', ['-i', dosImage, text, '::/OVERSIZE/' + wideName]);
+    execFileSync('mcopy', ['-i', dosImage, text, '::/OVERSIZE/FOUND.TXT']);
     const image = join(scratch, 'cf-image.bin');
     const note = join(scratch, 'usage.txt');
     const imageFd = openSync(image, 'wx');
@@ -950,7 +953,11 @@ try {
         assert.doesNotMatch(range, /\r\n\/mnt\/dos\/docs\/F12\.DAT\r\n/);
         const negated = await command('find /mnt/dos/docs -name "[!H]*.TXT"', '\r\n/mnt/dos/docs/PAGES.TXT\r\n');
         assert.doesNotMatch(negated, /\r\n\/mnt\/dos\/docs\/HELLO\.TXT\r\n/);
-        await command('find /mnt/dos -type zz', 'usage: find [PATH');
+        const overflow = await command('find /mnt/dos/OVERSIZE -name FOUND.TXT', 'at286% ');
+        assert.match(overflow, /\r\n\/mnt\/dos\/OVERSIZE\/FOUND[.]TXT\r\n/);
+        assert.match(overflow, /find: skipped FAT paths longer than 63 bytes/);
+        await command('echo $?', '\r\n1\r\n');
+        await command('find /mnt/dos -type zz', 'usage: find');
         await command('echo $?', '\r\n1\r\n');
         console.log('Passed: find walks nested FAT16 directories, resumes the parent, and filters names with bracket patterns.');
       }

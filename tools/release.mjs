@@ -397,10 +397,12 @@ async function installWorkstation(image) {
     await command('halt', 'System halted', false);
   });
   await bootImage(image, async (command) => {
+    const residentPaths = { rev: '/usr/bin/rev', uuencode: '/usr/bin/uuencode', sleep: '/bin/sleep' };
     for (const name of [...ports, ...extraPorts, ...gamePrograms]) {
-      const path = name === 'rev' || name === 'uuencode' ? '/usr/bin/' + name : '/spool/bin/' + name;
+      const path = residentPaths[name] ?? '/spool/bin/' + name;
       await command('which ' + name, '\r\n' + path + '\r\n');
     }
+    await command('/spool/bin/sleep .02; echo $?', '\r\n0\r\n');
     await command('which /spool/bin/rev', '\r\n/spool/bin/rev\r\n');
     await command('which locate.updatedb', '\r\n/spool/bin/locate.updatedb\r\n');
     await command('which rgrep', '\r\n/spool/bin/rgrep\r\n');
