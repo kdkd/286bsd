@@ -13,7 +13,6 @@
 #define EROFS 30
 #define PIPE_BUF 512
 
-int kill(pid_t, int);
 ssize_t ash_read_command(char *, size_t);
 
 #endif

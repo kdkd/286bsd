@@ -60,10 +60,3 @@ sighandler_t signal(int number, sighandler_t action)
     errno = ENOSYS;
     return SIG_ERR;
 }
-
-int kill(pid_t pid, int number)
-{
-    if (pid == getpid() && number == SIGINT) _exit(130);
-    errno = ENOSYS;
-    return -1;
-}

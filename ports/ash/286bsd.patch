@@ -281,6 +281,9 @@
  		parsefile->buf = ckmalloc(BUFSIZ);
 --- a/jobs.c
 +++ b/jobs.c
+@@ -673 +673 @@
+-		kill(getpid(), SIGINT);
++		_exit(128 + SIGINT);
 @@ -834,10 +834,7 @@
  	}
  	return wait(status);

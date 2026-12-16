@@ -398,6 +398,19 @@ try {
   await serialInput('echo still\x04 here\r', /\r\nstill here\r\n(?:# |\$ )$/);
   await serialInput('\x04', /at286% $/);
   console.log('Passed: the Ash serial prompt handles backspace, line erase, word erase and EOF.');
+
+  await serialInput('write /tmp/waiter.c int main(void){sleep(25);return 0;}\r', /at286% $/);
+  await serialInput('cc -o /tmp/waiter /tmp/waiter.c\r', /cc: wrote \/tmp\/waiter\r\nat286% $/);
+  await serialInput("/usr/ash -c '/tmp/waiter; echo continued' &\r", /started PID [1-9]\d*\r\nat286% $/);
+  const ashPid = received.match(/started PID ([1-9]\d*)/)[1];
+  await serialInput('ps -ax\r', / +ttyv0 +S +waiter\r\nat286% $/);
+  const childPid = received.match(/^ +([1-9]\d*) +ttyv0 +S +waiter\r?$/m)[1];
+  await serialInput(`kill -INT ${childPid}\r`, /at286% $/);
+  assert.doesNotMatch(received, /\r\ncontinued\r\n/);
+  await serialInput(`wait ${ashPid}\r`, /at286% $/);
+  assert.doesNotMatch(received, /\r\ncontinued\r\n/);
+  await serialInput('echo $?\r', /\r\n130\r\nat286% $/);
+  console.log('Passed: Ash returns 130 when its foreground child receives SIGINT.');
 } finally {
   if (guest.exitCode === null && guest.signalCode === null) guest.kill('SIGTERM');
   await stopped;
