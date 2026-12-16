@@ -17,6 +17,7 @@ static int extract(int f)
     char buf[512];
     char name[64];
     int out[1];
+    int info[3];
     int at, n, i, value, preserve, executable, blocks=0, bytes, zeros=0;
 
     if (!getcwd(buf,64)) return badarc();
@@ -124,11 +125,11 @@ static int extract(int f)
         for (i=1;i<n;i++) {
             if (name[i]!='/') continue;
             name[i]=0;
-            if (mkdir(name,0755) && (stat(name,buf) || buf[1]!=64)) return badarc();
+            if (mkdir(name,0755) && (stat(name,info) || (info[0]&S_IFMT)!=S_IFDIR)) return badarc();
             name[i]='/';
         }
         if (buf[156]=='5') {
-            if (mkdir(name,0755) && (stat(name,buf) || buf[1]!=64)) return badarc();
+            if (mkdir(name,0755) && (stat(name,info) || (info[0]&S_IFMT)!=S_IFDIR)) return badarc();
         } else {
             out[0]=open(name,O_WRONLY|O_CREAT|O_EXCL,0644);
             if (out[0]<0) return badarc();
