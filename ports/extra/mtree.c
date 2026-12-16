@@ -8,6 +8,9 @@
 
 #define PATH_BYTES 64
 #define ENTRY_BYTES 72
+#ifndef DIRENT_ONE
+#define DIRENT_ONE 0x8000
+#endif
 
 static char *type_name(int type)
 {
@@ -76,7 +79,7 @@ static int walk_tree(int dirs)
     char entry[ENTRY_BYTES];
     unsigned char st[6];
     int parent[PATH_BYTES + 2];
-    int fd, size, count, length, is_dir;
+    int fd, count, length, is_dir;
     int depth = 0;
     int used = 1;
     int cursor = 2;
@@ -86,11 +89,7 @@ static int walk_tree(int dirs)
     fd = open(path, O_RDONLY);
     if (fd < 0 || lseek(fd, cursor, SEEK_SET) < 0) return 1;
     for (;;) {
-        /* The smallest successful buffer holds one complete record. */
-        for (size = 12; size <= ENTRY_BYTES; size += 4) {
-            count = getdirentries(fd, entry, size, &parent[PATH_BYTES]);
-            if (count >= 0) break;
-        }
+        count = getdirentries(fd, entry, DIRENT_ONE | ENTRY_BYTES, &parent[PATH_BYTES]);
         if (count < 0) return 1;
         if (count) {
             length = entry[7];

@@ -349,6 +349,8 @@ function fixture() {
     ftruncateSync(imageFd, cfImageBytes);
     closeSync(imageFd);
     writeFileSync(note, small);
+    execFileSync('mmd', ['-i', dosImage, '::/MOUNT']);
+    execFileSync('mcopy', ['-i', dosImage, note, '::/MOUNT/Archive notes.txt']);
     execFileSync('mmd', ['-i', dosImage, '::/USAGE']);
     execFileSync('mcopy', ['-i', dosImage, image, '::/USAGE/IMAGE.BIN']);
     execFileSync('mcopy', ['-i', dosImage, note, '::/USAGE/NOTE.TXT']);
@@ -556,6 +558,37 @@ try {
         await command('echo $?', '\r\n1\r\n');
         await command('rm /spool/du', 'at286% ');
         console.log('Passed: du totals large FAT16 images, honors mount boundaries, and continues past overlong paths.');
+        await command('cc -o /spool/pax /usr/src/ports/extra/pax.c', 'cc: wrote /spool/pax');
+        await command('cc -o /spool/tar /usr/src/ports/extra/tar.c', 'cc: wrote /spool/tar');
+        await command('/spool/pax -w -X /mnt /mnt/dos/MOUNT > /spool/mount.tar', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        const archive = await command('/spool/tar -tf /spool/mount.tar',
+          '\r\nmnt\r\nmnt/dos\r\nmnt/dos/MOUNT\r\nmnt/dos/MOUNT/Archive notes.txt\r\n');
+        assert.doesNotMatch(archive, /mnt\/dos\/(DOCS|USAGE)/);
+        await command('/spool/pax -wXf /spool/mount.tar /mnt /mnt/dos/MOUNT', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        await command('/spool/tar -xOf /spool/mount.tar "mnt/dos/MOUNT/Archive notes.txt"', small);
+        await command('echo $?', '\r\n0\r\n');
+        const encodedMount = await command('uuencode /spool/mount.tar MOUNT.TAR', '\r\nend\r\n');
+        const mountArchive = decodeUu(encodedMount, 'MOUNT.TAR');
+        const mountPath = join(scratch, 'mount.tar');
+        writeFileSync(mountPath, mountArchive);
+        assert.deepEqual(mountArchive.subarray(-1024), Buffer.alloc(1024));
+        assert.equal(execFileSync('tar', ['-xOf', mountPath, 'mnt/dos/MOUNT/Archive notes.txt'],
+          { encoding: 'ascii' }), small);
+        await command('cp /spool/mount.tar /spool/keep.tar', 'at286% ');
+        await command('/spool/pax -wf /spool/mount.tar /mnt/dos/MISSING', 'pax: cannot archive /mnt/dos/MISSING');
+        await command('echo $?', '\r\n1\r\n');
+        await command('cmp -s /spool/mount.tar /spool/keep.tar', 'at286% ');
+        await command('echo $?', '\r\n0\r\n');
+        const afterPax = await command('ls -1a /spool', 'at286% ');
+        assert.doesNotMatch(afterPax, /\r\n\.[tp][a-p]{4}\r\n/);
+        await command('cc -o /spool/mtree /usr/src/ports/extra/mtree.c', 'cc: wrote /spool/mtree');
+        await command('/spool/mtree -c -p /mnt/dos/MOUNT',
+          '\r\n. type=dir\r\nArchive\\040notes.txt type=file size=' + small.length + '\r\n..\r\n');
+        await command('echo $?', '\r\n0\r\n');
+        await command('rm /spool/pax /spool/tar /spool/mount.tar /spool/keep.tar /spool/mtree', 'at286% ');
+        console.log('Passed: pax stays on each operand filesystem and mtree reads complete FAT16 names.');
         await command('file -b /mnt/dos/DOCS/HELLO.TXT /mnt/dos/DOCS/EXEC.BIN',
           '\r\ntext\r\n286BSD native i286 executable\r\n');
         await command('file -b /mnt/dos/DOCS/DOS.EXE /mnt/dos/DOCS/SHORT.EXE',

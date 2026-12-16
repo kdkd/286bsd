@@ -259,6 +259,10 @@ close fd 0. The file stays open while a background job is asleep or
 swapped out. For example, `tar -tf - < /spool/backup.tar` lists an archive
 through standard input.
 
+`pax -w -X -f /spool/backup.tar /mnt` archives the directory and its mount
+points while leaving out the files on mounted volumes. Name a mounted
+directory as its own operand to archive its contents.
+
 `lseek` accepts `SEEK_SET`, `SEEK_CUR`, and `SEEK_END` for regular files.
 The guest's signed 16-bit `off_t` can represent seek results through
 32767. A failed seek leaves the descriptor's offset alone. A write past
