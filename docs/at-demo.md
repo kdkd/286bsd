@@ -63,6 +63,8 @@ The split XTIDE build from `18af8dcf` booted on the 6 MHz IBM AT and ran
 the bundled SubC sample. Ctrl-C stopped `make buildworld` during assembly
 over serial and returned status 130. A separate Telnet check stopped an
 assembler pass while a second guest session remained usable.
+The follow-up build from `84bf82e6` also reported the active
+`make buildworld` command and CPU time when Ctrl-T was pressed over serial.
 
 ## Compile on the AT and serve a page
 
