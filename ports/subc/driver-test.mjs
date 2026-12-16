@@ -8,8 +8,19 @@ import { setTimeout as pause } from 'node:timers/promises';
 const work = process.argv[2];
 const disk = join(work, 'compiler.img');
 const source = join(work, 'probe.c');
-writeFileSync(source, 'int main(void) { return RESULT; }\n');
+const helper = join(work, 'helper.c');
+writeFileSync(source, [
+  'static int value(void) { return RESULT; }',
+  '#ifdef BUILD_BATCH',
+  'int helper(void);',
+  'int main(void) { return value() + helper(); }',
+  '#else',
+  'int main(void) { return value(); }',
+  '#endif',
+].join('\n') + '\n');
+writeFileSync(helper, 'static int value(void) { return 3; }\nint helper(void) { return value(); }\n');
 execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-probe.c', source]);
+execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'driver-helper.c', helper]);
 
 const guest = spawn(process.env.QEMU || 'qemu-system-i386', [
   '-machine', 'isapc', '-cpu', '486', '-m', '8M', '-boot', 'c',
@@ -65,9 +76,21 @@ try {
   await status(0);
   assert.match(await command("ash -c 'cc -E -DRESULT=47 driver-probe.c -URESULT -DRESULT=23'"), /return 23/);
   await status(0);
-  await command("ash -c 'cc -c -DRESULT=47 driver-probe.c'");
+  await command("ash -c 'cc -c -DBUILD_BATCH driver-probe.c -DRESULT=47 driver-helper.c'");
   await status(0);
   assert.match(await command('file driver-probe.o'), /SubC.*object/);
+  assert.match(await command('file driver-helper.o'), /SubC.*object/);
+  assert.match(await command('grep M999_value driver-helper.o'), /\r\nM999_value:/);
+  await status(0);
+  await command('subcc -o driver-batch driver-probe.o driver-helper.o');
+  await status(0);
+  await command('./driver-batch');
+  await status(50);
+  await command("ash -c 'cc -c -o batch.o driver-probe.c driver-helper.c'");
+  await status(2);
+  await command("ash -c 'cc -S -DRESULT=32 missing-driver.c driver-helper.c'");
+  await status(1);
+  assert.match(await command('head -n 1 driver-helper.s'), /%include/);
   await command("ash -c 'cc -S -DRESULT=31 driver-probe.c'");
   await status(0);
   await command("ash -c 'cc -S -o driver-probe.s driver-probe.c'");

@@ -235,10 +235,12 @@ source archive, with the CC0 notice. Archive SHA-256
 
 `make cf-ash-toolchain` builds a split CF image with Ash, SubC, mininasm,
 and a native compiler driver at `/usr/bin/cc`. Boot it with extended
-memory, mount the sources with `srcmount`, and run `ash -i`. The driver
-accepts one C source file. Use `-E` for preprocessing, `-c` for object
-output, or `-S` for assembly. Options `-D`, `-U`, `-I`, and `-o` can
-appear before or after the source file.
+memory, mount the sources with `srcmount`, and run `ash -i`. Use `-E`
+for preprocessing, `-c` for object output, or `-S` for assembly. Options
+`-D`, `-U`, `-I`, and `-o` can appear before or after the source file.
+With `-c` or `-S`, pass several sources without `-o` to write one output
+per source in the current directory. A failed source keeps its prior
+output, and the driver continues compiling the other sources.
 
 ```sh
 cc /usr/src/ports/subc/sample.c -o demo

@@ -34,82 +34,29 @@ static int run(char **arguments, int output)
     return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
 }
 
-int main(int argc, char **argv)
+static const char *basename_of(const char *path)
+{
+    const char *leaf = strrchr(path, '/');
+    return leaf ? leaf + 1 : path;
+}
+
+static int compile(const char *source, const char *output, int mode,
+    char **subc, int last)
 {
     static const char header[] = "%include \"/usr/src/ports/subc/subc-286.inc\"\n";
     static const char footer[] = "\nsubc_program_end:\n";
     static const char object[] = "; 286BSD SubC object 1\n";
     static const char temp_output[] = ".cc-out.XXXXXX";
     static const char temp_assembly[] = ".cc-asm.XXXXXX";
-    const char *source = NULL, *output = NULL, *leaf, *slash;
-    const char *argument, *value;
-    char default_output[64], assembly[96], target[96], definitions[160];
+    const char *slash;
+    char default_output[PATH_MAX], assembly[96], target[96];
     char source_path[PATH_MAX], output_path[PATH_MAX];
-    char *subc[17], *assembler[8];
-    int index, option, operands_only = 0;
-    int last = 1, mode = 0, fd = -1, result = 1;
-    int has_target = 0, has_assembly = 0, is_cpp;
-    size_t length, used = 0;
-
-    subc[0] = "/usr/bin/subc";
-    leaf = strrchr(argv[0], '/');
-    is_cpp = !strcmp(leaf ? leaf + 1 : argv[0], "cpp");
-    if (is_cpp) mode = 'E';
-    if (argc == 2 && !strcmp(argv[1], "--version")) {
-        puts("cc (286BSD SubC and mininasm)");
-        return 0;
-    }
-    for (index = 1; index < argc; index++) {
-        argument = argv[index];
-        if (operands_only || argument[0] != '-' || !argument[1]) {
-            if (source) goto usage;
-            source = argument;
-            continue;
-        }
-        if (!strcmp(argument, "--")) {
-            operands_only = 1;
-            continue;
-        }
-        for (argument++; *argument; argument++) {
-            option = *argument;
-            if (option == 'c' || option == 'E' || option == 'S') {
-                if (mode && mode != option) goto usage;
-                mode = option;
-                continue;
-            }
-            if (option != 'o' && option != 'D' && option != 'U' && option != 'I')
-                goto usage;
-            value = argument + 1;
-            if (!*value) {
-                if (++index == argc) goto usage;
-                value = argv[index];
-            }
-            if (option == 'o') {
-                if (output) goto usage;
-                output = value;
-                break;
-            }
-            length = strlen(value);
-            if (!length || last >= 12 || length + 3 > sizeof(definitions) - used)
-                goto usage;
-            subc[last++] = definitions + used;
-            definitions[used++] = '-';
-            definitions[used++] = (char)option;
-            memcpy(definitions + used, value, length + 1);
-            used += length + 1;
-            break;
-        }
-    }
-    if (!source && is_cpp) source = "-";
-    if (!source) goto usage;
-    leaf = strrchr(source, '/');
-    leaf = leaf ? leaf + 1 : source;
-    length = strlen(leaf);
-    if (mode != 'E' && (length < 3 || strcmp(leaf + length - 2, ".c")))
-        goto usage;
+    char *assembler[8];
+    int fd = -1, result = 1, has_target = 0, has_assembly = 0;
+    size_t length;
 
     subc[last++] = mode == 'E' ? "-E" : "-c";
-    if (mode != 'E') subc[last++] = "1";
+    if (mode != 'E') subc[last++] = mode == 'c' ? "999" : "1";
     if (*source == '-') subc[last++] = "--";
     subc[last++] = (char *)source;
     subc[last] = NULL;
@@ -121,7 +68,9 @@ int main(int argc, char **argv)
     if (!output) {
         output = "a.out";
         if (mode == 'c' || mode == 'S') {
-            if (length >= sizeof(default_output)) goto usage;
+            const char *leaf = basename_of(source);
+            length = strlen(leaf);
+            if (length >= sizeof(default_output)) goto invalid_output;
             memcpy(default_output, leaf, length + 1);
             default_output[length - 1] = mode == 'c' ? 'o' : 's';
             output = default_output;
@@ -130,10 +79,10 @@ int main(int argc, char **argv)
     if (!*output || !strcmp(source, output) ||
         (realpath(source, source_path) && realpath(output, output_path) &&
          !strcmp(source_path, output_path)))
-        goto usage;
+        goto invalid_output;
     slash = strrchr(output, '/');
     length = slash ? (size_t)(slash - output) + 1 : 0;
-    if (length + sizeof(temp_output) > sizeof(target)) goto usage;
+    if (length + sizeof(temp_output) > sizeof(target)) goto invalid_output;
 
     memcpy(target, output, length);
     memcpy(target + length, temp_output, sizeof(temp_output));
@@ -180,11 +129,8 @@ int main(int argc, char **argv)
     }
     goto cleanup;
 
-usage:
-    if (is_cpp)
-        fprintf(stderr, "usage: cpp [-o output] [-D name] [-U name] [-I dir] [file]\n");
-    else
-        fprintf(stderr, "usage: cc [-c|-E|-S] [-o output] [-D name] [-U name] [-I dir] file.c\n");
+invalid_output:
+    fprintf(stderr, "cc: invalid output path for %s\n", source);
     return 2;
 failure:
     perror("cc");
@@ -194,4 +140,87 @@ cleanup:
     if (has_target) unlink(target);
     if (has_assembly) unlink(assembly);
     return result;
+}
+
+int main(int argc, char **argv)
+{
+    const char *output = NULL, *leaf, *value;
+    char **sources = argv + 1;
+    char definitions[160], *subc[17], *argument;
+    int index, option, operands_only = 0, count = 0;
+    int last = 1, mode = 0, is_cpp, result = 0, status;
+    size_t length, used = 0;
+
+    subc[0] = "/usr/bin/subc";
+    leaf = basename_of(argv[0]);
+    is_cpp = !strcmp(leaf, "cpp");
+    if (is_cpp) mode = 'E';
+    if (argc == 2 && !strcmp(argv[1], "--version")) {
+        puts("cc (286BSD SubC and mininasm)");
+        return 0;
+    }
+    for (index = 1; index < argc; index++) {
+        argument = argv[index];
+        if (operands_only || argument[0] != '-' || !argument[1]) {
+            /* Pack operands into argv slots that have already been parsed. */
+            sources[count++] = argument;
+            continue;
+        }
+        if (!strcmp(argument, "--")) {
+            operands_only = 1;
+            continue;
+        }
+        for (argument++; *argument; argument++) {
+            option = *argument;
+            if (option == 'c' || option == 'E' || option == 'S') {
+                if (mode && mode != option) goto usage;
+                mode = option;
+                continue;
+            }
+            if (option != 'o' && option != 'D' && option != 'U' && option != 'I')
+                goto usage;
+            value = argument + 1;
+            if (!*value) {
+                if (++index == argc) goto usage;
+                value = argv[index];
+            }
+            if (option == 'o') {
+                if (output) goto usage;
+                output = value;
+                break;
+            }
+            length = strlen(value);
+            if (!length || last >= 12 || length + 3 > sizeof(definitions) - used)
+                goto usage;
+            subc[last++] = definitions + used;
+            definitions[used++] = '-';
+            definitions[used++] = (char)option;
+            memcpy(definitions + used, value, length + 1);
+            used += length + 1;
+            break;
+        }
+    }
+    if (!count && is_cpp) return compile("-", output, mode, subc, last);
+    if (!count || (count > 1 && (output || (mode != 'c' && mode != 'S'))))
+        goto usage;
+    if (mode != 'E') {
+        for (index = 0; index < count; index++) {
+            leaf = basename_of(sources[index]);
+            length = strlen(leaf);
+            if (length < 3 || strcmp(leaf + length - 2, ".c")) goto usage;
+        }
+    }
+    for (index = 0; index < count; index++) {
+        status = compile(sources[index], output, mode, subc, last);
+        if (status >= 128) return status;
+        if (status && !result) result = status;
+    }
+    return result;
+
+usage:
+    if (is_cpp)
+        fprintf(stderr, "usage: cpp [-o output] [-D name] [-U name] [-I dir] [file]\n");
+    else
+        fprintf(stderr, "usage: cc [-c|-E|-S] [-o output] [-D name] [-U name] [-I dir] file.c [file.c ...]\n");
+    return 2;
 }
