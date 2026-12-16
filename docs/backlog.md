@@ -143,10 +143,11 @@
     guest stayed connected.
     Extend interruption to other long-running built-ins and verify it
     on physical hardware while another session is active.
-    Add Ctrl-T delivery of `SIGINFO` with a default status line for the
-    foreground job. Extend Ctrl-Z to stop a whole foreground job and
-    let `jobs`, `bg`, and `fg` manage it across pipelines and nested
-    commands where the process model permits.
+    Ctrl-T reports the resident build command, process state, and CPU
+    time in QEMU. Add terminal mode controls and delivery of `SIGINFO`
+    to program handlers. Extend Ctrl-Z to stop
+    a whole foreground job and let `jobs`, `bg`, and `fg` manage it across
+    pipelines and nested commands where the process model permits.
 
 ## Ports and build infrastructure
 

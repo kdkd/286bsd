@@ -582,7 +582,7 @@ proc_ps:
     call get_tty
     mov si, ps_header
 %ifdef CF_COMMAND_OVERLAYS
-    test word [bp+F_CX], PS_USER_VIEW
+    test byte [bp+F_CX], PS_USER_VIEW
     jz .header
     mov si, ps_user_header
 .header:
@@ -624,7 +624,7 @@ proc_ps:
     jmp vfs_empty
 %ifdef CF_COMMAND_OVERLAYS
 .show:
-    test word [bp+F_CX], PS_USER_VIEW
+    test byte [bp+F_CX], PS_USER_VIEW
     jnz .user
     mov si, ps_indent
     call tty_puts
@@ -683,35 +683,30 @@ show_proc_details:
     mov si, [tty_names+si]
 %endif
     call tty_puts
-    mov si, ps_running
-    cmp word [active+di], PROC_RUN
-    je .state
-    mov si, ps_stopped
-    cmp word [active+di], PROC_STOP
-    je .state
-    mov si, ps_swapped
-    cmp word [active+di], PROC_SWAPPED
-    je .state
-    cmp word [active+di], PROC_SLEEP_SWAPPED
-    je .state
-%ifdef CF_VT_SWAP
-    cmp word [active+di], PROC_VT_PARKED
-    je .state
-%endif
-    mov si, ps_sleeping
-    cmp word [active+di], PROC_SLEEP_WAIT
-    je .state
-    mov si, ps_done
-.state:
+    mov al, ' '
+    call tty_putchar
+    jc .state_end
+    mov si, [active+di]
+    mov al, [ps_states+si-1]
+    call tty_putchar
+    jc .state_end
+    mov si, ps_state_padding
 %ifdef CF_COMMAND_OVERLAYS
     jmp tty_puts
+.state_end:
+    ret
 %else
     call tty_puts
+.state_end:
 %endif
 proc_command_name:
     mov si, ps_shell
     cmp di, 2*TTY_COUNT
+%ifdef CF_COMMAND_OVERLAYS
+    jb .shell
+%else
     jb .name
+%endif
     mov si, ps_spin
     cmp word [ss:WORKER_KIND_OFFSET+di], 1
     je .name
@@ -725,9 +720,17 @@ proc_command_name:
     add si, WORKER_COMMAND_OFFSET-TTY_COUNT*WORKER_COMMAND_BYTES
     cmp byte [ss:si], 0
     je .unnamed
+.command:
     call tty_puts_stack
     mov si, kernel_newline
     jmp .name
+.shell:
+    cmp byte [tty_status_direct], 0
+    je .name
+    mov bx, di
+    call command_address
+    mov si, di
+    jmp .command
 .unnamed:
     mov si, ps_named
     jmp .name
@@ -739,8 +742,7 @@ proc_command_name:
 %endif
     mov si, ps_sleep
 .name:
-    call tty_puts
-    ret
+    jmp tty_puts
 
 ; ttyv0 starts as root. Other terminals accept the named demo users.
 proc_login:
@@ -1614,11 +1616,9 @@ ps_header db "PID TTY   STAT COMMAND",13,10,0
 ps_user_header db "USER     PID TTY   STAT    TIME COMMAND",13,10,0
 %endif
 ps_indent db "  ",0
-ps_running db " R    ",0
-ps_stopped db " T    ",0
-ps_swapped db " W    ",0
-ps_sleeping db " S    ",0
-ps_done db " Z    ",0
+; The letters follow the process state numbers in abi.inc.
+ps_states db 'R','T','Z','W','S','W','W'
+ps_state_padding db "    ",0
 ps_shell db "/bin/sh",13,10,0
 ps_spin db "spin",13,10,0
 ps_exec db "./a.out",13,10,0
@@ -2444,6 +2444,20 @@ proc_tty_feed:
     jmp syscall.tty_break
 %else
     jc syscall.invalid
+    jmp vfs_empty
+%endif
+
+%ifdef CF_COMMAND_OVERLAYS
+; Report foreground activity on the terminal during this system call.
+; Bypass capture so a status request leaves redirected output untouched.
+proc_tty_status:
+    mov di, bx
+    call get_tty
+    inc byte [tty_status_direct]
+    mov al, 10
+    call tty_direct_putchar
+    call proc_ps.user
+    dec byte [tty_status_direct]
     jmp vfs_empty
 %endif
 

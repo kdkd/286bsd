@@ -23,6 +23,8 @@ These checks save work on both CF- and RAM-backed build extents.
 Press Ctrl-C at the console to stop the build during an assembler pass,
 during C compilation, or before the next make recipe. The shell returns
 status 130. Interrupting `cc -o` preserves the previous executable.
+Press Ctrl-T during an assembler pass to see the foreground command,
+its process state, and CPU time while the build continues.
 
 To rebuild the bundled tools and network services on the running server,
 run `make ports` from `/usr/src`. The installer places the rebuilt

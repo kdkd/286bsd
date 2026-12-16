@@ -1858,6 +1858,8 @@ syscall:
     jz .read_empty
     cmp al, 3
     je .interrupt
+    cmp al, TTY_STATUS_KEY
+    je proc_tty_status
     mov dl, al
     call tty_queue_byte
 .read_empty:
@@ -2007,11 +2009,16 @@ tty_putchar:
     xor bh, bh
     mov bl, dl
     shl bx, 1
+%ifdef CF_COMMAND_OVERLAYS
+    cmp byte [tty_status_direct], 0
+    jne .direct
+%endif
     cmp word [capture_on+bx], 0
     jne capture_byte
 %ifdef CF_COMMAND_OVERLAYS
     cmp word [capture_group_base+bx], 0
     jne capture_group_byte
+.direct:
 %endif
     pop bx
 tty_direct_putchar:
@@ -2038,6 +2045,7 @@ tty_direct_putchar:
     pop bx
     ret
 
+tty_status_direct db 0
 tty_output_last times TTY_COUNT db 0
 tty_raw_putchar:
 %endif

@@ -10172,12 +10172,24 @@ async function checkAssemblerBranchCapacity(serial) {
   try {
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'many-branches.s', input]);
     execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'too-many-macros.s', tooMany]);
-    await withGuest(serial, async (_guest, expect, command) => {
+    await withGuest(serial, async (guest, expect, command) => {
       await expect(prompt);
-      const progress = await command('as -p -O -b -o /spool/many-branches.bin /spool/many-branches.s',
-        'as: wrote /spool/many-branches.bin');
+      const assemble = 'as -p -O -b -o /spool/many-branches.bin /spool/many-branches.s';
+      const progress = await command(assemble, 'as: wrote /spool/many-branches.bin');
       assert.match(progress, /as: layout pass\r\nas: processed another 2048 source lines/);
       assert.match(progress, /as: output pass\r\nas: processed another 2048 source lines/);
+      await command(assemble, 'as: layout pass', false);
+      guest.stdin.write('\x14');
+      await expect('ttyv0 R', false);
+      guest.stdin.write('\x03');
+      await expect(prompt);
+      await command('echo $?', '\r\n130\r\n');
+      await command('write /spool/read-key.c int main(void){return getchar();}', prompt);
+      await command('cc -o /spool/read-key /spool/read-key.c', 'cc: wrote /spool/read-key');
+      await command('/spool/read-key', '/spool/read-key\r\n', false);
+      guest.stdin.write('\x14');
+      await expect(prompt);
+      await command('echo $?', '\r\n20\r\n');
       const rejected = await command('as -O -b -o /spool/many-branches.bin /spool/too-many-macros.s',
         'as: definition table full at line');
       assert.ok(rejected.includes('\r\n%macro ' + fullMacroName(39) + ' 0\r\n'), rejected);
@@ -10188,7 +10200,7 @@ async function checkAssemblerBranchCapacity(serial) {
   } finally {
     writeFileSync(disk, clean);
   }
-  console.log('Passed: as -O keeps 4,960 branches compact, accepts 60 short macro names, and preserves output when full.');
+  console.log('Passed: Ctrl-T reports an assembler pass, Ctrl-C preserves prior output, and native programs receive Ctrl-T as input.');
 }
 
 async function checkFstab(serial) {
