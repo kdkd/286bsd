@@ -134,6 +134,15 @@
     command input, and reconnect work in Chromium against QEMU. A local
     Chromium session reached the physical AT and read its 80287 boot
     message. Verify the public HTTPS deployment when it is set up.
+18. Make Ctrl-C interrupt the entire foreground command. Start with
+    `make buildworld` and other long builds, including shell or make
+    execution between child processes. Check that Ctrl-C stops the build,
+    returns an interrupted status to the prompt, and leaves other sessions
+    running. Test over the VGA keyboard, serial console, and Telnet.
+    Add Ctrl-T delivery of `SIGINFO` with a default status line for the
+    foreground job. Extend Ctrl-Z to stop a whole foreground job and
+    let `jobs`, `bg`, and `fg` manage it across pipelines and nested
+    commands where the process model permits.
 
 ## Ports and build infrastructure
 
@@ -285,7 +294,10 @@
 10. The physical AT's Diamond SpeedSTAR Plus passed a probe for 1 MiB
     of video RAM. The optional workstation used 256 KiB for read-only
     CF data on the AT. The repeated source checksum used 55 ATA sectors
-    with the cache enabled and 72 with it disabled.
+    with the cache enabled and 72 with it disabled. DOSBox-X verified
+    832 KiB of cache after the expanded bank probe. A repeated pass over
+    ten source files used 399 ATA sectors at 832 KiB and 766 at 256 KiB.
+    Verify the expanded cache and measure elapsed time on the IBM AT.
     [VGA cache testing](cf-storage.md#experimental-vga-sector-cache)
 11. The server keeps verified shell overlays in extended RAM.
     The repeated checksum and disk-counter commands took 23 ATA reads
