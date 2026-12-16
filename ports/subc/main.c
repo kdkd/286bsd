@@ -98,7 +98,7 @@ int main(int argc, char **argv)
         fputs("subc: source and data output need distinct paths\n", stderr);
         return 2;
     }
-    input = fopen(source, "r");
+    input = Preprocess && !strcmp(source, "-") ? stdin : fopen(source, "r");
     if (!input) {
         fprintf(stderr, "subc: cannot open %s\n", source);
         return 1;
@@ -122,6 +122,7 @@ int main(int argc, char **argv)
         if (fclose(Split_data)) failed = 1;
         Split_data = NULL;
     }
-    if (fclose(input) || failed || ferror(stdout) || Errors) return 1;
+    if ((input != stdin && fclose(input)) || failed || ferror(stdout) || Errors)
+        return 1;
     return 0;
 }

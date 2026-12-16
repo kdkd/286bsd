@@ -45,13 +45,16 @@ int main(int argc, char **argv)
     const char *argument, *value;
     char default_object[64], assembly[96], target[96], definitions[160];
     char source_path[PATH_MAX], output_path[PATH_MAX];
-    char *subc[16], *assembler[8];
+    char *subc[17], *assembler[8];
     int index, option, operands_only = 0;
     int last = 1, mode = 0, fd = -1, result = 1;
     int has_target = 0, has_assembly = 0;
     size_t length, used = 0;
 
     subc[0] = "/usr/bin/subc";
+    leaf = strrchr(argv[0], '/');
+    if (!strcmp(leaf ? leaf + 1 : argv[0], "cpp"))
+        mode = 'E';
     if (argc == 2 && !strcmp(argv[1], "--version")) {
         puts("cc (286BSD SubC and mininasm)");
         return 0;
@@ -100,10 +103,12 @@ int main(int argc, char **argv)
     leaf = strrchr(source, '/');
     leaf = leaf ? leaf + 1 : source;
     length = strlen(leaf);
-    if (length < 3 || strcmp(leaf + length - 2, ".c")) goto usage;
+    if (mode != 'E' && (length < 3 || strcmp(leaf + length - 2, ".c")))
+        goto usage;
 
     subc[last++] = mode == 'E' ? "-E" : "-c";
     if (mode != 'E') subc[last++] = "1";
+    if (*source == '-') subc[last++] = "--";
     subc[last++] = (char *)source;
     subc[last] = NULL;
     if (mode == 'E' && !output) {

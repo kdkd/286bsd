@@ -59,6 +59,8 @@ try {
   await status(2);
   assert.match(await command("ash -c 'cc -E driver-probe.c -D RESULT=47'"), /return 47/);
   await status(0);
+  assert.match(await command("ash -c 'echo VALUE | /lib/cpp -DVALUE=38 -'"), /\r\n38 *\r\n/);
+  await status(0);
   await command("ash -c 'cc -c -DRESULT=47 driver-probe.c'");
   await status(0);
   assert.match(await command('file driver-probe.o'), /SubC.*object/);
@@ -84,12 +86,13 @@ try {
   await command('cp -R /usr/src/examples/autoconf /usr');
   await status(0);
   await command('cd /usr/autoconf');
-  await command('export CC=/usr/bin/cc');
-  await command('export CPP="/usr/bin/cc -E"');
   const configure = await command('/usr/bin/ash ./configure --prefix=/usr/local');
   assert.match(configure, /checking whether the C compiler .* works\.\.\. yes/);
   assert.match(configure, /checking whether the C compiler .* is a cross-compiler\.\.\. no/);
   assert.match(configure, /checking whether we are using GNU C\.\.\. no/);
+  assert.match(configure, /checking how to run the C preprocessor\.\.\. \/lib\/cpp/);
+  assert.match(configure, /checking for string\.h\.\.\. yes/);
+  assert.match(configure, /checking for sys\/stat\.h\.\.\. yes/);
   assert.match(configure, /updating cache \.\/config\.cache/);
   await status(0);
   const reconfigure = await command('/usr/bin/ash ./configure --prefix=/usr/local');

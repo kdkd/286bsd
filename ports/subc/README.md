@@ -170,6 +170,7 @@ and the file size as `st_size[0]` and `st_size[1]`, low word first.
 
 `subcc -E` or `subc -E` expands includes, object-like macros, and conditional
 directives. Both accept `-D` and `-I` and write to standard output.
+`subc -E -` reads from standard input.
 `subcc -E -o output.c` writes to a file and preserves existing output
 if preprocessing fails.
 
@@ -245,7 +246,8 @@ cc /usr/src/ports/subc/sample.c -o demo
 
 Use `subcc` for multi-file links and separate instruction and data output.
 `make test-ash-toolchain` also runs the bundled Autoconf 2.13 example
-with Ash, the standalone driver, and the split-text BSD `sed`. The
-example sets `CC=/usr/bin/cc` and `CPP="/usr/bin/cc -E"` before running
-`configure`. It builds `buildhello`, installs it under `DESTDIR`, and
-runs both copies.
+with Ash, the standalone driver, and the split-text BSD `sed`.
+`configure` finds `cc` and the executable `/lib/cpp` through its normal
+checks. The latter runs the same SubC preprocessor as `cc -E`. It accepts
+`-D`, `-I`, and `-` to read from standard input. The test builds
+`buildhello`, installs it under `DESTDIR`, and runs both copies.

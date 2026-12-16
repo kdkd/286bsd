@@ -703,6 +703,9 @@ function writeSourceTree(fd, {
         throw new Error('Invalid 286BSD executable: ' + entry.name);
       }
       records.push({ path: '/usr/bin/' + entry.name, kind: 7, content });
+      if (subcDir && native && entry.name === 'cc') {
+        records.push({ path: '/lib/cpp', kind: 7, content });
+      }
     }
     if (records.some(entry => entry.path === '/usr/bin/ee')) {
       file('ports/ee/ee.1', man + '/ee.1');
