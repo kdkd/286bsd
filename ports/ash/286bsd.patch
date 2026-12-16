@@ -962,3 +962,19 @@
 +			ckfree(s);
 +		error("Out of space");
 +	}
+--- a/eval.c
++++ b/eval.c
+@@ -726 +726,2 @@
+-		redirect(cmd->ncmd.redirect, REDIR_PUSH);
++		if (cmd->ncmd.redirect)
++			redirect(cmd->ncmd.redirect, REDIR_PUSH);
+@@ -761 +762,2 @@
+-		popredir();
++		if (cmd->ncmd.redirect)
++			popredir();
+@@ -771 +773 @@
+-		mode = (cmdentry.u.index == EXECCMD)? 0 : REDIR_PUSH;
++		mode = cmd->ncmd.redirect && cmdentry.u.index != EXECCMD ? REDIR_PUSH : 0;
+@@ -813 +815 @@
+-		if (cmdentry.u.index != EXECCMD)
++		if (mode & REDIR_PUSH)
