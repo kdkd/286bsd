@@ -47,6 +47,8 @@ try {
   await command('cd /spool');
   await command("ash -c 'test -r driver-probe.c && test ! -r missing-driver-probe.c'");
   await status(0);
+  await command("ash -c 'test -w driver-probe.c && test ! -w /etc/fstab'");
+  await status(0);
   assert.match(await command("ash -c 'command -v cc'"), /\r\n\/usr\/bin\/cc\r\n/);
   assert.match(await command("ash -c 'sed -n 1p driver-probe.c'"), /return RESULT/);
   await command("ash -c 'cmp -s driver-probe.c driver-probe.c'");
@@ -85,6 +87,8 @@ try {
   const configure = await command('/usr/bin/ash ./configure --prefix=/usr/local');
   assert.match(configure, /checking whether the C compiler .* works\.\.\. yes/);
   assert.match(configure, /checking whether the C compiler .* is a cross-compiler\.\.\. no/);
+  assert.match(configure, /checking whether we are using GNU C\.\.\. no/);
+  assert.match(configure, /updating cache \.\/config\.cache/);
   await status(0);
   await command('make');
   await status(0);

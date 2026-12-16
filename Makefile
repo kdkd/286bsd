@@ -170,6 +170,8 @@ cf-ash-toolchain: cf-ash-bin ia16-ash-split ia16-sed-split subc-self ia16-subc-d
 	    cp build/ia16-ash-bin/* "$$scratch/"; \
 	    cp build/ia16-ash-split/ash "$$scratch/ash"; \
 	    cp build/ia16-sed-split/bsdsed "$$scratch/sed"; \
+	    cp ports/egrep.sh "$$scratch/egrep"; \
+	    cp ports/fgrep.sh "$$scratch/fgrep"; \
 	    cp build/ia16-subc/cc build/ia16-mininasm/mininasm "$$scratch/"; \
 	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
 	      BSD286_SUBC_DIR=build/subc-self $(MAKE) cf-update \
