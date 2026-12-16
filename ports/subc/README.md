@@ -173,6 +173,14 @@ with the least significant word first. On success it returns zero
 and updates both words with the resulting file position.
 The `stat` and `fstat` functions in `<sys/stat.h>` report the mode
 and the file size as `st_size[0]` and `st_size[1]`, low word first.
+`getdirentries` in `<sys/dirent.h>` reads directory records into a buffer.
+Advance by each record's `d_reclen` to find the next record. The file number
+and the starting position returned through `base` each use two words, low
+word first.
+
+SubC uses byte alignment for character fields and two-byte alignment for
+integer and pointer fields. Rebuild modules that share C structs together
+when upgrading from a compiler that padded each field to a word boundary.
 
 `subcc -E` or `subc -E` expands includes, object-like macros, and conditional
 directives. Both accept `-D`, `-U`, and `-I` and write to standard output.

@@ -54,12 +54,35 @@ const descriptorFixture = join(dirname(disk), 'descriptor.c');
 writeFileSync(descriptorFixture, String.raw`#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+static int check_directory(void)
+{
+    struct dirent entry;
+    int base[2], fd;
+
+    fd = open(".", O_RDONLY);
+    if (fd < 0) return 16;
+    base[0] = -1;
+    base[1] = -1;
+    if (getdirentries(fd, &entry, 12, base) != 12) return 17;
+    if (base[0] || base[1] || entry.d_fileno[0] != 1 || entry.d_fileno[1]) return 18;
+    if (entry.d_type != DT_DIR || entry.d_reclen != 12 ||
+        entry.d_namlen != 1 || strcmp(entry.d_name, ".")) return 19;
+    if (getdirentries(fd, &entry, 12, base) != 12) return 20;
+    if (base[0] != 1 || base[1] || entry.d_namlen != 2 ||
+        strcmp(entry.d_name, "..")) return 21;
+    if (lseek(fd, 0, SEEK_SET) || getdirentries(fd, &entry, 12, base) != 12 ||
+        base[0] || strcmp(entry.d_name, ".")) return 22;
+    if (close(fd) || getdirentries(fd, &entry, sizeof(entry), base) != -1) return 23;
+    return 0;
+}
+
 int main(void)
 {
-    int fd, offset[2];
+    int fd, offset[2], result;
     char data[8];
     char path[64];
     struct stat info;
@@ -83,6 +106,8 @@ int main(void)
     if (lseek32(fd, offset, SEEK_CUR) || offset[0] != 40000 || offset[1]) return 11;
     if (close(fd) || read(fd, data, sizeof(data)) != -1) return 12;
     if (unlink("descriptor.bin") || open("descriptor.bin", O_RDONLY) >= 0) return 13;
+    result = check_directory();
+    if (result) return result;
     puts("Descriptor I/O passed");
     return 0;
 }
@@ -159,6 +184,9 @@ const commands = [
   'subcc -E -o descriptor-expanded.c /spool/absent.c; test "$?" -eq 1',
   'subcc -o descriptor descriptor-expanded.c',
   './descriptor',
+  'srcmount',
+  'subcc -o du /usr/src/ports/extra/du.c getopt.o',
+  './du -s /etc',
   'subcc -o process /spool/process.c', './process',
   'subcc -E /usr/byte.c | grep -F "typedef unsigned char octet"',
   'subcc -E -o byte-expanded.c /usr/byte.c',
@@ -196,6 +224,7 @@ assert.match(log, /\r\n\.\/options: option requires an argument -n\r\noption n: 
 assert.match(log, /\r\noption n: :\r\n/);
 assert.equal(log.match(/option requires an argument -n/g)?.length, 1, log);
 assert.match(log, /\r\nDescriptor I\/O passed\r\n/);
+assert.match(log, /\r\n\.\/du -s \/etc\r\n[1-9][0-9]*\t\/etc\r\n/);
 assert.equal(log.match(/\r\ntypedef unsigned char octet ;\r\n/g)?.length, 2, log);
 assert.match(log, /incompatible type in 'return'/);
 assert.match(log, /assignment from incompatible type/);
@@ -204,5 +233,5 @@ assert.match(log, /expected char after unsigned/);
 console.log('Autoconf configured, built and staged the example with subcc and measured two-byte C types.');
 console.log('Autoconf and make built the same example with CC="subcc -msplit".');
 console.log('A separately compiled getopt object handled clustered options, arguments, errors and resets.');
-console.log('Native descriptor calls transferred binary data, sought past 32 KiB and handled invalid descriptors.');
+console.log('Native descriptor calls transferred binary data, sought past 32 KiB, and read directory records.');
 console.log('SubC compiled unsigned byte types and accepted zero literals in pointer contexts.');

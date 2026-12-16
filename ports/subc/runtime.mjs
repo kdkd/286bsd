@@ -82,6 +82,7 @@ const fields = {
   ...Object.fromEntries(['puts', 'strlen', 'strcmp', 'strncmp', 'atoi'].map(name => [name, workerRoutine(name)])),
   syscall: constants.get('SYSCALL'),
   exit: constants.get('SYS_EXIT'),
+  getdirentries: constants.get('SYS_GETDIRENTRIES'),
   seek32: constants.get('SYS_LSEEK32'),
   fork: constants.get('SYS_FORK'),
   waitpid: constants.get('SYS_WAITPID'),

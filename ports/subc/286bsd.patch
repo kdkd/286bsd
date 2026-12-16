@@ -555,7 +555,26 @@
 -					dumpsyms("LOCALS: ", name, Locs,
 -						NSYMBOLS);
 +
-@@ -739,11 +739 @@
+@@ -598,0 +599 @@
++	int	alignment = 1, member_align, aggregate;
+@@ -628,0 +630,10 @@
++			/* Tag values carry the alignment for nested aggregates. */
++			member_align = prim == PCHAR? 1: INTSIZE;
++			aggregate = prim & STCMASK;
++			if (aggregate == PSTRUCT || aggregate == PUNION) {
++				aggregate = Vals[prim & ~STCMASK];
++				if (aggregate) member_align = aggregate;
++			}
++			if (member_align > alignment) alignment = member_align;
++			if (!uniondecl)
++				addr = (addr + member_align-1) & -member_align;
+@@ -641 +651,0 @@
+-				addr = (addr + INTSIZE-1) / INTSIZE * INTSIZE;
+@@ -650 +660,2 @@
+-	Sizes[y] = uniondecl? usize: addr;
++	Sizes[y] = ((uniondecl? usize: addr) + alignment-1) & -alignment;
++	Vals[y] = alignment;
+@@ -739,11 +750 @@
 -static void stats(void) {
 -	printf(	"Memory usage: "
 -		"Symbols: %5d/%5d, "
@@ -568,10 +587,10 @@
 -
 -void defarg(char *s) {
 +static void defarg(char *s, int action) {
-@@ -750,0 +741,2 @@
+@@ -750,0 +752,2 @@
 +	char	*value;
 +	int	y;
-@@ -752,3 +744,14 @@
+@@ -752,3 +755,14 @@
 -	if (NULL == s) return;
 -	if ((p = strchr(s, '=')) != NULL)
 -		*p++ = 0;
@@ -589,13 +608,13 @@
 +	y = findmac(s);
 +	if (y)
 +		Mtext[y] = globname(value);
-@@ -756,3 +759,2 @@
+@@ -756,3 +770,2 @@
 -		p = "";
 -	addglob(s, 0, TMACRO, 0, 0, 0, globname(p), 0);
 -	if (*p) *--p = '=';
 +		addglob(s, 0, TMACRO, 0, 0, 0, globname(value), 0);
 +	if (p) *p = '=';
-@@ -761 +763,38 @@
+@@ -761 +774,38 @@
 -void program(char *name, FILE *in, FILE *out, char *def) {
 +static void emit_token(void) {
 +	int	i, c;
@@ -635,13 +654,13 @@
 +void program(char *name, FILE *in, FILE *out, char **defs, char *actions, int count) {
 +	int	i;
 +
-@@ -763 +802,2 @@
+@@ -763 +813,2 @@
 -	defarg(def);
 +	for (i = 0; i < count; i++)
 +		defarg(defs[i], actions[i]);
-@@ -764,0 +805 @@
+@@ -764,0 +816 @@
 +	reset_input();
-@@ -767,7 +808,6 @@
+@@ -767,7 +819,6 @@
 -	genprelude();
 -	Token = scan();
 -	while (XEOF != Token)

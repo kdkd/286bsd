@@ -169,7 +169,11 @@ int main(int argc, char **argv)
             frame=&walk[depth];
             is_dir=fd_depth==depth;
             if (!is_dir) {
+#ifdef __SUBC__
+                if (stat(path,(struct stat *)st)) {
+#else
                 if (stat(path,st)) {
+#endif
                     status=ioerr(path);
                     if (!depth) break;
                     depth=depth-WALK_FRAME;

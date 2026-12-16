@@ -151,6 +151,22 @@ subc_memory_return:
 %ifndef SUBC_COMPILER_RUNTIME
 @descriptorEntries@
 
+@prefix@getdirentries:
+    push bp
+    mov bp, sp
+    push bx
+    push si
+    mov bx, [bp+4]
+    mov dx, [bp+6]
+    mov cx, [bp+8]
+    mov si, [bp+10]
+    mov ax, @getdirentries@
+    int @syscall@
+    pop si
+    pop bx
+    pop bp
+    ret
+
 @prefix@lseek32:
     push bp
     mov bp, sp
