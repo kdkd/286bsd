@@ -148,6 +148,42 @@ async function checkWorkerHeap(serial) {
   console.log('Passed: sbrk checks memory limits and clears new bytes, fork copies the heap, and exec resets it.');
 }
 
+async function checkOrphanWorkers(serial) {
+  const clean = readFileSync(disk);
+  const source = join(scratch, 'orphan.c');
+  writeFileSync(source, [
+    '#include <unistd.h>', '#include <stdio.h>',
+    'int main(int argc,char **argv){int child=fork(); if(child<0)return 40;',
+    'if(child==0){if(argc>1){sleep(2); if(getppid()!=1)return 41;',
+    'puts("orphan finished");} return 0;}',
+    'if(argc==1)sleep(1); return 37;}', '',
+  ].join('\n'));
+  try {
+    execFileSync(process.execPath, ['tools/cfspool.mjs', 'put', disk, 'orphan.c', source]);
+    await withGuest(serial, async (_guest, expect, command) => {
+      await expect(prompt);
+      await command('cc -o /spool/orphan /spool/orphan.c', 'cc: wrote /spool/orphan');
+      await command('/spool/orphan', prompt);
+      await command('echo $?', '\r\n37\r\n');
+      assert.doesNotMatch(await command('ps -ax', prompt), /ttyv0 Z/);
+      await command('/spool/orphan live', prompt);
+      await command('echo $?', '\r\n37\r\n');
+      await command('sleep 3', '\r\norphan finished\r\n');
+      assert.doesNotMatch(await command('ps -ax', prompt), /ttyv0 Z/);
+      const job = await command('sleep 1 &', 'started PID ');
+      const [, pid] = job.match(/started PID (\d+)/);
+      await command('sleep 2', prompt);
+      await command('ps -ax', pid + ' ttyv0 Z');
+      await command('wait ' + pid, prompt);
+      await command('echo $?', '\r\n0\r\n');
+      assert.doesNotMatch(await command('ps -ax', prompt), /ttyv0 Z/);
+    }, 10000, '4M');
+  } finally {
+    writeFileSync(disk, clean);
+  }
+  console.log('Passed: orphans release their worker slots and the shell retains its background job status.');
+}
+
 async function checkLargeExecStaging(serial) {
   const { values } = shellBinary(readFileSync(shell));
   const bytes = values.get('native_exec_heap_image_bytes');
@@ -12755,6 +12791,7 @@ try {
     await checkFstab(serial);
     if (wide) await checkCatalogTextSwap(serial, diskLayout);
     await checkWorkerHeap(serial);
+    await checkOrphanWorkers(serial);
     await checkLargeExecStaging(serial);
     await checkAllocator(serial);
     await checkResize(serial);

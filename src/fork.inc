@@ -98,7 +98,8 @@ proc_fork:
     mov [ss:PROCESS_TICKS_HIGH+bx], ax
     mov [ss:PROCESS_SAMPLE_OFFSET+bx], ax
     mov [ss:PROCESS_PERCENT_OFFSET+bx], ax
-    mov word [active+bx], PROC_RUN
+    inc ax                     ; PROC_RUN
+    mov [active+bx], ax
     jmp return_child
 
 ; BX is the child and DX the parent. The per-worker state is just the
@@ -126,7 +127,8 @@ fork_copy_files:
     je .next
     inc word [si+VFS_DESC_REFS]
 .next:
-    add di, 2
+    inc di
+    inc di
     loop .handle
     pop ds
     popa
@@ -193,25 +195,31 @@ proc_waitpid:
     mov es, [user_alias+bx]
     mov [es:di], dx
 .reap:
-    mov word [active+si], 0
-    mov word [ss:WORKER_PARENT_OFFSET+si], 0
+    xor dx, dx
+    mov [active+si], dx
+    mov [ss:WORKER_PARENT_OFFSET+si], dx
     jmp sys_return
 .running:
-    test word [bp+F_CX], 1
+    test byte [bp+F_CX], 1
     jnz vfs_empty
     mov [ss:WORKER_WAIT_OFFSET+bx], si
     jmp syscall.retry
 
-; On parent exit, the terminal shell can reap remaining children.
+; Complement the parent slot to mark a child for automatic reaping.
+; Valid parent slots all have a zero high byte.
 worker_reparent:
+    xor ax, ax
     mov si, 2*TTY_COUNT
 .next:
     cmp [ss:WORKER_PARENT_OFFSET+si], bx
     jne .advance
-    mov word [ss:WORKER_PARENT_OFFSET+si], 0
+    not word [ss:WORKER_PARENT_OFFSET+si]
+    cmp byte [active+si], PROC_DONE
+    jne .advance
+    mov [active+si], ax
 .advance:
     add si, 2
     cmp si, 2*PROC_COUNT
     jb .next
-    mov word [ss:WORKER_WAIT_OFFSET+bx], 0
+    mov [ss:WORKER_WAIT_OFFSET+bx], ax
     ret

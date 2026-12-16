@@ -516,7 +516,15 @@ worker_terminate:
 worker_finish:
     call vfs_close_worker
     call swap_release
+%ifdef CF_COMMAND_OVERLAYS
+    ; Parent slots have a zero high byte. Orphans have a high byte of 0xff.
+    mov al, [ss:WORKER_PARENT_OFFSET+bx+1]
+    not al
+    and al, PROC_DONE
+    mov [active+bx], al
+%else
     mov word [active+bx], PROC_DONE
+%endif
     ret
 
 proc_wait:
@@ -813,7 +821,7 @@ proc_getid:
 %ifdef CF_COMMAND_OVERLAYS
     mov ax, [ss:WORKER_PARENT_OFFSET+bx]
     test ax, ax
-    jnz .number
+    jg .number
 %endif
     tty_slot bx
 .pid:
@@ -2454,8 +2462,6 @@ proc_tty_status:
     mov di, bx
     call get_tty
     inc byte [tty_status_direct]
-    mov al, 10
-    call tty_direct_putchar
     call proc_ps.user
     dec byte [tty_status_direct]
     jmp vfs_empty
