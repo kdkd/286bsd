@@ -70,9 +70,29 @@ try {
   await status(1);
   await command('./driver-probe');
   await status(47);
+
+  await command('mkdir /spool/bin');
+  for (const tool of ['tr', 'install']) {
+    await command(`cc -o /spool/bin/${tool} /usr/src/ports/extra/${tool}.c`);
+    await status(0);
+  }
+  await command('export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/spool/bin');
+  await command('cp -R /usr/src/examples/autoconf /usr');
+  await status(0);
+  await command('cd /usr/autoconf');
+  await command('export CC=/usr/bin/cc');
+  await command('export CPP="/usr/bin/cc -E"');
+  const configure = await command('/usr/bin/ash ./configure --prefix=/usr/local');
+  assert.match(configure, /checking whether the C compiler .* works\.\.\. yes/);
+  assert.match(configure, /checking whether the C compiler .* is a cross-compiler\.\.\. no/);
+  await status(0);
+  await command('make');
+  await status(0);
+  assert.match(await command('./buildhello'), /Configured value 286\r\nConfigured C sizes: int 2, char \* 2/);
+  await status(0);
 } finally {
   guest.kill();
   await closed;
 }
 
-console.log('Passed: Ash can invoke cc to preprocess, compile and link, and a failed build preserves the executable.');
+console.log('Passed: Ash can invoke cc, preserves an executable on a failed build, and runs the Autoconf 2.13 example.');

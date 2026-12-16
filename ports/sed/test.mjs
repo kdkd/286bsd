@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [scratch, program] = process.argv.slice(2);
+const [scratch, program, mode] = process.argv.slice(2);
 const disk = join(scratch, 'disk.img');
 
 function put(name, path) {
@@ -12,6 +12,7 @@ function put(name, path) {
 
 put('bsdsed', program);
 const longInput = 'a'.repeat(510) + 'token\n' + 'b'.repeat(800) + 'token';
+const keys = Array.from({ length: mode === '--split' ? 32 : 8 }, (_, i) => `@KEY${i}@`);
 for (const [name, contents] of [
   ['rules.sed', [
     '/^drop/d', String.raw`s/\([a-z]*\)-\([0-9][0-9]*\)/\2:\1/`, 't changed',
@@ -27,6 +28,9 @@ for (const [name, contents] of [
   ['binary.expect', Buffer.from([0x41, 0xff, 0x00, 0x42, 0x0a])],
   ['long.in', longInput],
   ['long.expect', longInput.replaceAll('token', 'found')],
+  ['many.sed', keys.map((key, i) => `s/${key}/value${i}/g\n`).join('')],
+  ['many.in', keys.join(' ') + '\n'],
+  ['many.expect', keys.map((_, i) => `value${i}`).join(' ') + '\n'],
 ]) {
   const path = join(scratch, name);
   writeFileSync(path, contents);
@@ -48,6 +52,8 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
   '--command', 'cmp -s binary.out binary.expect',
   '--command', "./bsdsed 's/token/found/' long.in > long.out",
   '--command', 'cmp -s long.out long.expect',
+  '--command', './bsdsed -f many.sed many.in > many.out',
+  '--command', 'cmp -s many.out many.expect',
   '--command', "./bsdsed -n '1r long.in' input.txt > read.out",
   '--command', 'cmp -s read.out long.in',
   '--command', './bsdsed \'y/a/AB/\' input.txt; test "$?" -eq 1',
@@ -55,4 +61,4 @@ const output = execFileSync(process.execPath, ['tools/at-probe.mjs', '--cf-image
 ], { encoding: 'latin1' });
 assert.match(output, /\r\nat\[286\]\r\n/);
 assert.match(output, /transform strings are not the same length/);
-console.log('Passed: BSD sed handles CRLF scripts, captures, branches, pipelines, multiple files and binary data.');
+console.log(`Passed: BSD sed handles CRLF scripts, ${keys.length} substitutions, captures, branches, pipelines, and binary data.`);

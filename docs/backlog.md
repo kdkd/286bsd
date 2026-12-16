@@ -205,6 +205,10 @@
   command. The example's README shows how to build and stage the
   executable with `DESTDIR` in writable storage.
   [GNU Autoconf archive](https://ftp.gnu.org/gnu/autoconf/)
+  On the optional Ash toolchain image, the same script creates its Makefile
+  with the standalone SubC driver and split-text BSD `sed`. The native build
+  prints the configured value 286 and reports two bytes for `int` and
+  `char *`. The test sets `CPP` explicitly to `/usr/bin/cc -E`.
 - The shell reads an unmodified 125,194-byte GNU Autoconf 2.73 script
   from DOS CF in QEMU. It passes the initial case dispatch and runs the
   checks for open standard descriptors and an unset path separator.

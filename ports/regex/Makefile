@@ -4,13 +4,14 @@ IA16_CC ?= ia16-elf-gcc
 IA16_LD ?= ia16-elf-ld
 IA16_AR ?= ia16-elf-ar
 
-BUILD ?= build/ia16-regex
+MODEL ?= tiny
+BUILD ?= build/ia16-regex$(if $(filter small,$(MODEL)),-split)
 SHELL_IMAGE ?= build/shell-cf-split.bin
 HISTORICAL = vendor/freebsd-2.2.8/lib/libc/regex
 SOURCES = $(wildcard $(HISTORICAL)/*.c $(HISTORICAL)/*.h)
 PATCH = ports/regex/286bsd.patch
 HEADERS = $(wildcard rootfs/usr/include/*.h rootfs/usr/include/sys/*.h)
-FLAGS = -std=gnu89 -Dlint -march=i286 -mcmodel=tiny -mcdecl -mprotected-mode \
+FLAGS = -std=gnu89 -Dlint -march=i286 -mcmodel=$(MODEL) -mcdecl -mprotected-mode \
 	-Os -ffreestanding -ffunction-sections -fdata-sections
 
 .PHONY: all check

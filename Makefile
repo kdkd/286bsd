@@ -84,6 +84,7 @@ release-xtide:
 .PHONY: ia16-indent test-ia16-indent
 .PHONY: ia16-regex test-ia16-regex
 .PHONY: ia16-grep ia16-sed test-ia16-grep test-ia16-sed
+.PHONY: ia16-sed-split test-ia16-sed-split
 .PHONY: ia16-ash cf-ash cf-ash-bin cf-ash-server test-ia16-ash
 .PHONY: ia16-ash-split cf-ash-split test-ia16-ash-split
 .PHONY: ia16-cat ia16-head ia16-pathname ia16-uname ia16-uniq ia16-wc test-ia16-head test-ia16-uniq test-ia16-wc
@@ -153,20 +154,22 @@ cf-ash: cf-ash-bin
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 \
 	    DISK="$(or $(DISK),build/cf-ash.img)"
 
-cf-ash-split: cf-ash-bin ia16-ash-split
+cf-ash-split: cf-ash-bin ia16-ash-split ia16-sed-split
 	@set -e; scratch=$$(mktemp -d); trap 'rm -r "$$scratch"' EXIT; \
 	    cp build/ia16-ash-bin/* "$$scratch/"; \
 	    cp build/ia16-ash-split/ash "$$scratch/ash"; \
+	    cp build/ia16-sed-split/bsdsed "$$scratch/sed"; \
 	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
 	      $(MAKE) cf-update DISK="$(or $(DISK),build/cf-ash-split.img)"
 
 ia16-subc-driver: build/shell-cf-split.bin
 	$(MAKE) -f ports/subc/Makefile driver NODE="$(NODE)" NASM="$(NASM)"
 
-cf-ash-toolchain: cf-ash-bin ia16-ash-split subc-self ia16-subc-driver ia16-mininasm
+cf-ash-toolchain: cf-ash-bin ia16-ash-split ia16-sed-split subc-self ia16-subc-driver ia16-mininasm
 	@set -e; scratch=$$(mktemp -d); trap 'rm -rf "$$scratch"' EXIT; \
 	    cp build/ia16-ash-bin/* "$$scratch/"; \
 	    cp build/ia16-ash-split/ash "$$scratch/ash"; \
+	    cp build/ia16-sed-split/bsdsed "$$scratch/sed"; \
 	    cp build/ia16-subc/cc build/ia16-mininasm/mininasm "$$scratch/"; \
 	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
 	      BSD286_SUBC_DIR=build/subc-self $(MAKE) cf-update \
@@ -318,6 +321,9 @@ test-ia16-regex: build/shell-cf-split.bin
 ia16-sed: ia16-regex build/shell-cf-split.bin
 	$(MAKE) -f ports/sed/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
+ia16-sed-split: build/shell-cf-split.bin
+	$(MAKE) -f ports/sed/Makefile SED_SPLIT=1 NODE="$(NODE)" NASM="$(NASM)"
+
 ia16-grep: ia16-regex build/shell-cf-split.bin
 	$(MAKE) -f ports/grep/Makefile NODE="$(NODE)" NASM="$(NASM)"
 
@@ -330,6 +336,11 @@ test-ia16-sed: ia16-sed
 	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 DISK="$$scratch/disk.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/sed/test.mjs "$$scratch" build/ia16-sed/bsdsed
+
+test-ia16-sed-split: ia16-sed-split
+	@scratch=$$(mktemp -d) || exit 1; trap 'rm -r "$$scratch"' EXIT; \
+	    $(MAKE) cf-update DISK="$$scratch/disk.img" && \
+	    QEMU="$(QEMU)" $(NODE) ports/sed/test.mjs "$$scratch" build/ia16-sed-split/bsdsed --split
 
 ia16-sort: build/shell-cf-split.bin
 	$(MAKE) -f ports/sort/Makefile NODE="$(NODE)" NASM="$(NASM)"

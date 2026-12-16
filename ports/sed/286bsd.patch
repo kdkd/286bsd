@@ -63,22 +63,33 @@
  	s->maxbref = 0;
  	s->linenum = linenum;
 -	asize = 2 * _POSIX2_LINE_MAX + 1;
-+	asize = 2 * SED_SCRIPT_LINE + 1;
- 	text = xmalloc(asize);
+-	text = xmalloc(asize);
++	asize = 0;
++	text = NULL;
  	size = 0;
  	do {
-@@ -496,9 +497,11 @@
+@@ -469,0 +471,8 @@
++		size_t need = (size_t)size + strlen(p) + 1;
++
++		if (need > INT_MAX)
++			errx(1, "script text exceeds the worker memory limit");
++		if (need > (size_t)asize) {
++			asize = (int)need;
++			text = xrealloc(text, asize);
++		}
+@@ -473,0 +482,4 @@
++				if (*p == '\0')
++					errx(1, "%lu: %s: unterminated substitute in regular expression",
++					    linenum, fname);
++
+@@ -496,9 +505,5 @@
  			*sp++ = *p;
  		}
  		size += sp - op;
 -		if (asize - size < _POSIX2_LINE_MAX + 1) {
-+		if (asize - size < SED_SCRIPT_LINE + 1) {
-+			if (asize > INT_MAX / 2)
-+				errx(1, "script text exceeds the worker memory limit");
- 			asize *= 2;
+-			asize *= 2;
 -			text = xmalloc(asize);
-+			text = xrealloc(text, asize);
- 		}
+-		}
  	} while (cu_fgets(p = lbuf, sizeof(lbuf)));
  	errx(1, "%lu: %s: unterminated substitute in regular expression",
 @@ -515,7 +518,7 @@

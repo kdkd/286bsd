@@ -243,3 +243,7 @@ cc -o demo /usr/src/ports/subc/sample.c
 ```
 
 Use `subcc` for multi-file links and separate instruction and data output.
+`make test-ash-toolchain` also runs the bundled Autoconf 2.13 example
+with Ash, the standalone driver, and the split-text BSD `sed`. The
+example sets `CC=/usr/bin/cc` and `CPP="/usr/bin/cc -E"` before running
+`configure`. It then uses `make` to build and run `buildhello`.

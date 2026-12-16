@@ -23,6 +23,9 @@ echo at286 | /usr/bsdsed 's/[0-9][0-9]*/[&]/'
 
 The output is `at[286]`. Pattern space, hold space, and compiled scripts
 share the worker heap. Script lines fit within 2,048 bytes.
+`make cf-ash-split` and `make cf-ash-toolchain` include a `sed` build that
+uses a separate code segment, leaving more data space for compiled regular
+expressions. `make test-ia16-sed-split` checks that build in QEMU.
 [GCC IA-16 toolchain setup](../../docs/ia16.md)
 
 The imported sources and manual retain their original license. This
