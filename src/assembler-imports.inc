@@ -91,4 +91,6 @@ shell_import "assembler_stream_open", stream_open
 shell_import "assembler_stream_read", stream_read
 shell_import "assembler_stream_state", stream_state
 shell_import "assembler_update_file", update_file
+shell_import "assembler_worker_image", worker_image
+shell_import "assembler_worker_text", worker_text
 shell_import "assembler_write_error", write_error
