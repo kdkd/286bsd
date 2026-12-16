@@ -59,6 +59,11 @@ Compare `/etc/build-id` on the AT and in the emulator to identify the
 installed base sources. It records a SHA-256 digest of the kernel and
 base system sources and files from the read-only root image.
 
+The split XTIDE build from `18af8dcf` booted on the 6 MHz IBM AT and ran
+the bundled SubC sample. Ctrl-C stopped `make buildworld` during assembly
+over serial and returned status 130. A separate Telnet check stopped an
+assembler pass while a second guest session remained usable.
+
 ## Compile on the AT and serve a page
 
 ```sh
