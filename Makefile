@@ -139,40 +139,48 @@ test-subcc-configure: subc-self
 	    BSD286_SUBC_DIR=build/subc-self $(MAKE) cf-update DISK="$$scratch/configure.img" && \
 	    QEMU="$(QEMU)" $(NODE) ports/subc/configure-test.mjs "$$scratch/configure.img"
 
-cf-ash-bin: ia16-ash ia16-cat ia16-ee ia16-env ia16-fscommands ia16-grep ia16-head ia16-ls ia16-pathname ia16-sed ia16-sort ia16-uname ia16-uniq ia16-wc
+ASH_UTILS = ia16-cat ia16-ee ia16-env ia16-fscommands ia16-grep ia16-head ia16-ls ia16-pathname ia16-sort ia16-uname ia16-uniq ia16-wc
+
+define stage_ash_utils
+cp build/ia16-cat/cat build/ia16-env/env build/ia16-uname/uname "$(1)/"; \
+cp build/ia16-grep/grep build/ia16-head/head build/ia16-wc/wc build/ia16-ls/ls "$(1)/"; \
+cp build/ia16-fscommands/mkdir build/ia16-fscommands/rm build/ia16-fscommands/rmdir "$(1)/"; \
+cp build/ia16-fscommands/mv build/ia16-fscommands/chmod build/ia16-fscommands/cmp "$(1)/"; \
+cp build/ia16-pathname/basename build/ia16-pathname/dirname "$(1)/"; \
+cp build/ia16-ee/ee build/ia16-sort/sort build/ia16-uniq/uniq "$(1)/"; \
+cp ports/ash/man.sh "$(1)/man";
+endef
+
+cf-ash-bin: ia16-ash ia16-sed $(ASH_UTILS)
 	mkdir -p build/ia16-ash-bin
-	cp build/ia16-ash/ash build/ia16-cat/cat build/ia16-env/env build/ia16-uname/uname build/ia16-ash-bin/
-	cp build/ia16-grep/grep build/ia16-head/head build/ia16-wc/wc build/ia16-ash-bin/
-	cp build/ia16-ls/ls build/ia16-ash-bin/
-	cp build/ia16-fscommands/mkdir build/ia16-fscommands/rm build/ia16-fscommands/rmdir build/ia16-ash-bin/
-	cp build/ia16-fscommands/mv build/ia16-fscommands/chmod build/ia16-fscommands/cmp build/ia16-ash-bin/
-	cp build/ia16-pathname/basename build/ia16-pathname/dirname build/ia16-ash-bin/
+	@set -e; $(call stage_ash_utils,build/ia16-ash-bin)
+	cp build/ia16-ash/ash build/ia16-ash-bin/ash
 	cp build/ia16-sed/bsdsed build/ia16-ash-bin/sed
-	cp build/ia16-ee/ee build/ia16-sort/sort build/ia16-uniq/uniq build/ia16-ash-bin/
-	cp ports/ash/man.sh build/ia16-ash-bin/man
 
 cf-ash: cf-ash-bin
 	BSD286_EXEC_SHELL=build/ia16-ash/ash BSD286_PORT_BIN_DIR=build/ia16-ash-bin \
 	    $(MAKE) cf-boot CF_NET=1 CF_SPLIT_SHELL=1 CF_WIDE=1 \
 	    DISK="$(or $(DISK),build/cf-ash.img)"
 
-cf-ash-split: cf-ash-bin ia16-ash-split ia16-sed-split
+define stage_split_ash
+$(call stage_ash_utils,$(1)) \
+cp build/ia16-ash-split/ash "$(1)/ash"; \
+cp build/ia16-sed-split/bsdsed "$(1)/sed";
+endef
+
+cf-ash-split: $(ASH_UTILS) ia16-ash-split ia16-sed-split
 	@set -e; scratch=$$(mktemp -d); trap 'rm -r "$$scratch"' EXIT; \
-	    cp build/ia16-ash-bin/* "$$scratch/"; \
-	    cp build/ia16-ash-split/ash "$$scratch/ash"; \
-	    cp build/ia16-sed-split/bsdsed "$$scratch/sed"; \
+	    $(call stage_split_ash,$$scratch) \
 	    BSD286_EXEC_SHELL=build/ia16-ash-split/ash BSD286_PORT_BIN_DIR="$$scratch" \
 	      $(MAKE) cf-update DISK="$(or $(DISK),build/cf-ash-split.img)"
 
 ia16-subc-driver: build/shell-cf-split.bin
 	$(MAKE) -f ports/subc/Makefile driver NODE="$(NODE)" NASM="$(NASM)"
 
-ASH_TOOLCHAIN = cf-ash-bin ia16-ash-split ia16-sed-split subc-self ia16-subc-driver ia16-mininasm
+ASH_TOOLCHAIN = $(ASH_UTILS) ia16-ash-split ia16-sed-split subc-self ia16-subc-driver ia16-mininasm
 
 define stage_ash_toolchain
-cp build/ia16-ash-bin/* "$(1)/"; \
-cp build/ia16-ash-split/ash "$(1)/ash"; \
-cp build/ia16-sed-split/bsdsed "$(1)/sed"; \
+$(call stage_split_ash,$(1)) \
 cp ports/egrep.sh "$(1)/egrep"; \
 cp ports/fgrep.sh "$(1)/fgrep"; \
 cp build/ia16-subc/cc build/ia16-mininasm/mininasm "$(1)/"
