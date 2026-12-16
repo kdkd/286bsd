@@ -99,23 +99,37 @@ function run(name, args) {
       `echo ${success}`, 'exit', ':failed', `echo ${failure}`, 'exit', '',
     ];
     writeFileSync(join(work, 'RUN.BAT'), batch.join('\r\n'));
-    const result = spawnSync(process.env.DOSBOX || 'dosbox-x', [
+    const command = [
       '-defaultconf', '-nogui', '-nomenu', '-fastlaunch', '-set', 'lfn=true',
       '-set', 'cputype=486', '-set', 'core=normal', '-set', 'memsize=64',
       '-set', `serial1=file file:${serial}`, '-c', mount('c', compilerDrive), '-c', mount('p', project),
       '-c', mount('d', work), ...include.mounts.flatMap(command => ['-c', command]),
       '-c', 'd:', '-c', 'run.bat', '-time-limit', '180',
-    ], {
+    ];
+    const options = {
       cwd: work, encoding: 'utf8', timeout: 185000, maxBuffer: 2 * 1024 * 1024,
       env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' },
-    });
-    if (result.error) throw result.error;
-    const log = existsSync(serial) ? readFileSync(serial, 'latin1').split(/\r\n|\r|\n/) : [];
+    };
+    const dosbox = process.env.DOSBOX || 'dosbox-x';
+    let result, transcript;
+    for (let attempt = 0; attempt < 2; ++attempt) {
+      if (attempt) {
+        process.stderr.write('ia16-dosbox: retrying after an empty DOSBox-X startup log\n');
+        rmSync(serial, { force: true });
+      }
+      result = spawnSync(dosbox, command, options);
+      if (result.error) throw result.error;
+      transcript = existsSync(serial) ? readFileSync(serial, 'latin1') : '';
+      // A started compiler can have side effects. Retry only a silent exit.
+      if (transcript.trim() || result.signal === 'SIGINT' || result.signal === 'SIGTERM') break;
+    }
+    const log = transcript.split(/\r\n|\r|\n/);
     const start = log.indexOf(begin);
     const end = log.findIndex((line, index) => index > start && (line === success || line === failure));
     if (start < 0 || end < 0) {
-      const details = log.join('\n') || result.stderr || '';
-      throw new Error(`DOS tool did not report a result\n${details.slice(-2000)}`);
+      const details = transcript.trim() || result.stderr || result.stdout || '';
+      const status = result.signal ?? `exit ${result.status}`;
+      throw new Error(`DOS tool did not report a result (${status})\n${details.slice(-2000)}`);
     }
     const output = log.slice(start + 1, end).join('\n');
     if (log[end] === failure) {
