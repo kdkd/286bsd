@@ -637,9 +637,9 @@ verify the kernel. The kernel then mounts the root files, swap, snapshots,
 and `/spool` from the same disk. The standalone image has a single 286BSD
 partition. Use `make cf-partition` when keeping DOS on the card.
 Set `CF_NET=1` with either target to build the NE2000 server variant.
-Set `CF_SPLIT_SHELL=1` to store the shell template and command overlays
-in their own CF extent. The kernel verifies the template when it starts a
-shell. If the template is missing or damaged, `ttyv0` offers a built-in
+The shell template and command overlays live in their own CF extents.
+The kernel verifies the template when it starts a shell. If the template
+is missing or damaged, `ttyv0` offers a built-in
 recovery console with reboot and halt commands. The compiler and
 assembler, the editors and file browser, the pager, the text filters, and the
 administration tools share one area. Each group is read and verified when invoked, and the shell
@@ -664,14 +664,13 @@ the smaller AT variant. `ttyv0` stays resident and the other three
 consoles share one shell arena. Switching between those three saves or
 reloads the shell on the marked CF partition and keeps each VGA page
 in memory. Switches skip sectors filled with zeros. `swapctl` reports
-console I/O separately from worker I/O. The process arenas use 151 KiB
-with the embedded shell and 158 KiB with the disk-loaded shell.
+console I/O separately from worker I/O. The process arenas use 158 KiB.
 The kernel checks the console swap geometry on the partition before
 switching two auxiliary sessions. Older boot and swap images should be
 used with their matching kernels.
-Combining this variant with `CF_SPLIT_SHELL=1` lets console swap read the
-verified shell template and write only sectors that differ from it. A
-parked console also reloads unchanged sectors of its active command from
+Console swap reads the verified shell template and writes only sectors
+that differ from it. A parked console also reloads unchanged sectors of
+its active command from
 the verified overlay on CF. A failed template or overlay check while
 parking falls back to saving the resident contents against a zeroed arena.
 `swapctl` reports template reads, overlay reads, and swap writes separately.

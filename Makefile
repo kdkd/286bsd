@@ -26,9 +26,9 @@ TFTP_DATA_PORT ?= 1069
 DISK ?=
 CF_NET ?= 0
 CF_VT_SWAP ?= 0
-CF_DIRS ?= 0
+CF_DIRS ?= 1
 CF_WIDE ?= 0
-CF_SPLIT_SHELL ?= 0
+CF_SPLIT_SHELL ?= 1
 CF_RAM ?= 1M
 SOURCE_FILE ?= build/286SRC.NSK
 AT_SOURCE_FILE ?= build/AT286SRC.NSK
@@ -60,7 +60,7 @@ CF_SERVER_SOURCE = $(if $(filter 0,$(CF_NET)),$(if $(CF_SHELL),build/shell-cf-sp
 comma := ,
 QEMU_DISK = $(if $(DISK),-drive file=$(DISK)$(comma)if=ide$(comma)index=2$(comma)format=raw)
 CF_LAYOUT = $(if $(filter 1,$(CF_WIDE)),--cf-wide,$(if $(filter 1,$(CF_DIRS)),--cf-dirs,--cf))
-CF_TEST_LAYOUT = $(if $(filter 1,$(CF_WIDE)),wide,$(if $(filter test-cf-dirs,$@),directories,flat))
+CF_TEST_LAYOUT = $(if $(filter 1,$(CF_WIDE)),wide,$(if $(filter 1,$(CF_DIRS)),directories,flat))
 
 QEMU_AT = -machine isapc -cpu 486 -m 9M -boot a -no-reboot -monitor none
 QEMU_CF = -machine isapc -cpu 486 -m $(CF_RAM) -boot c -no-reboot -monitor none
@@ -716,10 +716,12 @@ $(foreach kernel,$(NE2K_KERNELS),$(if $(filter $(NE2K_BASE),$(shell cat "$(kerne
 build/boot-cf.img: src/boot-test.asm build/286BSDCF.COM
 	$(NASM) -f bin '-DCOM_PAYLOAD="build/286BSDCF.COM"' -o $@ $<
 
-test-cf: build/boot-cf.img build/286ATCF.COM $(if $(filter 1,$(CF_SPLIT_SHELL)),build/286ATCF-SPLIT.COM)
+test-cf: build/boot-cf.img build/286ATCF$(CF_SUFFIX).COM
 	$(NODE) tools/storage-test.mjs $(QEMU)
 	BSD286_CF_SPLIT=$(CF_SPLIT_SHELL) $(NODE) tools/fat-test.mjs $(QEMU) $(NASM)
 
+test-cf-boot: CF_DIRS = 0
+test-cf-dirs: CF_DIRS = 1
 test-cf-boot test-cf-dirs: build/286ATCF$(CF_SUFFIX).COM build/cf-mbr.bin
 	$(NODE) tools/cf-boot-test.mjs $(QEMU) $(CF_TEST_LAYOUT) \
 	    build/286ATCF$(CF_SUFFIX).COM build/kernel-at-cf$(CF_LISTING_SUFFIX).lst \

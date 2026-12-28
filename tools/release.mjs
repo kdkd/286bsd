@@ -35,8 +35,7 @@ const serverPrograms = [...new Set([...workstationPrograms, ...serverPorts])];
 const networkPrograms = serverPrograms.filter(name => !workstationPrograms.includes(name));
 const releasePath = '/root/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/spool/bin';
 const longFortune = 'At midnight the operator wrote the new kernel to a spare card';
-const binaries = ['286AT.COM', '286BSD.COM', '286ATCF.COM', '286BSDCF.COM',
-  '286ATVTCF.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
+const binaries = ['286AT.COM', '286BSD.COM', '286ATCF-SPLIT.COM', '286BSDCF-SPLIT.COM', '286ATVTCF-SPLIT.COM'];
 const sources = ['Makefile', 'README.md', 'docs', 'examples', 'manuals', 'ports', 'rootfs', 'src', 'tools', 'vendor', 'web-console'];
 const version = readFileSync('src/abi.inc', 'utf8').match(/^%define BSD_RELEASE "(\d+\.\d+)"$/m)?.[1];
 assert.ok(version, 'Could not read the release version from src/abi.inc');
@@ -67,10 +66,10 @@ function imageEnvironment(programs) {
   return programs ? { ...process.env, BSD286_PORT_BIN_DIR: programs } : process.env;
 }
 
-function buildImage(target, name, { net = 0, split = 0, vtSwap = 0, wide = 1, programs } = {}) {
+function buildImage(target, name, { net = 0, vtSwap = 0, wide = 1, programs } = {}) {
   const disk = join(images, name);
   run(make, [target, 'DISK=' + disk, 'NE2K_BASE=' + ne2kBase, 'CF_DIRS=1', `CF_WIDE=${wide}`,
-    `CF_NET=${net}`, `CF_SPLIT_SHELL=${split}`, `CF_VT_SWAP=${vtSwap}`], process.cwd(), imageEnvironment(programs));
+    `CF_NET=${net}`, 'CF_SPLIT_SHELL=1', `CF_VT_SWAP=${vtSwap}`], process.cwd(), imageEnvironment(programs));
   return disk;
 }
 
@@ -749,7 +748,7 @@ async function packagePrograms(image, seed, names, {
     }
   }
   const installed = readDosPartition(disk);
-  const repacked = buildImage('cf-boot', image + '.repacked', { net, split: 1, vtSwap, programs });
+  const repacked = buildImage('cf-boot', image + '.repacked', { net, vtSwap, programs });
   transferInstalledState(repacked, seed, installed, 'build/shell-' + (net ? '' : 'at-') + 'cf-split.bin');
   renameSync(repacked, disk);
   await bootImage(image, async (command) => {
@@ -957,7 +956,7 @@ async function packagePrograms(image, seed, names, {
 }
 
 async function buildWorkstation(image, { vtSwap = 0, demos = false, dos = false } = {}) {
-  const disk = buildImage('cf-boot', image, { vtSwap, split: 1 });
+  const disk = buildImage('cf-boot', image, { vtSwap });
   const seed = readDosPartition(disk);
   await installWorkstation(image);
   // Put the ports in the read-only catalog to free assembler scratch slots.
@@ -974,7 +973,7 @@ try {
     for (const name of binaries) cpSync('build/' + name, join(images, name));
     await buildWorkstation('cf-boot.img');
   }
-  const serverDisk = buildImage('cf-boot', serverImage, { net: 1, split: 1 });
+  const serverDisk = buildImage('cf-boot', serverImage, { net: 1 });
   const serverSeed = readDosPartition(serverDisk);
   const compiled = mkdtempSync(join(staging, 'server-programs.'));
   await bootImage(serverImage, async (command) => {

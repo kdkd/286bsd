@@ -1,5 +1,15 @@
 # 286BSD 5.40
 
+This is a mostly vibecoded attempt to get something BSD-like running on a
+real AT.  It's completely impractical, and based around a dumb idea I've had
+for years for how to get sort of unix-like processes working on the 286's
+very limited MMU. I got it to the point where you could telnet into it,
+build code while a webserver very slowly served pages. It was mostly an
+exercise to see if I could give an LLM my protected mode idea, a goal (get
+something FreeBSD like running on a 286), a serial console (ctty com1 in
+freedos) and remote control of a switchable PDU so it could power cycle the
+machine if it crashed.
+
 286BSD is a small BSD-style operating system for the Intel 80286. It
 boots from a floppy or from a CF card or hard disk that runs FreeDOS.
 The disk build has a shell, editors, network tools, games, and a native
